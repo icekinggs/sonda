@@ -41,6 +41,8 @@ Source: "..\paginas.js"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\atualizacao.js"; DestDir: "{app}"; Flags: ignoreversion
 Source: "build\versao.json"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\estilo.css"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\fontes\*.woff2"; DestDir: "{app}\fontes"; Flags: ignoreversion
+Source: "..\fontes\OFL.txt"; DestDir: "{app}\fontes"; Flags: ignoreversion
 Source: "..\package.json"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\README.md"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\instalar-windows.ps1"; DestDir: "{app}"; Flags: ignoreversion

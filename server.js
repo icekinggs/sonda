@@ -25,7 +25,7 @@ if (!db.usuarios.length) {
 }
 
 const SEG = {
-  'content-security-policy': "default-src 'none'; style-src 'self'; img-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
+  'content-security-policy': "default-src 'none'; style-src 'self'; img-src 'self'; font-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
   'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', 'x-frame-options': 'DENY', 'cache-control': 'no-store',
   'cross-origin-opener-policy': 'same-origin', ...(HTTPS && { 'strict-transport-security': 'max-age=31536000' }),
 };
@@ -114,19 +114,33 @@ function iniciarVarredura(c, f, ip) {
   return v;
 }
 
-const CSS = await readFile(join(import.meta.dirname, 'estilo.css'), 'utf8');
+// Arquivos estáticos: lista fechada, lidos uma vez na subida.
+const ESTATICOS = {
+  '/estilo.css': ['estilo.css', 'text/css; charset=utf-8'],
+  '/fontes/ibm-plex-sans-var.woff2': ['fontes/ibm-plex-sans-var.woff2', 'font/woff2'],
+  '/fontes/ibm-plex-mono-400.woff2': ['fontes/ibm-plex-mono-400.woff2', 'font/woff2'],
+  '/fontes/ibm-plex-mono-500.woff2': ['fontes/ibm-plex-mono-500.woff2', 'font/woff2'],
+};
+// As fontes podem faltar (versão vinda de atualizador antigo): o CSS cai para as fontes do sistema.
+for (const [k, e] of Object.entries(ESTATICOS)) {
+  const dados = await readFile(join(import.meta.dirname, e[0])).catch(err => { if (!e[0].startsWith('fontes/')) throw err; });
+  if (dados) e.push(dados); else delete ESTATICOS[k];
+}
+const lista = () => [...db.varreduras.values()].sort((a, b) => b.inicio.localeCompare(a.inicio));
+const uuidOuVazio = x => /^[0-9a-f-]{36}$/.test(x || '') ? x : '';
 
 async function rotear(req, res) {
   const url = new URL(req.url, 'http://x');
   const caminho = url.pathname; const ip = ipDe(req);
-  if (caminho === '/estilo.css') return responder(res, 200, CSS, { 'content-type': 'text/css; charset=utf-8', 'cache-control': 'max-age=3600' });
+  const est = ESTATICOS[caminho];
+  if (est) return responder(res, 200, est[2], { 'content-type': est[1], 'cache-control': 'max-age=3600' });
 
   // Primeiro acesso: cria o administrador com o código impresso no servidor.
   if (tokenInstalacao) {
     if (caminho !== '/instalar') return ir(res, '/instalar');
     if (req.method !== 'POST') return responder(res, 200, P.telaInstalar({}, ARQ_TOKEN));
     const f = await lerForm(req);
-    const erro = c => responder(res, 400, P.telaInstalar({ erro: c }, ARQ_TOKEN));
+    const erro = c => responder(res, 400, P.telaInstalar({ erro: c, nome: f.get('nome'), login: f.get('login') }, ARQ_TOKEN));
     if (bloqueado(ip)) return erro('Muitas tentativas. Espere 15 minutos.');
     const t = Buffer.from(f.get('token')?.trim() || ''); const certo = Buffer.from(tokenInstalacao);
     if (t.length !== certo.length || !timingSafeEqual(t, certo)) { errou(ip); return erro('Código de instalação incorreto.'); }
@@ -145,13 +159,14 @@ async function rotear(req, res) {
     if (req.method !== 'POST') return responder(res, 200, P.telaLogin({ aviso: AVISOS[url.searchParams.get('ok')] }));
     const f = await lerForm(req);
     const login = (f.get('login') || '').trim().toLowerCase();
-    if (bloqueado(ip, 'u:' + login)) return responder(res, 429, P.telaLogin({ erro: 'Muitas tentativas. Espere 15 minutos.' }));
+    if (bloqueado(ip, 'u:' + login)) return responder(res, 429, P.telaLogin({ erro: 'Muitas tentativas. Espere 15 minutos.', login }));
     const u = db.usuarios.find(x => x.login === login);
     if (!await db.confereSenha(f.get('senha') || '', u) || !u.ativo) {
       errou(ip, 'u:' + login); db.auditar(login.slice(0, 40), 'login_falhou', '', ip);
-      return responder(res, 401, P.telaLogin({ erro: 'Usuário ou senha incorretos.' }));
+      return responder(res, 401, P.telaLogin({ erro: 'Usuário ou senha incorretos.', login }));
     }
     tentativas.delete('u:' + login);
+    u.ultimoAcesso = new Date().toISOString(); await db.salvarUsuarios();
     db.auditar(u.login, 'login', '', ip);
     return abrirSessao(res, u);
   }
@@ -163,7 +178,7 @@ async function rotear(req, res) {
   if (req.method === 'POST') {
     f = await lerForm(req);
     const enviado = Buffer.from(f.get('csrf') || ''); const certo = Buffer.from(s.csrf);
-    if (enviado.length !== certo.length || !timingSafeEqual(enviado, certo)) return responder(res, 403, P.telaSimples(c, 'Erro', 'Requisição inválida. Recarregue a página e tente de novo.'));
+    if (enviado.length !== certo.length || !timingSafeEqual(enviado, certo)) return responder(res, 403, P.telaErro(c, 403, 'Requisição inválida.', 'O formulário expirou ou veio de outra página. Recarregue a página e tente de novo.'));
   }
 
   if (caminho === '/sair' && f) {
@@ -185,23 +200,29 @@ async function rotear(req, res) {
   if (s.u.trocarSenha) return ir(res, '/conta');
 
   // --- Varreduras (qualquer usuário logado) ---
-  if (caminho === '/' && !f) {
-    const lista = [...db.varreduras.values()].sort((a, b) => b.inicio.localeCompare(a.inicio)).slice(0, 200);
-    return responder(res, 200, P.telaPainel(c, { lista, sistemas: db.sistemas, nomes: nomes() }));
+  if (caminho === '/' && !f) return responder(res, 200, P.telaVisaoGeral(c, { sistemas: db.sistemas, lista: lista(), nomes: nomes() }));
+  if (caminho === '/varreduras' && !f) {
+    const situacao = url.searchParams.get('situacao');
+    const filtro = { sistema: uuidOuVazio(url.searchParams.get('sistema')), situacao: ['rodando', 'concluída', 'cancelada', 'falhou', 'interrompida'].includes(situacao) ? situacao : '' };
+    return responder(res, 200, P.telaVarreduras(c, { lista: lista(), sistemas: db.sistemas, nomes: nomes(), filtro }));
   }
   if (caminho === '/varreduras' && f) {
     const v = iniciarVarredura(c, f, ip);
     if (typeof v !== 'string') return ir(res, '/varreduras/' + v.id);
-    const lista = [...db.varreduras.values()].sort((a, b) => b.inicio.localeCompare(a.inicio)).slice(0, 200);
-    return responder(res, 400, P.telaPainel({ ...c, erro: v }, { lista, sistemas: db.sistemas, nomes: nomes() }));
+    return responder(res, 400, P.telaVarreduras({ ...c, erro: v }, { lista: lista(), sistemas: db.sistemas, nomes: nomes(), form: { sistema: f.get('sistema'), caminho: f.get('caminho') } }));
   }
   const mv = /^\/varreduras\/([0-9a-f-]{36})(\.json|\/imprimir|\/cancelar|\/excluir)?$/.exec(caminho);
   const v = mv && db.varreduras.get(mv[1]);
-  if (mv && !v) return responder(res, 404, P.telaSimples(c, 'Não encontrado', 'Varredura não encontrada.'));
+  if (mv && !v) return responder(res, 404, P.telaErro(c, 404, 'Varredura não encontrada.', 'O endereço pode ter sido digitado errado, ou o relatório foi excluído. Exclusões aparecem na auditoria.'));
   if (v) {
     const quem = nomes()[v.usuarioId] || '—';
-    if (!mv[2] && !f) return responder(res, 200, P.telaRelatorio(c, v, quem));
-    if (mv[2] === '/imprimir' && !f) return responder(res, 200, P.telaRelatorio(c, v, quem, true));
+    // A anterior é a última concluída do mesmo sistema antes desta, para comparar.
+    const extra = () => ({
+      sistema: db.sistemas.find(x => x.id === v.sistemaId),
+      anterior: lista().find(x => x.sistemaId === v.sistemaId && x.situacao === 'concluída' && x.inicio < v.inicio) || null,
+    });
+    if (!mv[2] && !f) return responder(res, 200, P.telaRelatorio(c, v, quem, extra()));
+    if (mv[2] === '/imprimir' && !f) return responder(res, 200, P.telaImpressao(c, v, quem, extra()));
     if (mv[2] === '.json' && !f) {
       return responder(res, 200, JSON.stringify(v, null, 2), { 'content-type': 'application/json; charset=utf-8', 'content-disposition': `attachment; filename="sonda-${v.id}.json"` });
     }
@@ -212,21 +233,22 @@ async function rotear(req, res) {
     }
     if (mv[2] === '/excluir' && f && s.u.papel === 'admin' && !emAndamento.has(v.id)) {
       await db.excluirVarredura(v.id); db.auditar(s.u.login, 'varredura_excluida', v.alvo, ip);
-      return ir(res, '/?ok=excluida');
+      return ir(res, '/varreduras?ok=excluida');
     }
   }
 
   // --- Daqui para baixo, só administrador ---
   const admin = ['/sistemas', '/usuarios', '/auditoria', '/atualizacoes'].some(p => caminho === p || caminho.startsWith(p + '/'));
-  if (admin && s.u.papel !== 'admin') return responder(res, 403, P.telaSimples(c, 'Sem permissão', 'Só administradores acessam esta página.'));
+  if (admin && s.u.papel !== 'admin') return responder(res, 403, P.telaErro(c, 403, 'Só administradores acessam esta página.', 'Sua conta é de analista. Se você precisa deste acesso, fale com um administrador da Sonda.'));
 
   // --- Sistemas: o escopo do que pode ser testado ---
+  if (caminho === '/sistemas/novo' && !f) return responder(res, 200, P.telaSistemaForm(c));
   const ms = /^\/sistemas(?:\/([0-9a-f-]{36}))?(?:\/(remover|testar))?$/.exec(caminho);
   if (ms) {
     const atual = ms[1] && db.sistemas.find(x => x.id === ms[1]);
     if (ms[1] && !atual) return ir(res, '/sistemas');
-    const tela = (extra = {}, editar = null, status = 200) => responder(res, status, P.telaSistemas({ ...c, ...extra }, db.sistemas, nomes(), editar));
-    if (!f) return tela({}, atual || null);
+    const tela = (extra = {}, status = 200) => responder(res, status, P.telaSistemas({ ...c, ...extra }, db.sistemas, nomes(), lista()));
+    if (!f) return atual ? responder(res, 200, P.telaSistemaForm(c, atual)) : tela();
     if (ms[2] === 'remover') {
       db.sistemas.splice(db.sistemas.indexOf(atual), 1); await db.salvarSistemas();
       db.auditar(s.u.login, 'sistema_remove', `${atual.nome} (${atual.url})`, ip);
@@ -242,7 +264,7 @@ async function rotear(req, res) {
     const url = urlSistema(f.get('url')); const nome = (f.get('nome') || '').trim().slice(0, 80);
     const loginUrl = (f.get('loginUrl') || '').trim();
     const rascunho = { ...atual, nome, url: f.get('url'), obs: f.get('obs'), inseguro: f.get('inseguro') === '1', login: loginUrl ? { url: loginUrl, usuario: f.get('loginUsuario') } : null };
-    const erro = m => tela({ erro: m }, atual ? rascunho : null, 400);
+    const erro = m => responder(res, 400, P.telaSistemaForm({ ...c, erro: m }, rascunho));
     if (!nome) return erro('Dê um nome ao sistema.');
     if (!url) return erro('Endereço inválido. Use algo como https://homologacao.empresa.com.br/motociclo');
     if (db.sistemas.some(x => x.url === url && x.id !== atual?.id)) return erro('Já existe um sistema com esse endereço.');
@@ -294,7 +316,7 @@ async function rotear(req, res) {
     if (!f) return responder(res, 200, P.telaUsuarios(c, db.usuarios));
     const login = (f.get('login') || '').trim().toLowerCase(); const nome = (f.get('nome') || '').trim().slice(0, 80);
     const papel = f.get('papel') === 'admin' ? 'admin' : 'analista';
-    const erro = m => responder(res, 400, P.telaUsuarios({ ...c, erro: m }, db.usuarios));
+    const erro = m => responder(res, 400, P.telaUsuarios({ ...c, erro: m, nome, login: f.get('login') }, db.usuarios));
     if (!nome || !LOGIN_OK.test(login)) return erro('Preencha nome e um usuário com 3 a 40 letras, números, ponto, hífen ou sublinhado.');
     if (db.usuarios.some(u => u.login === login)) return erro('Já existe um usuário com esse login.');
     const senha = senhaProvisoria();
@@ -326,9 +348,12 @@ async function rotear(req, res) {
     return ir(res, '/usuarios?ok=alterado');
   }
 
-  if (caminho === '/auditoria' && !f) return responder(res, 200, P.telaAuditoria(c, await db.lerAuditoria()));
+  if (caminho === '/auditoria' && !f) {
+    const filtro = { pessoa: (url.searchParams.get('pessoa') || '').slice(0, 40), acao: (url.searchParams.get('acao') || '').replace(/[^a-z]/g, '') };
+    return responder(res, 200, P.telaAuditoria(c, await db.lerAuditoria(5000), { filtro, usuarios: db.usuarios }));
+  }
 
-  responder(res, 404, P.telaSimples(c, 'Não encontrado', 'Página não encontrada.'));
+  responder(res, 404, P.telaErro(c, 404, 'Página não encontrada.', 'O endereço pode ter sido digitado errado, ou a página não existe mais.'));
 }
 
 const tratar = (req, res) => rotear(req, res).catch(e => {

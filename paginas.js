@@ -1,13 +1,16 @@
 // Telas do sistema. HTML puro, sem JavaScript: todo texto vindo de fora passa por esc().
+// O visual segue o projeto em sonda-interface/ (sonda.css + classes de lá).
 import { CATALOGO, SEVERIDADES } from './scanner.js';
 import { versaoAtual, temNovidade, estado as estadoAtualizacao } from './atualizacao.js';
+import { varreduras as todasVarreduras, config } from './banco.js';
 
 export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const CL = { 'crítica': 'critica', 'alta': 'alta', 'média': 'media', 'baixa': 'baixa', 'info': 'info' };
-const infoDe = a => a.info || CATALOGO[a.id] || { sev: 'info', titulo: a.id, risco: '', correcao: '' };
-const data = iso => iso ? new Date(iso).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : '';
-const campoCsrf = c => `<input type="hidden" name="csrf" value="${c.csrf}">`;
-const botao = (c, acao, texto, classe = '') => `<form method="post" action="${acao}" class="inline">${campoCsrf(c)}<button class="${classe}">${texto}</button></form>`;
+const NIVEL = { 'crítica': 4, 'alta': 3, 'média': 2, 'baixa': 1, 'info': 0 };
+const ROTULO = { 'crítica': 'Crítica', 'alta': 'Alta', 'média': 'Média', 'baixa': 'Baixa', 'info': 'Info' };
+const PLURAL = { 'crítica': 'Críticas', 'alta': 'Altas', 'média': 'Médias', 'baixa': 'Baixas', 'info': 'Informativas' };
+const MINUSC = { 'crítica': ['crítica', 'críticas'], 'alta': ['alta', 'altas'], 'média': ['média', 'médias'], 'baixa': ['baixa', 'baixas'] };
+const SEV4 = ['crítica', 'alta', 'média', 'baixa'];
 const PAPEIS = { admin: 'Administrador', analista: 'Analista' };
 const ACOES = {
   login: 'Entrou', login_falhou: 'Login recusado', sair: 'Saiu', instalar: 'Instalou o sistema', varredura_iniciada: 'Iniciou varredura',
@@ -16,164 +19,833 @@ const ACOES = {
   usuario_criado: 'Criou usuário', usuario_alterado: 'Alterou usuário', senha_redefinida: 'Redefiniu senha', senha_trocada: 'Trocou a própria senha',
   atualizacao_config: 'Configurou atualização', atualizacao_aplicada: 'Atualizou o sistema',
 };
+const GRUPOS_AUDITORIA = {
+  acessos: ['Acessos', ['login', 'login_falhou', 'sair', 'senha_trocada', 'instalar']],
+  varreduras: ['Varreduras', ['varredura_iniciada', 'varredura_cancelada', 'varredura_excluida', 'varredura_recusada']],
+  sistemas: ['Sistemas', ['sistema_add', 'sistema_alterado', 'sistema_remove', 'login_testado']],
+  usuarios: ['Usuários', ['usuario_criado', 'usuario_alterado', 'senha_redefinida']],
+  atualizacoes: ['Atualizações', ['atualizacao_config', 'atualizacao_aplicada']],
+};
+const RISCO = ['login_falhou', 'varredura_recusada'];
 const curto = sha => sha ? sha.slice(0, 7) : 'desenvolvimento';
+const plural = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
+const semProtocolo = u => String(u || '').replace(/^https?:\/\//, '');
+const infoDe = a => a.info || CATALOGO[a.id] || { sev: 'info', titulo: a.id, risco: '', correcao: '' };
+const w5 = p => `w-${Math.min(100, Math.max(0, Math.round(p / 5) * 5))}`;
 
-export function layout(titulo, corpo, c = {}, { ativo = '', refresh = false, limpo = false, recarregar = 4 } = {}) {
-  const u = c.u; const admin = u?.papel === 'admin';
-  const nav = u && !u.trocarSenha ? [['/', 'Varreduras', 'varreduras'], ...(admin
-    ? [['/sistemas', 'Sistemas', 'sistemas'], ['/usuarios', 'Usuários', 'usuarios'], ['/auditoria', 'Auditoria', 'auditoria'], ['/atualizacoes', 'Atualizações', 'atualizacoes']] : [])]
-    .map(([h, t, k]) => `<a href="${h}"${k === ativo ? ' class="ativo" aria-current="page"' : ''}>${t}</a>`).join('') : '';
-  const aviso = admin && !u.trocarSenha && ativo !== 'atualizacoes' && temNovidade()
-    ? `<div class="faixa-aviso"><div>Nova versão disponível: <b>${esc(estadoAtualizacao.ultimo.mensagem)}</b> <a href="/atualizacoes">Ver e atualizar</a></div></div>` : '';
-  return `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>${esc(titulo)} · Sonda</title><link rel="stylesheet" href="/estilo.css">${refresh ? `<meta http-equiv="refresh" content="${recarregar}">` : ''}</head>
-<body${limpo ? ' class="impressao"' : ''}>${limpo ? '' : `<header class="topo"><div class="faixa"><a class="marca" href="/">Sonda</a><nav>${nav}</nav>
-${u ? `<div class="conta"><a href="/conta">${esc(u.nome)}</a><span class="papel">${PAPEIS[u.papel]}</span>${botao(c, '/sair', 'Sair', 'link')}</div>` : ''}
-</div></header>${aviso}`}<main>${c.aviso ? `<p class="ok">${esc(c.aviso)}</p>` : ''}${c.erro ? `<p class="erro">${esc(c.erro)}</p>` : ''}${corpo}</main>
-${limpo ? '' : `<footer class="rodape">Sonda · versão ${curto(versaoAtual.commit)}</footer>`}</body></html>`;
+// ---------- Ícones (traços copiados do projeto de interface) ----------
+const P = {
+  alerta: '<circle cx="12" cy="12" r="10"/><path d="M12 8v4"/><path d="M12 16h.01"/>',
+  ok: '<circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/>',
+  terminal: '<path d="m4 17 6-6-6-6"/><path d="M12 19h8"/>',
+  aviso: '<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/>',
+  painel: '<rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/>',
+  varredura: '<path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><circle cx="12" cy="12" r="3"/><path d="m16 16-1.9-1.9"/>',
+  sistemas: '<rect x="2" y="3" width="20" height="7" rx="2"/><rect x="2" y="14" width="20" height="7" rx="2"/><path d="M6 6.5h.01"/><path d="M6 17.5h.01"/>',
+  usuarios: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
+  auditoria: '<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/>',
+  atualizar: '<path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/>',
+  cima: '<path d="m18 15-6-6-6 6"/>',
+  cadeado: '<rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
+  sair: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/>',
+  menu: '<path d="M4 6h16"/><path d="M4 12h16"/><path d="M4 18h16"/>',
+  commit: '<circle cx="12" cy="12" r="3"/><path d="M3 12h6"/><path d="M15 12h6"/>',
+  play: '<path d="M6 4.5v15a1 1 0 0 0 1.5.86l12.5-7.5a1 1 0 0 0 0-1.72L7.5 3.64A1 1 0 0 0 6 4.5z"/>',
+  desce: '<path d="M22 17 13.5 8.5 8.5 13.5 2 7"/><path d="M16 17h6v-6"/>',
+  sobe: '<path d="M22 7 13.5 15.5 8.5 10.5 2 17"/><path d="M16 7h6v6"/>',
+  direita: '<path d="m9 18 6-6-6-6"/>',
+  esquerda: '<path d="m15 18-6-6 6-6"/>',
+  baixo: '<path d="m6 9 6 6 6-6"/>',
+  logado: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="m16 11 2 2 4-4"/>',
+  traco: '<path d="M5 12h14"/>',
+  x: '<circle cx="12" cy="12" r="10"/><path d="m15 9-6 6"/><path d="m9 9 6 6"/>',
+  proibido: '<circle cx="12" cy="12" r="10"/><path d="m4.9 4.9 14.2 14.2"/>',
+  pausa: '<circle cx="12" cy="12" r="10"/><path d="M10 15V9"/><path d="M14 15V9"/>',
+  mais: '<path d="M5 12h14"/><path d="M12 5v14"/>',
+  parar: '<circle cx="12" cy="12" r="10"/><rect x="9" y="9" width="6" height="6" rx="1"/>',
+  check: '<path d="M20 6 9 17l-5-5"/>',
+  imprimir: '<path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M6 9V3a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v6"/><rect x="6" y="14" width="12" height="8" rx="1"/>',
+  json: '<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 12a1 1 0 0 0-1 1v1a1 1 0 0 1-1 1 1 1 0 0 1 1 1v1a1 1 0 0 0 1 1"/><path d="M14 18a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1 1 1 0 0 1-1-1v-1a1 1 0 0 0-1-1"/>',
+  lixo: '<path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/>',
+  info: '<circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/>',
+  globo: '<circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/>',
+  lapis: '<path d="M21.17 6.81a1 1 0 0 0-3.99-3.99L3.84 16.17a2 2 0 0 0-.5.83l-1.32 4.35a.5.5 0 0 0 .62.62l4.35-1.32a2 2 0 0 0 .83-.5z"/>',
+  entrar: '<path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><path d="m10 17 5-5-5-5"/><path d="M15 12H3"/>',
+  relogio: '<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>',
+  baixar: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/>',
+};
+const ic = (nome, extra = '') => `<svg class="icone${extra ? ' ' + extra : ''}" viewBox="0 0 24 24" aria-hidden="true" focusable="false">${P[nome]}</svg>`;
+const MARCA = '<svg class="marca-simbolo" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect class="simbolo-fundo" width="24" height="24" rx="6"/><path class="simbolo-traco" d="M12 4.2v8.4"/><path class="simbolo-traco" d="M12 6.6h2.4M12 9.4h1.4"/><path class="simbolo-prumo" d="M8.4 12.3h7.2a.5.5 0 0 1 .42.77l-3.6 5.7a.5.5 0 0 1-.84 0l-3.6-5.7a.5.5 0 0 1 .42-.77z"/></svg>';
+
+// ---------- Datas ----------
+const fmt = (iso, o) => new Date(iso).toLocaleString('pt-BR', o);
+const dataCompleta = iso => iso ? fmt(iso, { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }).replace(',', '') : '';
+const diaMes = iso => fmt(iso, { day: '2-digit', month: '2-digit' });
+const hora = iso => fmt(iso, { hour: '2-digit', minute: '2-digit' });
+function relativa(iso) {
+  const s = Math.max(0, (Date.now() - new Date(iso)) / 1000);
+  if (s < 60) return `há ${Math.round(s)} s`;
+  if (s < 3600) return `há ${Math.round(s / 60)} min`;
+  if (s < 86400) return `há ${Math.round(s / 3600)} h`;
+  return `há ${plural(Math.round(s / 86400), 'dia', 'dias')}`;
+}
+const quando = (iso, extra = '') => iso ? `<time class="data${extra}" datetime="${esc(iso)}"><span class="data-relativa">${relativa(iso)}</span><span class="data-completa">${dataCompleta(iso)}</span></time>` : '<span class="texto-3">—</span>';
+function duracao(a, b) {
+  const min = Math.round((new Date(b) - new Date(a)) / 60000);
+  return min < 1 ? 'menos de 1 min' : min < 60 ? `${min} min` : `${Math.floor(min / 60)} h ${min % 60} min`;
 }
 
-export const telaLogin = c => layout('Entrar', `<section class="bloco estreito"><h1>Entrar</h1>
-<form method="post" action="/login" class="form"><label>Usuário<input name="login" required autofocus autocomplete="username" autocapitalize="none"></label>
-<label>Senha<input name="senha" type="password" required autocomplete="current-password"></label><button>Entrar</button></form></section>`, c);
+// ---------- Peças ----------
+const campoCsrf = c => `<input type="hidden" name="csrf" value="${c.csrf}">`;
+const formBotao = (c, acao, conteudo, classe = 'botao botao--secundario botao--pequeno') => `<form method="post" action="${acao}">${campoCsrf(c)}<button class="${classe}" type="submit">${conteudo}</button></form>`;
+const confirmar = (c, acao, resumo, texto, botao, classeResumo = 'botao botao--fantasma botao--pequeno', rotulo = '') => `<details class="confirmar">
+  <summary class="${classeResumo}"${rotulo ? ` aria-label="${esc(rotulo)}"` : ''}>${resumo}</summary>
+  <div class="confirmar-caixa" role="dialog" aria-label="Confirmar"><p>${texto}</p>${formBotao(c, acao, botao, 'botao botao--perigo-cheio botao--pequeno')}</div>
+</details>`;
+const nivel = sev => `<span class="nivel nivel--${NIVEL[sev]}" aria-hidden="true"><i></i><i></i><i></i><i></i></span>`;
+const gravidade = sev => `<span class="gravidade gravidade--${CL[sev]}">${nivel(sev)}${ROTULO[sev]}</span>`;
+const ALERTA_IC = { erro: 'alerta', sucesso: 'ok', aviso: 'aviso', info: 'info' };
+const alerta = (tipo, html, extra = '') => `<div class="alerta alerta--${tipo}" role="${tipo === 'erro' ? 'alert' : 'status'}">${ic(ALERTA_IC[tipo])}<div>${html}</div>${extra}</div>`;
+const avisos = c => (c.aviso ? alerta('sucesso', esc(c.aviso)) : '') + (c.erro ? alerta('erro', esc(c.erro)) : '');
+const opcional = '<span class="opcional">opcional</span>';
+function campo(id, rotulo, entrada, { dica = '', opc = false } = {}) {
+  return `<div class="campo"><label class="campo-rotulo" for="${id}"><span>${rotulo}${opc ? ' ' + opcional : ''}</span></label>
+${entrada.replace('<input ', `<input id="${id}" ${dica ? `aria-describedby="${id}-dica" ` : ''}`).replace('<textarea ', `<textarea id="${id}" `)}${dica ? `<p class="campo-dica" id="${id}-dica">${dica}</p>` : ''}</div>`;
+}
+const cabecalho = (titulo, { sub = '', sobre = '', acoes = '' } = {}) => `<header class="cabecalho-pagina">
+  <div class="titulo-bloco">${sobre ? `<p class="sobretitulo">${sobre}</p>` : ''}<h1 class="titulo-pagina">${titulo}</h1>${sub ? `<p class="subtitulo">${sub}</p>` : ''}</div>${acoes ? `<div class="acoes">${acoes}</div>` : ''}
+</header>`;
+const migalha = (href, texto, atual) => `<a href="${href}">${texto}</a>${ic('direita', 'icone--14')}<span>${atual}</span>`;
+const iniciais = nome => String(nome || '?').trim().split(/\s+/).map(p => p[0]).filter(Boolean).slice(0, 2).join('').toUpperCase();
+const rodapeVersao = `Sonda · versão <span class="mono">${curto(versaoAtual.commit)}</span>`;
+const cabecaHtml = (titulo, refresh) => `<!DOCTYPE html><html lang="pt-BR" class="tema-auto"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark"><title>${esc(titulo)} · Sonda</title><link rel="stylesheet" href="/estilo.css">${refresh ? `<meta http-equiv="refresh" content="${refresh}">` : ''}</head>`;
 
-export const telaInstalar = (c, arquivoToken) => layout('Instalação', `<section class="bloco estreito"><h1>Primeiro acesso</h1>
-<p class="nota sem-margem">Crie a conta de administrador. O código de instalação aparece no terminal do servidor e no arquivo
-<code>${esc(arquivoToken)}</code>.</p>
-<form method="post" action="/instalar" class="form topo-form"><label>Código de instalação<input name="token" required autocomplete="off"></label>
-<label>Seu nome<input name="nome" required maxlength="80"></label>
-<label>Usuário<input name="login" required pattern="[a-zA-Z0-9._-]{3,40}" autocapitalize="none" autocomplete="username"></label>
-<label>Senha <small>mínimo 12 caracteres</small><input name="senha" type="password" required minlength="12" autocomplete="new-password"></label>
-<label>Repita a senha<input name="senha2" type="password" required minlength="12" autocomplete="new-password"></label>
-<button>Criar administrador</button></form></section>`, c);
-
+// ---------- Contas de falhas ----------
+// Conta tipos de falha (um "Falta CSP" em 23 páginas é uma falha), como o relatório mostra.
+export function agrupar(achados) {
+  const grupos = new Map();
+  for (const a of achados || []) { if (!grupos.has(a.id)) grupos.set(a.id, { id: a.id, info: infoDe(a), itens: [] }); grupos.get(a.id).itens.push(a); }
+  return [...grupos.values()].sort((a, b) => NIVEL[b.info.sev] - NIVEL[a.info.sev]);
+}
 function contagem(achados) {
   const n = Object.fromEntries(SEVERIDADES.map(s => [s, 0]));
-  for (const a of achados) n[infoDe(a).sev]++;
+  for (const g of agrupar(achados)) n[g.info.sev]++;
   return n;
 }
+const soma4 = n => SEV4.reduce((t, k) => t + n[k], 0);
+const piorSev = n => SEVERIDADES.find(k => n[k] > 0);
+const resumoContagem = n => SEV4.filter(k => n[k]).map(k => `${n[k]} ${MINUSC[k][n[k] > 1 ? 1 : 0]}`).join(' · ') || 'nenhuma falha';
+const celulasContagem = (n, vazio = false) => SEV4.map(k => `<td class="num coluna-g-movel">${vazio ? '<span class="contagem-vazia">—</span>' : `<span class="contagem-g contagem-g--${n[k] ? CL[k] : 'zero'}">${n[k]}</span>`}</td>`).join('')
+  + `<td class="coluna-g-resumo" data-rotulo="Falhas">${vazio ? '—' : resumoContagem(n)}</td>`;
+const thContagem = SEV4.map(k => `<th scope="col" class="num"><span class="marcador-g marcador-g--${CL[k]}"></span>${{ 'crítica': 'Crít.', 'alta': 'Alta', 'média': 'Méd.', 'baixa': 'Baixa' }[k]}</th>`).join('');
+const concluidas = (lista, sid) => lista.filter(v => v.sistemaId === sid && v.situacao === 'concluída').sort((a, b) => a.inicio.localeCompare(b.inicio));
+// "Testando parâmetros (14 de 52)" → { nome, detalhe, feito, total }
+function lerFase(fase = '') {
+  const m = /^(.*?)\s*\((.*)\)$/.exec(fase); const nome = (m ? m[1] : fase).replace(/ \(se instalado\)$/, '');
+  const d = m?.[2] || ''; const n = /^(\d+) de (\d+)$/.exec(d);
+  return { nome, detalhe: d === 'se instalado' ? '' : d, feito: n ? +n[1] : null, total: n ? +n[2] : null };
+}
+// "GET https://x/busca  ·  parâmetro "q"" → partes para mostrar
+function lerLocal(url) {
+  const m = /^([A-Z]+) (\S+)\s+·\s+parâmetro "(.*)"$/.exec(url);
+  return m ? { metodo: m[1], url: m[2], param: m[3] } : { metodo: '', url, param: '' };
+}
 
-export function telaPainel(c, { lista, sistemas, nomes }) {
-  const linhas = lista.map(v => {
-    const n = contagem(v.achados);
-    return `<tr><td>${v.sistema ? `<span class="nome-sistema">${esc(v.sistema)}</span>` : ''}<a href="/varreduras/${v.id}">${esc(v.alvo)}</a>${v.logado ? ' <span class="tag">logado</span>' : ''}</td>
-<td class="meta">${esc(nomes[v.usuarioId] || '—')}</td><td class="meta">${data(v.inicio)}</td><td><span class="estado ${v.situacao}">${esc(v.situacao)}</span></td>
-${['crítica', 'alta', 'média', 'baixa'].map(k => `<td class="n ${n[k] ? CL[k] : 'zero'}">${n[k]}</td>`).join('')}</tr>`;
+const SITUACOES = {
+  'rodando': ['Rodando', null], 'concluída': ['Concluída', 'ok'], 'cancelada': ['Cancelada', 'proibido'],
+  'falhou': ['Falhou', 'x'], 'interrompida': ['Interrompida', 'pausa'],
+};
+const CL_SIT = { 'rodando': 'rodando', 'concluída': 'concluida', 'cancelada': 'cancelada', 'falhou': 'falhou', 'interrompida': 'interrompida' };
+const selo = (sit, texto = SITUACOES[sit][0], extra = '') => `<span class="situacao situacao--${CL_SIT[sit]}${extra}">${sit === 'rodando' ? '<span class="pulso" aria-hidden="true"></span>' : ic(SITUACOES[sit][1])}${texto}</span>`;
+function detalheSituacao(v) {
+  if (v.situacao === 'rodando') { const f = lerFase(v.fase); return f.detalhe ? `${f.nome} · ${f.detalhe}` : f.nome; }
+  if (v.situacao === 'concluída') return v.fim ? duracao(v.inicio, v.fim) : '';
+  if (v.situacao === 'cancelada') return v.fim ? `às ${hora(v.fim)}` : '';
+  if (v.situacao === 'falhou') return v.paginas === 0 ? 'Nenhuma página respondeu' : (v.erro || '').slice(0, 60);
+  return 'Sonda reiniciou';
+}
+const comSituacao = v => `<span>${selo(v.situacao)}<span class="situacao-detalhe">${esc(detalheSituacao(v))}</span></span>`;
+const loginOk = v => v.logado && (!v.sessao || v.sessao.ok);
+const seloLogado = `<span class="selo selo--marca">${ic('logado')}logado</span>`;
+
+// ---------- Moldura das telas ----------
+function navegacao(u, ativo, rodando, sufixo) {
+  const item = (href, icone, texto, chave, extra = '') => `<li><a class="nav-item" href="${href}"${chave === ativo ? ' aria-current="page"' : ''}>${ic(icone)}<span>${texto}</span>${extra}</a></li>`;
+  const contador = rodando ? `<span class="nav-contador" title="Varreduras rodando agora"><span class="pulso" aria-hidden="true"></span>${rodando}<span class="visualmente-oculto"> rodando</span></span>` : '';
+  return `<nav class="nav-principal" aria-label="Principal${sufixo ? ' (celular)' : ''}"><div class="nav-grupo"><ul class="nav-grupo">${item('/', 'painel', 'Visão geral', 'visao')}${item('/varreduras', 'varredura', 'Varreduras', 'varreduras', contador)}</ul></div>${u.papel === 'admin'
+    ? `<div class="nav-grupo"><p class="nav-grupo-titulo" id="nav-admin${sufixo}">Administração</p><ul class="nav-grupo" aria-labelledby="nav-admin${sufixo}">${item('/sistemas', 'sistemas', 'Sistemas', 'sistemas')}${item('/usuarios', 'usuarios', 'Usuários', 'usuarios')}${item('/auditoria', 'auditoria', 'Auditoria', 'auditoria')}${item('/atualizacoes', 'atualizar', 'Atualizações', 'atualizacoes')}</ul></div>` : ''}</nav>`;
+}
+
+export function layout(titulo, corpo, c = {}, { ativo = '', refresh = 0 } = {}) {
+  const u = c.u;
+  if (!u || u.trocarSenha) return acesso(titulo, corpo, { refresh });
+  const rodando = [...todasVarreduras.values()].filter(v => v.situacao === 'rodando').length;
+  const sairForm = `<form method="post" action="/sair">${campoCsrf(c)}<button type="submit">${ic('sair')}Sair</button></form>`;
+  const pessoa = `<span class="avatar" aria-hidden="true">${esc(iniciais(u.nome))}</span><span><span class="usuario-nome">${esc(u.nome)}</span><span class="usuario-papel">${PAPEIS[u.papel]}</span></span>`;
+  const marca = empresa => `<a class="marca" href="/" aria-label="Sonda, ir para a visão geral">${MARCA}<span><span class="marca-nome">sonda</span>${empresa ? '<span class="marca-empresa">Empresa</span>' : ''}</span></a>`;
+  const faixa = u.papel === 'admin' && ativo !== 'atualizacoes' && temNovidade()
+    ? `<div class="faixa-versao" role="region" aria-label="Atualização disponível">${ic('commit')}<span class="faixa-versao-msg"><strong>Nova versão disponível:</strong> ${esc(estadoAtualizacao.ultimo.mensagem)}</span><a href="/atualizacoes">Ver e atualizar</a></div>` : '';
+  return `${cabecaHtml(titulo, refresh)}
+<body>
+<a class="pular-link" href="#conteudo">Pular para o conteúdo</a>
+<div class="app">
+<aside class="barra-lateral" aria-label="Navegação">
+  ${marca(true)}
+  ${navegacao(u, ativo, rodando, '')}
+  <div class="lateral-rodape"><details class="menu-usuario">
+    <summary aria-label="Menu de ${esc(u.nome)}">${pessoa}${ic('cima', 'chevron icone--14')}</summary>
+    <div class="menu-flutuante"><a href="/conta">${ic('cadeado')}Minha senha</a><hr>${sairForm}</div>
+  </details></div>
+</aside>
+<div class="principal">
+<header class="topo-movel">
+  ${marca(false)}
+  <details class="menu-movel"><summary>${ic('menu')}<span class="abrir">Menu</span><span class="fechar">Fechar</span></summary>
+    <div class="menu-movel-painel">${navegacao(u, ativo, rodando, '-m')}
+      <div><div class="menu-movel-usuario">${pessoa}</div><div class="menu-movel-acoes"><a href="/conta">${ic('cadeado')}Minha senha</a>${sairForm}</div></div>
+    </div></details>
+</header>
+${faixa}
+<main id="conteudo" class="conteudo" tabindex="-1">
+${corpo}
+</main>
+<footer class="rodape">${rodapeVersao}</footer>
+</div>
+</div>
+</body>
+</html>`;
+}
+
+function acesso(titulo, corpo, { refresh = 0 } = {}) {
+  return `${cabecaHtml(titulo, refresh)}
+<body>
+<div class="acesso">
+  <main class="acesso-centro" id="conteudo">
+    <span class="acesso-fio" aria-hidden="true"></span>
+    ${corpo}
+  </main>
+  <footer class="acesso-rodape"><span>Empresa</span><span>${rodapeVersao}</span></footer>
+</div>
+</body>
+</html>`;
+}
+const marcaAcesso = `<div class="acesso-marca">${MARCA}<span class="marca-nome">sonda</span></div>`;
+
+// ---------- 01 Entrar · 02 Instalação · 03 Senha ----------
+export const telaLogin = c => acesso('Entrar', `${marcaAcesso}
+<div class="acesso-cartao">
+  <h1 class="acesso-titulo">Entrar</h1>
+  <p class="acesso-texto">Use o usuário e a senha que o administrador criou para você.</p>
+  ${avisos(c)}
+  <form class="formulario formulario--compacto" method="post" action="/login">
+    ${campo('usuario', 'Usuário', `<input class="entrada" name="login" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" required${c.erro ? '' : ' autofocus'} value="${esc(c.login)}">`)}
+    ${campo('senha', 'Senha', `<input class="entrada" name="senha" type="password" autocomplete="current-password" required${c.erro ? ' autofocus' : ''}>`)}
+    <button class="botao botao--primario botao--bloco" type="submit">Entrar</button>
+  </form>
+</div>`);
+
+export const telaInstalar = (c, arquivoToken) => acesso('Primeiro acesso', `${marcaAcesso}
+<div class="acesso-cartao acesso-cartao--largo">
+  <h1 class="acesso-titulo">Primeiro acesso</h1>
+  <p class="acesso-texto">Crie o administrador da Sonda. Ele cadastra os sistemas que podem ser testados e as outras pessoas que vão usar a ferramenta.</p>
+  ${avisos(c)}
+  <ol class="passos-instalacao">
+    <li><div>O código de instalação aparece na tela do servidor quando a Sonda inicia e também fica salvo neste arquivo:
+      <div class="caminho-arquivo" tabindex="0" aria-label="Caminho do arquivo do código de instalação">${ic('terminal')}${esc(arquivoToken)}</div></div></li>
+    <li><div>Copie o código e preencha os campos abaixo.</div></li>
+  </ol>
+  <form class="formulario formulario--compacto" method="post" action="/instalar">
+    ${campo('campo-codigo', 'Código de instalação', '<input class="entrada entrada--mono" name="token" type="text" autocomplete="off" required spellcheck="false">')}
+    ${campo('campo-nome', 'Seu nome', `<input class="entrada" name="nome" type="text" autocomplete="name" required maxlength="80" value="${esc(c.nome)}">`)}
+    ${campo('campo-usuario', 'Usuário', `<input class="entrada" name="login" type="text" autocomplete="username" required pattern="[a-zA-Z0-9._-]{3,40}" autocapitalize="none" spellcheck="false" value="${esc(c.login)}">`, { dica: 'É com ele que você vai entrar. Ex.: gustavo.alves' })}
+    ${campo('campo-senha', 'Senha', '<input class="entrada" name="senha" type="password" autocomplete="new-password" required minlength="12">', { dica: 'Mínimo de 12 caracteres. Uma frase curta é mais fácil de lembrar.' })}
+    ${campo('campo-senha2', 'Repita a senha', '<input class="entrada" name="senha2" type="password" autocomplete="new-password" required minlength="12">')}
+    <button class="botao botao--primario botao--bloco" type="submit">Criar administrador</button>
+  </form>
+</div>`);
+
+export function telaConta(c) {
+  const campos = (provisoria) => `${campo('campo-atual', provisoria ? 'Senha provisória' : 'Senha atual', '<input class="entrada" name="atual" type="password" autocomplete="current-password" required>', provisoria ? { dica: 'A que o administrador passou para você.' } : {})}
+    ${campo('campo-nova', 'Nova senha', '<input class="entrada" name="senha" type="password" autocomplete="new-password" required minlength="12">', { dica: 'Mínimo de 12 caracteres.' })}
+    ${campo('campo-nova2', 'Repita a nova senha', '<input class="entrada" name="senha2" type="password" autocomplete="new-password" required minlength="12">')}`;
+  if (c.u.trocarSenha) return acesso('Crie sua senha', `${marcaAcesso}
+<div class="acesso-cartao">
+  <h1 class="acesso-titulo">Crie sua senha</h1>
+  <p class="acesso-texto">Olá, ${esc(c.u.nome.split(' ')[0])}. Você entrou com uma senha provisória.</p>
+  ${c.erro ? alerta('erro', esc(c.erro)) : alerta('aviso', 'Para continuar, troque a senha provisória por uma senha só sua. É obrigatório.')}
+  <form class="formulario formulario--compacto" method="post" action="/conta">${campoCsrf(c)}
+    ${campos(true)}
+    <button class="botao botao--primario botao--bloco" type="submit">Salvar senha e continuar</button>
+  </form>
+  <form class="mt-4" method="post" action="/sair">${campoCsrf(c)}<button class="botao botao--link" type="submit">Sair</button></form>
+</div>`);
+  return layout('Trocar senha', `${cabecalho('Trocar senha', { sub: `${esc(c.u.nome)} · ${esc(c.u.login)}` })}
+${avisos(c)}
+<div class="grade-lateral">
+  <form class="formulario" method="post" action="/conta">${campoCsrf(c)}
+    ${campos(false)}
+    <div class="formulario-acoes"><button class="botao botao--primario" type="submit">Salvar nova senha</button><a class="botao botao--fantasma" href="/">Cancelar</a></div>
+  </form>
+  <aside class="prosa pequeno"><h2 class="lado-titulo">Ao trocar</h2><p>Suas outras sessões abertas, em outros navegadores ou computadores, são encerradas na hora.</p></aside>
+</div>`, c);
+}
+
+// ---------- 04 Visão geral ----------
+function graficoSemanas(semanas) {
+  const maior = Math.max(...semanas.map(s => soma4(s.n)));
+  const topo = Math.max(10, Math.ceil(maior / 10) * 10);
+  const y = v => (196 - v / topo * 174).toFixed(1);
+  const larg = 598 / semanas.length;
+  let svg = `<line class="base" x1="34" x2="632" y1="196" y2="196"/><text class="eixo" x="26" y="200" text-anchor="end">0</text>`;
+  for (const g of [topo / 2, topo]) svg += `<line class="grade" x1="34" x2="632" y1="${y(g)}" y2="${y(g)}"/><text class="eixo" x="26" y="${+y(g) + 4}" text-anchor="end">${g}</text>`;
+  semanas.forEach((s, i) => {
+    const cx = (34 + larg * (i + 0.5)).toFixed(1); const x = (cx - 23).toFixed(1); const t = soma4(s.n);
+    let base = 196; let segs = '';
+    for (const k of SEV4) {
+      const h = s.n[k] / topo * 174; if (!h) continue;
+      segs += `<rect class="m-${CL[k]}" x="${x}" y="${(base - h).toFixed(1)}" width="46" height="${(base === 196 ? h : h - 2).toFixed(1)}"/>`;
+      base -= h;
+    }
+    svg += `<g class="segmento"><title>${s.rotulo}: ${t} falhas abertas — ${resumoContagem(s.n)}</title>${segs}</g>${s.tem ? `<text class="rotulo-valor" x="${cx}" y="${(base - 7).toFixed(1)}" text-anchor="middle">${t}</text>` : ''}<text class="eixo${i === semanas.length - 1 ? ' atual' : ''}" x="${cx}" y="214" text-anchor="middle">${s.rotulo}</text>`;
+  });
+  return `<svg class="grafico" viewBox="0 0 640 232" role="img" aria-labelledby="graf-evolucao">${svg}</svg>`;
+}
+function minigrafico(nome, totais) {
+  const max = Math.max(1, ...totais); const n = totais.length;
+  const pts = totais.map((t, i) => [n === 1 ? 84 : 4 + i * 80 / (n - 1), 20 - t / max * 14].map(z => z.toFixed(1)));
+  const rot = `${esc(nome)}: falhas por varredura, ${totais.join(', ')}`;
+  return `<svg class="minigrafico grafico" viewBox="0 0 88 24" role="img" aria-label="${rot}"><title>${rot}</title>${n > 1 ? `<polyline class="linha-tendencia" points="${pts.map(p => p.join(',')).join(' ')}"/>` : ''}${pts.slice(0, -1).map(([x, y]) => `<circle class="ponto" cx="${x}" cy="${y}" r="1.6"/>`).join('')}<circle class="ponto-final" cx="${pts.at(-1)[0]}" cy="${pts.at(-1)[1]}" r="3"/></svg>`;
+}
+function tendencia(agora, antes) {
+  const d = soma4(agora) - soma4(antes);
+  return d < 0 ? `<span class="tendencia tendencia--melhor">${ic('desce')}${-d} a menos</span>`
+    : d > 0 ? `<span class="tendencia tendencia--pior">${ic('sobe')}${d} a mais</span>`
+      : `<span class="tendencia tendencia--igual">${ic('traco')}igual</span>`;
+}
+
+export function telaVisaoGeral(c, { sistemas, lista, nomes }) {
+  const admin = c.u.papel === 'admin';
+  const linhas = sistemas.map(s => {
+    const feitas = concluidas(lista, s.id); const ult = feitas.at(-1); const ant = feitas.at(-2);
+    const ultimaQualquer = lista.filter(v => v.sistemaId === s.id).sort((a, b) => b.inicio.localeCompare(a.inicio))[0];
+    return { s, feitas, ult, ant, n: ult ? contagem(ult.achados) : null, nAnt: ant ? contagem(ant.achados) : null, ultimaQualquer, rodando: lista.some(v => v.sistemaId === s.id && v.situacao === 'rodando') };
+  });
+  const comDados = linhas.filter(l => l.n);
+  const rodando = lista.filter(v => v.situacao === 'rodando');
+  const novaVarredura = `<a class="botao botao--primario" href="/varreduras">${ic('play')}Nova varredura</a>`;
+  const topo = cabecalho('Visão geral', { sub: 'Situação de cada sistema pela última varredura concluída.', acoes: novaVarredura });
+  if (!comDados.length) {
+    return layout('Visão geral', `${topo}${avisos(c)}<div class="vazio"><span class="vazio-icone">${ic('painel')}</span>
+<h2 class="vazio-titulo">${sistemas.length ? 'Nenhuma varredura concluída ainda' : 'Nenhum sistema cadastrado'}</h2>
+<p class="vazio-texto">${sistemas.length ? 'A visão geral mostra a situação de cada sistema pela última varredura concluída. Rode a primeira para ver os números aqui.'
+    : admin ? 'A Sonda só testa endereços cadastrados. Cadastre os sistemas da empresa para começar.' : 'Peça a um administrador para cadastrar os sistemas da empresa.'}</p>
+<div class="acoes">${sistemas.length ? novaVarredura : admin ? `<a class="botao botao--primario" href="/sistemas/novo">${ic('mais')}Cadastrar sistema</a>` : ''}</div></div>
+${rodando.length ? blocoRodando(rodando, nomes) : ''}`, c, { ativo: 'visao' });
+  }
+  // Totais: soma da última concluída de cada sistema
+  const total = Object.fromEntries(SEV4.map(k => [k, comDados.reduce((t, l) => t + l.n[k], 0)]));
+  const maxSev = Math.max(1, ...SEV4.map(k => total[k]));
+  // Semanas: o que estava aberto no fim de cada uma das últimas 6 semanas
+  const abertoEm = data => {
+    const n = Object.fromEntries(SEV4.map(k => [k, 0])); let tem = false;
+    for (const l of linhas) { const v = l.feitas.filter(x => (x.fim || x.inicio) <= data).at(-1); if (v) { tem = true; const m = contagem(v.achados); for (const k of SEV4) n[k] += m[k]; } }
+    return { n, tem };
+  };
+  const semanas = [5, 4, 3, 2, 1, 0].map(i => { const d = new Date(Date.now() - i * 7 * 864e5).toISOString(); return { rotulo: i ? diaMes(d) : 'hoje', ...abertoEm(d) }; });
+  const antes = semanas[4];
+  const dTotal = soma4(total) - soma4(antes.n);
+  const tabelaSemanas = `<table class="tabela tabela--densa"><thead><tr><th scope="col">Semana</th>${SEV4.map(k => `<th scope="col" class="num">${ROTULO[k]}</th>`).join('')}<th scope="col" class="num">Total</th></tr></thead><tbody>${semanas.map(s => `<tr><th scope="row">${s.rotulo}</th>${SEV4.map(k => `<td class="num">${s.n[k]}</td>`).join('')}<td class="num forte">${soma4(s.n)}</td></tr>`).join('')}</tbody></table>`;
+
+  const ordenadas = [...linhas].sort((a, b) => (b.n ? SEV4.reduce((t, k, i) => t + b.n[k] * 1000 ** (3 - i), 0) : -1) - (a.n ? SEV4.reduce((t, k, i) => t + a.n[k] * 1000 ** (3 - i), 0) : -1));
+  const linhaSistema = l => {
+    const { s, ult, ant, n, nAnt } = l;
+    const dias = ult ? (Date.now() - new Date(ult.fim || ult.inicio)) / 864e5 : 0;
+    const falhouDepois = l.ultimaQualquer && l.ultimaQualquer.situacao === 'falhou' && (!ult || l.ultimaQualquer.inicio > ult.inicio);
+    const logado = ult && loginOk(ult);
+    const criticas = n && nAnt && n['crítica'] !== nAnt['crítica'] ? `<span class="tendencia-sub${n['crítica'] > nAnt['crítica'] ? ' tendencia-sub--pior' : ''}">críticas: ${nAnt['crítica']} → ${n['crítica']}</span>` : '';
+    return `<tr>
+  <td class="celula-topo"><div class="celula-principal"><div class="celula-linha">${ult ? `<a href="/varreduras/${ult.id}">${esc(s.nome)}</a>` : `<span class="nome">${esc(s.nome)}</span>`}${logado ? seloLogado : ''}</div><span class="endereco">${esc(semProtocolo(s.url))}</span>${l.rodando ? selo('rodando', 'Rodando agora', ' minimo') : ''}</div></td>
+  <td data-rotulo="Última concluída"><div class="celula-principal">${ult ? quando(ult.fim || ult.inicio) : '<span class="texto-3">nenhuma ainda</span>'}${dias > 30 ? `<span class="atraso">${ic('aviso')}Sem teste há ${Math.floor(dias)} dias</span>` : ''}${falhouDepois ? `<span class="minimo texto-3">Última tentativa falhou em ${diaMes(l.ultimaQualquer.inicio)} · <a href="/varreduras/${l.ultimaQualquer.id}">ver motivo</a></span>` : ''}</div></td>
+  ${celulasContagem(n || {}, !n)}
+  <td data-rotulo="Tendência"><div class="celula-principal">${!n ? '' : ant ? `${tendencia(n, nAnt)}<span class="tendencia-sub">que em ${diaMes(ant.inicio)}</span>${criticas}` : `<span class="tendencia tendencia--igual">${ic('traco')}Primeira varredura</span>`}</div></td>
+  <td data-rotulo="Últimas varreduras">${n ? minigrafico(s.nome, l.feitas.slice(-5).map(v => soma4(contagem(v.achados)))) : ''}</td>
+</tr>`;
+  };
+  // Críticas e altas: da última concluída de cada sistema e das que estão rodando
+  const recentes = [];
+  for (const v of [...rodando, ...comDados.map(l => l.ult)]) {
+    for (const g of agrupar(v.achados)) if (['crítica', 'alta'].includes(g.info.sev)) recentes.push({ v, g, em: v.situacao === 'rodando' ? new Date().toISOString() : (v.fim || v.inicio) });
+  }
+  recentes.sort((a, b) => NIVEL[b.g.info.sev] - NIVEL[a.g.info.sev] || b.em.localeCompare(a.em));
+  const itemRecente = ({ v, g, em }) => {
+    const l = lerLocal(g.itens[0].url); let caminho = l.url; try { caminho = new URL(l.url).pathname; } catch { /* fica a url */ }
+    return `<li><a class="linha-item" href="/varreduras/${v.id}">${gravidade(g.info.sev)}<span class="linha-item-titulo">${esc(g.info.titulo)}</span><span class="linha-item-lado">${v.situacao === 'rodando' ? selo('rodando', 'ao vivo', ' minimo') : relativa(em)}</span><span class="linha-item-sub">${esc(v.sistema)} · <span class="mono">${esc(caminho)}${l.param ? ` · "${esc(l.param)}"` : ''}${g.itens.length > 1 ? ` e mais ${g.itens.length - 1}` : ''}</span></span></a></li>`;
+  };
+
+  return layout('Visão geral', `${topo}${avisos(c)}
+<section class="resumo-geral" aria-labelledby="t-abertas">
+  <div class="total-aberto">
+    <h2 class="secao-titulo" id="t-abertas">Falhas abertas</h2>
+    <p class="total-aberto-numero">${soma4(total)}<small>em ${plural(comDados.length, 'sistema', 'sistemas')}</small></p>
+    <p>${!antes.tem ? '<span class="pequeno texto-3">Primeira semana com varreduras.</span>' : dTotal < 0 ? `<span class="tendencia tendencia--melhor">${ic('desce')}${-dTotal} a menos</span>` : dTotal > 0 ? `<span class="tendencia tendencia--pior">${ic('sobe')}${dTotal} a mais</span>` : `<span class="tendencia tendencia--igual">${ic('traco')}igual</span>`}${antes.tem ? ` <span class="pequeno texto-3">que em ${antes.rotulo}</span>` : ''}</p>
+    <ul class="lista-gravidades" aria-label="Falhas abertas por gravidade">${SEV4.map(k => `<li>${gravidade(k)}<svg viewBox="0 0 100 8" preserveAspectRatio="none" aria-hidden="true" focusable="false"><rect class="m-vazio" x="0" y="0" width="100" height="8" rx="1"/><rect class="m-${CL[k]}" x="0" y="0" width="${(total[k] / maxSev * 100).toFixed(1)}" height="8" rx="1"/></svg><span class="valor">${total[k]}</span></li>`).join('')}</ul>
+    <p class="minimo texto-3">Soma da última varredura concluída de cada sistema, contando cada tipo de falha uma vez. Falhas do tipo info não entram na conta.</p>
+  </div>
+  <figure class="grafico-bloco">
+    <div class="grafico-cabecalho"><h2 class="grafico-titulo" id="graf-evolucao">Falhas abertas por semana</h2><div class="legenda" aria-hidden="true">${SEV4.map(k => `<span class="legenda-item"><svg class="legenda-amostra" viewBox="0 0 8 8" aria-hidden="true"><rect class="m-${CL[k]}" width="8" height="8" rx="2"/></svg>${ROTULO[k]}</span>`).join('')}</div></div>
+    ${graficoSemanas(semanas)}
+    <details class="ver-tabela"><summary>${ic('direita', 'icone--14')}Ver em tabela</summary><div class="tabela-envoltorio">${tabelaSemanas}</div></details>
+  </figure>
+</section>
+<section class="secao" aria-labelledby="t-sistemas">
+  <div class="secao-cabecalho"><h2 class="secao-titulo" id="t-sistemas">Sistemas <span class="contagem">ordenados por risco</span></h2>${admin ? '<a class="secao-link" href="/sistemas">Gerenciar sistemas</a>' : ''}</div>
+  <div class="tabela-envoltorio"><table class="tabela tabela--lista tabela-sistemas">
+    <thead><tr><th scope="col">Sistema</th><th scope="col">Última varredura concluída</th>${thContagem}<th scope="col">Em relação à anterior</th><th scope="col">Últimas 5</th></tr></thead>
+    <tbody>${ordenadas.map(linhaSistema).join('')}</tbody>
+  </table></div>
+</section>
+<div class="grade-2 secao">
+  <section aria-labelledby="t-recentes">
+    <div class="secao-cabecalho"><h2 class="secao-titulo" id="t-recentes">Críticas e altas mais recentes</h2></div>
+    ${recentes.length ? `<ul class="lista-linhas">${recentes.slice(0, 6).map(itemRecente).join('')}</ul>` : '<p class="pequeno texto-3">Nenhuma falha crítica ou alta nas últimas varreduras.</p>'}
+  </section>
+  ${blocoRodando(rodando, nomes)}
+</div>`, c, { ativo: 'visao' });
+}
+function barraFase(v) {
+  const f = lerFase(v.fase);
+  return f.total ? `<div class="progresso mt-2" role="progressbar" aria-label="${esc(f.nome)}" aria-valuemin="0" aria-valuemax="${f.total}" aria-valuenow="${f.feito}"><span class="progresso-barra ${w5(f.feito / f.total * 100)}"></span></div>`
+    : `<div class="progresso progresso--indeterminado mt-2" role="progressbar" aria-label="${esc(f.nome)}"><span class="progresso-barra"></span></div>`;
+}
+function blocoRodando(rodando, nomes) {
+  return `<section aria-labelledby="t-rodando">
+    <div class="secao-cabecalho"><h2 class="secao-titulo" id="t-rodando">Rodando agora <span class="contagem">${rodando.length} de ${config.maxSimultaneas}</span></h2><a class="secao-link" href="/varreduras">Ver varreduras</a></div>
+    ${rodando.length ? `<ul class="lista-linhas">${rodando.map(v => `<li><a class="linha-item" href="/varreduras/${v.id}"><span class="pulso" aria-hidden="true"></span><span class="linha-item-titulo">${esc(v.sistema)}</span><span class="linha-item-lado">${relativa(v.inicio)}</span><span class="linha-item-sub">${esc(detalheSituacao(v))} · por ${esc(nomes[v.usuarioId] || '—')}${barraFase(v)}</span></a></li>`).join('')}</ul>`
+    : '<p class="pequeno texto-3">Nenhuma varredura rodando.</p>'}
+  </section>`;
+}
+
+// ---------- 05 Varreduras ----------
+export function telaVarreduras(c, { lista, sistemas, nomes, filtro = {}, form = {} }) {
+  const admin = c.u.papel === 'admin';
+  const rodando = lista.filter(v => v.situacao === 'rodando');
+  const doSistema = filtro.sistema ? lista.filter(v => v.sistemaId === filtro.sistema) : lista;
+  const mostradas = filtro.situacao ? doSistema.filter(v => v.situacao === filtro.situacao) : doSistema;
+  const link = (q) => { const p = new URLSearchParams(Object.entries({ ...filtro, ...q }).filter(([, x]) => x)); return '/varreduras' + (p.size ? '?' + p : ''); };
+  const filtroLink = (href, texto, atual, n) => `<a class="filtro" href="${esc(href)}"${atual ? ' aria-current="true"' : ''}>${texto}${n != null ? ` <span class="contagem">${n}</span>` : ''}</a>`;
+  const nomesSistemas = new Map(lista.map(v => [v.sistemaId, v.sistema]));
+  for (const s of sistemas) nomesSistemas.set(s.id, s.nome);
+  const sisComVarredura = [...nomesSistemas].filter(([id]) => lista.some(v => v.sistemaId === id));
+  const filtros = lista.length ? `<nav class="filtros" aria-label="Filtrar histórico">
+  <div class="filtro-grupo"><span class="filtro-grupo-rotulo">Sistema</span>${filtroLink(link({ sistema: '' }), 'Todos', !filtro.sistema, lista.length)}${sisComVarredura.map(([id, nome]) => filtroLink(link({ sistema: id }), esc(nome), filtro.sistema === id, lista.filter(v => v.sistemaId === id).length)).join('')}</div>
+  <div class="filtro-grupo"><span class="filtro-grupo-rotulo">Situação</span>${filtroLink(link({ situacao: '' }), 'Todas', !filtro.situacao)}${Object.keys(SITUACOES).map(k => [k, doSistema.filter(v => v.situacao === k).length]).filter(([, n]) => n).map(([k, n]) => filtroLink(link({ situacao: k }), SITUACOES[k][0], filtro.situacao === k, n)).join('')}</div>
+</nav>` : '';
+  const linha = v => {
+    const n = contagem(v.achados); const semNumeros = v.situacao === 'falhou';
+    return `<tr>
+  <td class="celula-topo"><div class="celula-principal"><div class="celula-linha"><a href="/varreduras/${v.id}">${esc(v.sistema || semProtocolo(v.alvo))}</a>${loginOk(v) ? seloLogado : ''}</div><span class="endereco">${esc(semProtocolo(v.alvo))}</span></div></td>
+  <td data-rotulo="Por">${esc(nomes[v.usuarioId] || '—')}</td>
+  <td data-rotulo="Início">${quando(v.inicio)}</td>
+  <td data-rotulo="Situação">${comSituacao(v)}</td>
+  ${celulasContagem(n, semNumeros)}
+</tr>`;
+  };
+  const LIMITE = 200;
+  const historico = lista.length ? `<section class="secao" aria-labelledby="t-hist">
+  <div class="secao-cabecalho"><h2 class="secao-titulo" id="t-hist">Histórico <span class="contagem">${lista.length}</span></h2></div>
+  ${filtros}
+  ${mostradas.length ? `<div class="tabela-envoltorio"><table class="tabela tabela--lista">
+    <caption class="visualmente-oculto">Histórico de varreduras, da mais recente para a mais antiga</caption>
+    <thead><tr><th scope="col">Sistema</th><th scope="col">Por</th><th scope="col">Início</th><th scope="col">Situação</th>${thContagem}</tr></thead>
+    <tbody>${mostradas.slice(0, LIMITE).map(linha).join('')}</tbody>
+  </table></div>
+  <div class="paginacao"><span>Mostrando ${Math.min(LIMITE, mostradas.length)} de ${mostradas.length}</span><span></span></div>` : '<p class="pequeno texto-3">Nenhuma varredura com esse filtro.</p>'}
+</section>` : '';
+
+  if (!sistemas.length) {
+    return layout('Varreduras', `${cabecalho('Varreduras')}${avisos(c)}<div class="vazio"><span class="vazio-icone">${ic('sistemas')}</span>
+<h2 class="vazio-titulo">${admin ? 'Cadastre os sistemas da empresa para começar' : 'Nenhum sistema liberado ainda'}</h2>
+<p class="vazio-texto">A Sonda só testa endereços que um administrador cadastrou. Cada sistema define até onde a varredura pode ir, e se ela entra logada.</p>
+${admin ? `<div class="acoes"><a class="botao botao--primario" href="/sistemas/novo">${ic('mais')}Cadastrar sistema</a></div>` : '<p class="vazio-texto">Peça a um administrador para cadastrar os sistemas que você vai testar.</p>'}</div>${historico}`, c, { ativo: 'varreduras' });
+  }
+  const escolhido = form.sistema || filtro.sistema;
+  return layout('Varreduras', `${cabecalho('Varreduras')}${avisos(c)}
+<section class="painel mb-6" aria-labelledby="t-nova">
+  <form class="painel-corpo formulario formulario--compacto" method="post" action="/varreduras">${campoCsrf(c)}
+    <h2 class="secao-titulo" id="t-nova">Nova varredura</h2>
+    <div class="formulario-linha">
+      <div class="campo"><label class="campo-rotulo" for="sistema">Sistema</label>
+        <span class="selecao"><select class="entrada" id="sistema" name="sistema" required>${sistemas.map(s => `<option value="${s.id}"${s.id === escolhido ? ' selected' : ''}>${esc(s.nome)} — ${esc(semProtocolo(s.url))}${s.login ? ' — login automático' : ''}</option>`).join('')}</select>${ic('baixo')}</span></div>
+      <div class="campo"><label class="campo-rotulo" for="caminho"><span>Começar em ${opcional}</span></label>
+        <input class="entrada entrada--mono" id="caminho" name="caminho" type="text" maxlength="300" placeholder="/cadastro/clientes" spellcheck="false" autocapitalize="none" aria-describedby="caminho-dica" value="${esc(form.caminho)}"></div>
+      <button class="botao botao--primario" type="submit">${ic('play')}Iniciar varredura</button>
+    </div>
+    <p class="campo-dica" id="caminho-dica">Caminho dentro do sistema escolhido. Vazio: começa pelo endereço cadastrado. A varredura nunca sai do endereço do sistema.</p>
+    <details class="opcoes-avancadas"><summary>${ic('direita', 'icone--14')}Opções avançadas</summary>
+      <div class="opcoes-avancadas-corpo">
+        ${campo('cabecalhos', 'Cabeçalhos extras', '<textarea class="entrada entrada--mono" name="cabecalhos" rows="3" spellcheck="false" placeholder="Cookie: sessao=…&#10;Authorization: Bearer …" aria-describedby="cabecalhos-dica"></textarea>', { dica: 'Um por linha, em vez do login automático: cole o Cookie ou Authorization de uma sessão aberta. Não fica salvo.', opc: true })}
+        ${campo('max-paginas', 'Máximo de páginas', '<input class="entrada num" name="max" type="number" min="1" max="500" value="80">', { dica: 'Padrão: 80. Mais páginas, varredura mais longa.' })}
+        <div class="largura-total"><label class="caixa-selecao"><input type="checkbox" name="post" value="1" aria-describedby="post-aviso"><span class="caixa-selecao-texto">Testar formulários POST</span>
+          <span class="aviso-campo" id="post-aviso">${ic('aviso')}Pode criar registros no sistema: prefira homologação.</span></label></div>
+      </div>
+    </details>
+  </form>
+  <div class="painel-rodape">Até ${config.maxSimultaneas} varreduras rodam ao mesmo tempo. Agora: <strong class="num">${rodando.length} rodando</strong>${rodando.length ? ` (${rodando.map(v => esc(v.sistema)).join(', ')})` : ''}.</div>
+</section>
+${historico || `<div class="vazio"><span class="vazio-icone">${ic('varredura')}</span><h2 class="vazio-titulo">Nenhuma varredura ainda</h2><p class="vazio-texto">Escolha um sistema acima e clique em Iniciar varredura. O relatório aparece aqui quando terminar.</p></div>`}`, c, { ativo: 'varreduras' });
+}
+
+// ---------- 06 Andamento ----------
+const ETAPAS = ['Fazendo login', 'Verificando HTTPS', 'Rastreando páginas', 'Procurando arquivos expostos', 'Testando parâmetros', 'Rodando templates do Nuclei', 'Finalizando'];
+function telaAndamento(c, v, quem) {
+  const f = lerFase(v.fase);
+  const atual = ETAPAS.indexOf(f.nome);
+  const etapas = ETAPAS.filter(e => e !== 'Fazendo login' || v.logado).map(e => {
+    const i = ETAPAS.indexOf(e);
+    const estado = atual < 0 ? 'pendente' : i < atual ? 'feita' : i === atual ? 'atual' : 'pendente';
+    const marcador = estado === 'feita' ? ic('check') : estado === 'atual'
+      ? '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><g class="prumo-movel"><path class="prumo-fio" d="M12 0v9"/><path class="prumo-peso" d="M7.6 9.2h8.8a.6.6 0 0 1 .5.92l-4.4 7.1a.6.6 0 0 1-1 0l-4.4-7.1a.6.6 0 0 1 .5-.92z"/></g></svg>' : '';
+    const detalhe = estado === 'atual' && f.detalhe ? `<span class="etapa-detalhe">${esc(f.nome === 'Rastreando páginas' ? plural(+f.detalhe || 0, 'página', 'páginas') : f.detalhe)}</span>` : '';
+    return `<li class="etapa etapa--${estado}"${estado === 'atual' ? ' aria-current="step"' : ''}><span class="etapa-marcador">${marcador}</span><div class="etapa-texto"><span class="etapa-nome">${e}<span class="visualmente-oculto"> (${{ feita: 'concluída', atual: 'em andamento', pendente: 'a fazer' }[estado]})</span></span>${detalhe}${estado === 'atual' ? barraFase(v).replace(' mt-2', '') : ''}</div></li>`;
   }).join('');
-  const form = sistemas.length ? `<form method="post" action="/varreduras" class="form">${campoCsrf(c)}
-<div class="linha"><label class="largo">Sistema<select name="sistema" required>${sistemas.map(s => `<option value="${s.id}">${esc(s.nome)} — ${esc(s.url)}${s.login ? ' (login automático)' : ''}</option>`).join('')}</select></label>
-<label class="largo">Começar em <small>opcional, caminho dentro do sistema</small><input name="caminho" placeholder="/cadastro/clientes" maxlength="300"></label></div>
-<details class="mais"><summary>Opções avançadas</summary>
-<label>Cabeçalhos extras <small>em vez do login automático: cole o Cookie ou Authorization de uma sessão. Não fica salvo.</small>
-<textarea name="cabecalhos" rows="3" placeholder="Cookie: sessao=abc123&#10;Authorization: Bearer eyJ..."></textarea></label>
-<div class="linha"><label class="curto">Máximo de páginas<input name="max" type="number" min="1" max="500" value="80"></label>
-<label class="check"><input type="checkbox" name="post" value="1"> Testar formulários POST <small>pode criar registros: prefira homologação</small></label></div></details>
-<button>Iniciar varredura</button></form>`
-    : `<p class="vazio">Nenhum sistema cadastrado ainda. ${c.u.papel === 'admin' ? '<a href="/sistemas">Cadastre os sistemas da empresa</a> para começar.' : 'Peça ao administrador para cadastrar os sistemas.'}</p>`;
-  return layout('Varreduras', `<section class="bloco"><h1>Nova varredura</h1>${form}</section>
-<section class="bloco"><h2>Histórico</h2>${lista.length ? `<div class="rolagem"><table><thead><tr><th>Alvo</th><th>Por</th><th>Início</th><th>Situação</th>
-<th class="n">Crít.</th><th class="n">Alta</th><th class="n">Média</th><th class="n">Baixa</th></tr></thead><tbody>${linhas}</tbody></table></div>`
-    : '<p class="vazio">Nenhuma varredura ainda.</p>'}</section>`, c, { ativo: 'varreduras' });
+  const grupos = agrupar(v.achados);
+  const paginas = f.nome === 'Rastreando páginas' ? +f.detalhe || 0 : null;
+  const contadores = [
+    paginas != null && [paginas, 'Páginas encontradas'],
+    f.total != null && [`${f.feito}<small> de ${f.total}</small>`, 'Parâmetros testados'],
+    [grupos.length, 'Falhas até agora'],
+  ].filter(Boolean);
+  const recentes = [...v.achados].reverse(); const vistos = new Set();
+  const lista = recentes.filter(a => !vistos.has(a.id) && vistos.add(a.id)).map((a, i) => {
+    const info = infoDe(a); const qtd = v.achados.filter(x => x.id === a.id).length;
+    return `<li class="falha-ao-vivo${i === 0 ? ' falha-ao-vivo--nova' : ''}">${gravidade(info.sev)}<span class="linha-item-titulo">${esc(info.titulo)}</span><span class="linha-item-sub mono">${esc(a.url)}${qtd > 1 ? ` e mais ${qtd - 1}` : ''}</span></li>`;
+  }).join('');
+  const podeCancelar = v.usuarioId === c.u.id || c.u.papel === 'admin';
+  return layout(`Varredura ${v.sistema || v.alvo}`, `${cabecalho(`${esc(v.sistema || semProtocolo(v.alvo))} ${selo('rodando')}`, {
+    sobre: migalha('/varreduras', 'Varreduras', 'Em andamento'), sub: `<span class="relatorio-endereco">${esc(v.alvo)}</span>`,
+    acoes: podeCancelar ? confirmar(c, `/varreduras/${v.id}/cancelar`, `${ic('parar')}Cancelar varredura`, `<strong>Cancelar a varredura de ${esc(v.sistema || v.alvo)}?</strong> As falhas já encontradas ficam no relatório; o resto não será testado.`, 'Sim, cancelar', 'botao botao--perigo') : '',
+  })}${avisos(c)}
+<p class="atualizacao-viva mb-6" role="status">${ic('atualizar')}Iniciada ${relativa(v.inicio)} por ${esc(quem)} (${dataCompleta(v.inicio)}). Esta página se atualiza sozinha a cada 4 segundos.</p>
+<div class="andamento">
+  <section aria-labelledby="t-etapas"><h2 class="secao-titulo mb-4" id="t-etapas">Etapas</h2><ol class="etapas">${etapas}</ol></section>
+  <section aria-labelledby="t-ao-vivo">
+    <div class="contadores">${contadores.map(([n, r]) => `<div class="contador"><span class="contador-valor">${n}</span><span class="contador-rotulo">${r}</span></div>`).join('')}</div>
+    <div class="secao-cabecalho"><h2 class="secao-titulo" id="t-ao-vivo">Falhas encontradas até agora</h2><span class="minimo texto-3">mais recentes primeiro</span></div>
+    ${lista ? `<ul class="lista-linhas ao-vivo-lista" aria-live="polite">${lista}</ul>` : '<p class="pequeno texto-3">Nenhuma ainda.</p>'}
+    <p class="minimo texto-3 mt-4">O relatório completo, com risco, correção e evidência de cada falha, fica pronto quando a varredura terminar.</p>
+  </section>
+</div>`, c, { ativo: 'varreduras', refresh: 4 });
 }
 
-export function telaRelatorio(c, v, quem, impressao = false) {
-  const grupos = new Map();
-  for (const a of v.achados) { if (!grupos.has(a.id)) grupos.set(a.id, { info: infoDe(a), itens: [] }); grupos.get(a.id).itens.push(a); }
-  const n = contagem(v.achados);
-  const rodando = v.situacao === 'rodando';
-  const conteudo = ({ info, itens }) => `<div class="corpo"><h4>O risco</h4><p>${esc(info.risco)}</p><h4>Como corrigir</h4><p>${esc(info.correcao)}</p>
-<h4>Onde</h4><ul>${itens.map(i => `<li><code>${esc(i.url)}</code>${i.evidencia ? `<pre>${esc(i.evidencia)}</pre>` : ''}</li>`).join('')}</ul></div>`;
-  const cabecalho = g => `<span class="sev">${g.info.sev}</span><span class="tit">${esc(g.info.titulo)}</span><span class="qtd">${g.itens.length} ${g.itens.length > 1 ? 'locais' : 'local'}</span>`;
-  const blocos = [...grupos.values()].map(g => impressao
-    ? `<section class="achado s-${CL[g.info.sev]}"><div class="resumo">${cabecalho(g)}</div>${conteudo(g)}</section>`
-    : `<details class="achado s-${CL[g.info.sev]}"${['crítica', 'alta'].includes(g.info.sev) ? ' open' : ''}><summary>${cabecalho(g)}</summary>${conteudo(g)}</details>`).join('');
-  const semResposta = !rodando && v.paginas === 0
-    ? '<p class="erro">Nenhuma página respondeu. Confira se o endereço está acessível a partir do servidor da Sonda; se o sistema usa certificado interno, marque "aceitar certificado interno" no cadastro do sistema.</p>' : '';
-  const acoes = impressao ? '<p class="nota so-tela">Use Ctrl+P (ou ⌘+P) e escolha "Salvar como PDF".</p>' : `<div class="acoes">
-${rodando ? botao(c, `/varreduras/${v.id}/cancelar`, 'Cancelar varredura', 'secundario') : ''}
-<a href="/varreduras/${v.id}/imprimir">Versão para imprimir</a><a href="/varreduras/${v.id}.json">Baixar JSON</a>
-${c.u.papel === 'admin' && !rodando ? botao(c, `/varreduras/${v.id}/excluir`, 'Excluir', 'link perigo') : ''}</div>`;
-  return layout(`Relatório ${v.alvo}`, `<div class="cab"><div><p class="rotulo">Relatório de varredura</p><h1>${esc(v.alvo)}</h1></div>${acoes}</div>
-<p class="meta">${v.sistema ? esc(v.sistema) + " · " : ""}Por ${esc(quem)} · início ${data(v.inicio)}${v.fim ? ` · fim ${data(v.fim)}` : ''} · ${v.logado ? 'com login' : 'sem login'}
-${v.paginas != null ? ` · ${v.paginas} páginas, ${v.parametros} parâmetros testados` : ''}${v.usouNuclei === false ? ' · Nuclei não instalado' : ''}</p>
-${rodando ? `<p class="progresso">${esc(v.fase)}</p>` : `<p class="estado ${v.situacao}">${esc(v.situacao)}${v.erro ? ': ' + esc(v.erro) : ''}</p>`}
-${v.sessao ? `<p class="${v.sessao.ok ? "ok" : "erro"}">Login automático: ${esc(v.sessao.detalhe)}${v.sessao.ok ? "" : " A varredura seguiu sem login, então a área logada não foi testada."}</p>` : ""}${semResposta}<div class="numeros">${SEVERIDADES.map(k => `<div class="${n[k] ? CL[k] : 'zero'}"><b>${n[k]}</b><span>${k}</span></div>`).join('')}</div>
-${blocos || (rodando ? '' : '<p class="vazio">Nenhuma falha encontrada nos testes feitos.</p>')}`, c, { ativo: 'varreduras', refresh: rodando, limpo: impressao });
+// ---------- 07 Relatório · 08 Impressão ----------
+function localHtml(a, rotuloEvidencia = true) {
+  const l = lerLocal(a.url);
+  return `<div class="local-alvo">${l.metodo ? `<span class="metodo">${esc(l.metodo)}</span>` : ''}<span>${esc(l.url)}</span>${l.param ? `<span class="parametro">parâmetro <code>"${esc(l.param)}"</code></span>` : ''}</div>${a.evidencia ? `<pre class="evidencia">${rotuloEvidencia ? '<span class="evidencia-rotulo">Evidência</span>\n' : ''}${esc(a.evidencia)}</pre>` : ''}`;
+}
+const MOSTRAR = 3;
+function falhaHtml(g) {
+  const locais = g.itens.map(a => `<li class="local">${localHtml(a)}</li>`);
+  const mais = locais.length > MOSTRAR ? `<li><details class="mais-locais"><summary>${ic('direita', 'icone--14')}Mostrar mais ${locais.length - MOSTRAR} locais</summary><ul class="locais">${locais.slice(MOSTRAR).join('')}</ul></details></li>` : '';
+  return `<details class="falha"${['crítica', 'alta'].includes(g.info.sev) ? ' open' : ''}>
+  <summary>${ic('direita', 'icone--14')}${gravidade(g.info.sev)}<span class="falha-titulo">${esc(g.info.titulo)}</span><span class="falha-locais">${plural(g.itens.length, 'local', 'locais')}</span></summary>
+  <div class="falha-corpo">
+    <div class="falha-secao"><h4 class="falha-secao-titulo">O risco</h4><p>${esc(g.info.risco)}</p></div>
+    <div class="falha-secao"><h4 class="falha-secao-titulo">Como corrigir</h4><p>${esc(g.info.correcao)}</p></div>
+    <div class="falha-secao"><h4 class="falha-secao-titulo">Onde</h4><ul class="locais">${locais.slice(0, MOSTRAR).join('')}${mais}</ul></div>
+  </div>
+</details>`;
+}
+function faixaLogin(v, sistema, admin) {
+  if (v.sessao) {
+    return v.sessao.ok
+      ? `<div class="faixa-login faixa-login--ok" role="status">${ic('ok')}<div><strong>Login automático:</strong> ${esc(v.sessao.detalhe)}</div></div>`
+      : `<div class="faixa-login faixa-login--erro" role="status">${ic('aviso')}<div><strong>Login automático:</strong> ${esc(v.sessao.detalhe)} A varredura seguiu sem login, então a área logada não foi testada.${admin && sistema ? ` <a href="/sistemas#s-${sistema.id}">Testar o login de ${esc(sistema.nome)}</a>` : ''}</div></div>`;
+  }
+  if (v.logado) return `<div class="faixa-login faixa-login--ok" role="status">${ic('ok')}<div>Varredura feita com os cabeçalhos de sessão colados nas opções avançadas.</div></div>`;
+  return `<div class="faixa-login faixa-login--sem">${ic('aviso')}<div>Sem login automático para esta varredura. Só as páginas públicas foram testadas.</div></div>`;
+}
+const descLogin = (v, sistema) => v.sessao ? (v.sessao.ok ? `Com login${sistema?.login ? ` (${esc(sistema.login.usuario)})` : ''}` : 'Login falhou') : v.logado ? 'Cabeçalhos colados' : 'Sem login';
+
+export function telaRelatorio(c, v, quem, { anterior = null, sistema = null } = {}) {
+  if (v.situacao === 'rodando') return telaAndamento(c, v, quem);
+  const admin = c.u.papel === 'admin';
+  const grupos = agrupar(v.achados); const n = contagem(v.achados); const pior = piorSev(n);
+  const nAnt = anterior && contagem(anterior.achados);
+  const titulo = esc(v.sistema || semProtocolo(v.alvo));
+  const excluir = admin ? confirmar(c, `/varreduras/${v.id}/excluir`, `${ic('lixo')}Excluir`, '<strong>Excluir este relatório?</strong> Ele some do histórico e da visão geral. A exclusão fica registrada na auditoria e não pode ser desfeita.', 'Excluir relatório', 'botao botao--fantasma') : '';
+  const meta = [['Executada por', esc(quem)], ['Início', `${dataCompleta(v.inicio)} <span class="texto-3">${relativa(v.inicio)}</span>`], ['Fim', v.fim ? dataCompleta(v.fim) : '—'],
+    ['Duração', v.fim ? duracao(v.inicio, v.fim) : '—'], ['Login', descLogin(v, sistema)], ['Páginas visitadas', v.paginas ?? '—'], ['Parâmetros testados', v.parametros ?? '—'],
+    ['Nuclei', v.usouNuclei === true ? 'Rodou' : v.usouNuclei === false ? 'Não instalado' : '—']];
+  const deNovo = `<a class="botao botao--secundario botao--pequeno" href="/varreduras${v.sistemaId ? '?sistema=' + encodeURIComponent(v.sistemaId) : ''}">${ic('atualizar')}Iniciar de novo</a>`;
+  const iniciarDeNovo = `<span class="alerta-acao">${deNovo}</span>`;
+  let estado = '';
+  if (v.situacao === 'cancelada') estado = alerta('info', `<strong>Varredura cancelada</strong>${v.fim ? ` às ${hora(v.fim)}` : ''}. O relatório mostra só o que foi testado até ali.`, iniciarDeNovo);
+  if (v.situacao === 'interrompida') estado = alerta('aviso', '<strong>Varredura interrompida.</strong> A Sonda reiniciou durante a varredura (atualização ou desligamento do servidor). O relatório mostra o que foi testado até ali.', iniciarDeNovo);
+  const cabeca = `<header class="relatorio-cabecalho">
+  <div class="relatorio-topo">
+    <div class="titulo-bloco"><p class="sobretitulo">${migalha('/varreduras', 'Varreduras', 'Relatório de varredura')}</p><h1 class="titulo-pagina">${titulo}</h1><p class="relatorio-endereco">${esc(v.alvo)}</p></div>
+    <div class="acoes nao-imprimir"><a class="botao botao--secundario" href="/varreduras/${v.id}/imprimir">${ic('imprimir')}Versão para imprimir</a><a class="botao botao--secundario" href="/varreduras/${v.id}.json" download>${ic('json')}Baixar JSON</a>${excluir}</div>
+  </div>
+  <dl class="metadados">${meta.map(([k, x]) => `<div class="metadado"><dt>${k}</dt><dd>${x}</dd></div>`).join('')}</dl>
+  ${faixaLogin(v, sistema, admin)}
+</header>${avisos(c)}${estado}`;
+  const vazio = (tipo, icone, t, texto, extra = '') => `<div class="vazio"><span class="vazio-icone vazio-icone--${tipo}">${ic(icone)}</span><h2 class="vazio-titulo">${t}</h2><p class="vazio-texto">${texto}</p>${extra}</div>`;
+  let corpo;
+  if (v.situacao === 'falhou') {
+    corpo = vazio('erro', 'x', 'A varredura falhou', 'Nada, ou quase nada, foi testado. Este relatório não diz nada sobre a segurança do sistema.',
+      `${v.erro ? `<pre class="evidencia mt-2"><span class="evidencia-rotulo">Mensagem</span>\n${esc(v.erro)}</pre>` : ''}<ul class="vazio-lista"><li>${ic('check')}Confira se o sistema estava no ar nesse horário.</li><li>${ic('check')}Confira se o servidor da Sonda alcança o endereço do sistema.</li></ul><div class="acoes">${deNovo}</div>`);
+  } else if (v.paginas === 0) {
+    corpo = vazio('aviso', 'globo', 'Nenhuma página respondeu', 'Confira se o endereço está acessível a partir do servidor da Sonda. Se o sistema usa um certificado da rede interna, marque “Aceitar certificado interno” no cadastro do sistema e rode de novo.');
+  } else if (!grupos.length) {
+    corpo = vazio('sucesso', 'ok', 'Nenhuma falha encontrada', `${v.paginas != null ? `As ${plural(v.paginas, 'página', 'páginas')} e os ${plural(v.parametros || 0, 'parâmetro', 'parâmetros')} testados não mostraram falhas conhecidas. ` : ''}Isso vale para o que a varredura alcançou${loginOk(v) ? '.' : ': sem login, a área logada não foi testada.'}`);
+  }
+  if (corpo) return layout(`Relatório ${v.sistema || v.alvo}`, `${cabeca}${corpo}`, c, { ativo: 'varreduras' });
+
+  const total = grupos.length; let x = 0;
+  const distribuicao = SEVERIDADES.filter(k => n[k]).map(k => { const w = n[k] / total * 1000; const r = `<rect class="m-${CL[k]}" x="${x.toFixed(1)}" y="0" width="${Math.max(w - 6, 1).toFixed(1)}" height="8"/>`; x += w; return r; }).join('');
+  const regua = `<section class="regua mb-6" aria-label="Resumo por gravidade"><div class="regua-item regua-item--risco"><div class="risco-geral"><span class="risco-rotulo">Risco geral</span><span class="risco-valor risco-valor--${CL[pior]}">${nivel(pior)}${ROTULO[pior]}</span><span class="risco-nota">Definido pela falha mais grave encontrada.</span></div><svg class="distribuicao" viewBox="0 0 1000 8" preserveAspectRatio="none" aria-hidden="true" focusable="false">${distribuicao}</svg></div>${SEVERIDADES.map(k => n[k]
+    ? `<a class="regua-item regua-item--${CL[k]}" href="#grupo-${CL[k]}"><span class="regua-rotulo">${nivel(k)}${ROTULO[k]}</span><span class="regua-numero">${n[k]}</span></a>`
+    : `<div class="regua-item regua-item--${CL[k]}"><span class="regua-rotulo">${nivel(k)}${ROTULO[k]}</span><span class="regua-numero">0</span></div>`).join('')}</section>`;
+  const secoes = SEVERIDADES.filter(k => n[k]).map(k => `<section class="grupo-gravidade" aria-labelledby="grupo-${CL[k]}"><h3 class="grupo-gravidade-titulo" id="grupo-${CL[k]}">${PLURAL[k]} <span class="contagem">${n[k]}</span></h3>${grupos.filter(g => g.info.sev === k).map(falhaHtml).join('')}</section>`).join('');
+  const comparacao = nAnt ? `<div><h2 class="lado-titulo">Em relação à anterior</h2>
+<table class="tabela tabela--densa"><thead><tr><th scope="col"></th><th scope="col" class="num">${diaMes(anterior.inicio)}</th><th scope="col" class="num">Agora</th><th scope="col" class="num">Dif.</th></tr></thead><tbody>${SEV4.map(k => {
+    const d = n[k] - nAnt[k];
+    return `<tr><th scope="row">${ROTULO[k]}</th><td class="num">${nAnt[k]}</td><td class="num">${n[k]}</td><td class="num">${d ? `<span class="tendencia tendencia--${d > 0 ? 'pior' : 'melhor'}">${d > 0 ? '+' : '−'}${Math.abs(d)}</span>` : '0'}</td></tr>`;
+  }).join('')}</tbody></table></div>` : '';
+  return layout(`Relatório ${v.sistema || v.alvo}`, `${cabeca}${regua}
+<div class="relatorio-corpo">
+  <section aria-labelledby="t-falhas">
+    <div class="secao-cabecalho"><h2 class="secao-titulo" id="t-falhas">Falhas encontradas${['cancelada', 'interrompida'].includes(v.situacao) ? ' até a parada' : ''} <span class="contagem">${total}</span></h2><span class="secao-descricao">Agrupadas por tipo, da mais grave para a mais leve. Críticas e altas já vêm abertas.</span></div>
+    ${secoes}
+  </section>
+  <aside class="relatorio-lado" aria-label="Navegação do relatório">
+    <nav aria-labelledby="t-indice"><h2 class="lado-titulo" id="t-indice">Nesta página</h2><ul class="indice">${SEVERIDADES.filter(k => n[k]).map(k => `<li><a href="#grupo-${CL[k]}"><span>${PLURAL[k]}</span><span class="num">${n[k]}</span></a></li>`).join('')}</ul></nav>
+    ${comparacao}
+  </aside>
+</div>`, c, { ativo: 'varreduras' });
 }
 
-export function telaSistemas(c, sistemas, nomes, editar = null) {
-  const s = editar || {};
-  const form = `<form method="post" action="${editar ? `/sistemas/${s.id}` : '/sistemas'}" class="form topo-form">${campoCsrf(c)}
-<div class="linha"><label class="largo">Nome<input name="nome" required maxlength="80" value="${esc(s.nome)}" placeholder="Motociclo (homologação)"></label>
-<label class="largo2">Endereço do sistema <small>a varredura não sai deste caminho</small><input name="url" type="url" required maxlength="300" value="${esc(s.url)}" placeholder="https://homologacao.empresa.com.br/portal"></label></div>
-<label class="check"><input type="checkbox" name="inseguro" value="1"${s.inseguro ? ' checked' : ''}> Aceitar certificado interno <small>para HTTPS autoassinado</small></label>
-<fieldset><legend>Login automático <small>opcional: a Sonda entra sozinha com um usuário de teste e testa a área logada</small></legend>
-<div class="linha"><label class="largo2">Página de login<input name="loginUrl" type="url" maxlength="300" value="${esc(s.login?.url)}" placeholder="https://homologacao.empresa.com.br/portal/login"></label></div>
-<div class="linha"><label class="largo">Usuário<input name="loginUsuario" maxlength="120" autocomplete="off" value="${esc(s.login?.usuario)}"></label>
-<label class="largo">Senha <small>${s.login ? 'deixe em branco para manter' : ''}</small><input name="loginSenha" type="password" maxlength="200" autocomplete="new-password"></label></div>
-<p class="nota sem-margem">Use um usuário criado só para testes. A senha fica cifrada no servidor e nunca volta para a tela. Apague a página de login para desligar.</p></fieldset>
-<label>Observação <small>opcional</small><input name="obs" maxlength="120" value="${esc(s.obs)}"></label>
-<button>${editar ? 'Salvar alterações' : 'Cadastrar sistema'}</button>${editar ? ' <a href="/sistemas" class="cancelar">Cancelar</a>' : ''}</form>`;
-  return layout('Sistemas', `<section class="bloco"><h1>${editar ? 'Editar sistema' : 'Sistemas'}</h1>
-<p class="nota sem-margem">Só os sistemas cadastrados aqui podem ser testados, cada um apenas dentro do seu endereço. Qualquer outro alvo é recusado.</p>${form}</section>
-${editar ? '' : `<section class="bloco"><h2>Cadastrados</h2>${sistemas.length ? `<div class="rolagem"><table><thead><tr><th>Sistema</th><th>Login</th><th>Certificado</th><th>Cadastrado por</th><th></th></tr></thead><tbody>
-${sistemas.map(x => `<tr><td><b>${esc(x.nome)}</b><br><code>${esc(x.url)}</code>${x.obs ? `<br><span class="meta">${esc(x.obs)}</span>` : ''}</td>
-<td class="meta">${x.login ? `automático (${esc(x.login.usuario)})` : '—'}</td><td class="meta">${x.inseguro ? 'interno aceito' : 'exige válido'}</td>
-<td class="meta">${esc(nomes[x.criadoPor] || '—')}<br>${data(x.criadoEm)}</td>
-<td class="fim">${x.login ? botao(c, `/sistemas/${x.id}/testar`, 'Testar login', 'link') : ''}<a href="/sistemas/${x.id}" class="link-acao">Editar</a>${botao(c, `/sistemas/${x.id}/remover`, 'Remover', 'link perigo')}</td></tr>`).join('')}
-</tbody></table></div>` : '<p class="vazio">Nenhum sistema cadastrado.</p>'}</section>`}`, c, { ativo: 'sistemas' });
+export function telaImpressao(c, v, quem, { anterior = null, sistema = null } = {}) {
+  const grupos = agrupar(v.achados); const n = contagem(v.achados); const pior = piorSev(n);
+  const nome = esc(v.sistema || semProtocolo(v.alvo));
+  const RISCO_TXT = { 'crítica': 'crítico', 'alta': 'alto', 'média': 'médio', 'baixa': 'baixo', 'info': 'baixo' };
+  const urgentes = n['crítica'] + n['alta'];
+  const doc = `<div class="folha-cabecalho"><span class="marca">${MARCA}<span class="marca-nome">sonda</span></span><span>${nome} · ${v.inicio ? fmt(v.inicio, { day: '2-digit', month: '2-digit', year: 'numeric' }) : ''}</span></div>`;
+  const falhas = grupos.map(g => `<article class="doc-falha"><div class="doc-falha-topo">${gravidade(g.info.sev)}<span class="doc-falha-titulo">${esc(g.info.titulo)}</span><span class="doc-falha-locais">${plural(g.itens.length, 'local', 'locais')}</span></div>
+<h4>O risco</h4><p>${esc(g.info.risco)}</p><h4>Como corrigir</h4><p>${esc(g.info.correcao)}</p><h4>Onde</h4>${g.itens.slice(0, MOSTRAR).map(a => localHtml(a, false)).join('')}${g.itens.length > MOSTRAR ? `<p class="doc-nota">E mais ${plural(g.itens.length - MOSTRAR, 'local', 'locais')} (lista completa no JSON).</p>` : ''}</article>`).join('');
+  const nAnt = anterior && contagem(anterior.achados);
+  return `${cabecaHtml(`Relatório ${v.sistema || v.alvo}`)}
+<body>
+<div class="documento">
+  <div class="documento-barra"><a class="botao botao--fantasma botao--pequeno" href="/varreduras/${v.id}">${ic('esquerda')}Voltar ao relatório</a><span>Use Ctrl+P (ou ⌘P) e escolha “Salvar como PDF”. Papel A4, margens padrão.</span></div>
+  <section class="folha">
+<table class="folha-moldura" role="presentation"><thead><tr><td>${doc}</td></tr></thead><tbody><tr><td>
+<p class="doc-rotulo">Relatório de varredura de segurança · Empresa</p>
+<h1 class="doc-titulo">${nome}</h1>
+<p class="doc-endereco">${esc(v.alvo)}</p>
+<dl class="doc-meta">
+  <div><dt>Data</dt><dd>${dataCompleta(v.inicio)}${v.fim ? ` às ${hora(v.fim)}` : ''}</dd></div>
+  <div><dt>Executada por</dt><dd>${esc(quem)}</dd></div>
+  <div><dt>Login</dt><dd>${descLogin(v, sistema)}</dd></div>
+  <div><dt>Alcance</dt><dd>${plural(v.paginas || 0, 'página', 'páginas')} · ${plural(v.parametros || 0, 'parâmetro', 'parâmetros')}</dd></div>
+</dl>
+${v.situacao !== 'concluída' ? `<p class="doc-nota"><strong>Atenção:</strong> varredura ${esc(v.situacao)}${v.erro ? ` (${esc(v.erro)})` : ''}. O relatório cobre só o que foi testado.</p>` : ''}
+<h2 class="doc-secao-titulo">Resumo</h2>
+<div class="doc-contagens">${SEVERIDADES.map(k => `<div class="doc-contagem doc-contagem--${CL[k]}"><span class="doc-contagem-rotulo">${nivel(k)}${ROTULO[k]}</span><span class="doc-contagem-num">${n[k]}</span></div>`).join('')}</div>
+<p class="doc-risco">${pior ? `<strong>Risco geral: ${RISCO_TXT[pior]}.</strong> ${urgentes ? `Há ${plural(urgentes, 'falha crítica ou alta', 'falhas críticas ou altas')}: devem ser corrigidas antes das outras.` : 'Nenhuma falha crítica ou alta encontrada.'}` : '<strong>Nenhuma falha encontrada</strong> no que a varredura alcançou.'}</p>
+${grupos.length ? `<h2 class="doc-secao-titulo">As ${Math.min(5, grupos.length)} falhas mais graves</h2>
+<ol class="doc-top5">${grupos.slice(0, 5).map(g => `<li>${gravidade(g.info.sev)}<p><strong>${esc(g.info.titulo)}:</strong> ${esc(g.info.risco)}</p></li>`).join('')}</ol>` : ''}
+${nAnt ? `<p class="doc-nota">Em relação à varredura anterior (${fmt(anterior.inicio, { day: '2-digit', month: '2-digit', year: 'numeric' })}): ${SEV4.map(k => `${PLURAL[k].toLowerCase()} ${nAnt[k]} → ${n[k]}`).join('; ')}.</p>` : ''}
+${falhas ? `<h2 class="doc-secao-titulo">Todas as falhas</h2>${falhas}` : ''}
+<h2 class="doc-secao-titulo">Sobre este relatório</h2>
+<p class="doc-nota">A Sonda navegou pelo sistema a partir do endereço cadastrado, sem sair dele${loginOk(v) ? ', entrou com o usuário de teste' : ''} e testou cada parâmetro encontrado. Uma falha “possível” foi indicada pela resposta do sistema, mas vale confirmar no código. Nenhum dado sensível encontrado foi copiado para este relatório.</p>
+</td></tr></tbody></table>
+<div class="folha-tela-rodape"><span>Sonda · Relatório de varredura de segurança</span><span></span></div>
+</section>
+</div>
+</body>
+</html>`;
 }
 
-export function telaAtualizacoes(c, { estado, config, rodando, inicializador }) {
+// ---------- 09 Sistemas ----------
+export function telaSistemas(c, sistemas, nomes, lista) {
+  const linha = s => {
+    const daqui = lista.filter(v => v.sistemaId === s.id).sort((a, b) => b.inicio.localeCompare(a.inicio));
+    const ultima = daqui[0]; const conc = daqui.find(v => v.situacao === 'concluída');
+    const pior = conc && piorSev(contagem(conc.achados));
+    return `<tr id="s-${s.id}">
+  <td class="celula-topo"><div class="celula-principal"><span class="nome">${esc(s.nome)}</span><span class="endereco">${esc(semProtocolo(s.url))}</span>${s.obs ? `<span class="minimo texto-3">${esc(s.obs)}</span>` : ''}</div></td>
+  <td data-rotulo="Login">${s.login ? `<div class="celula-principal"><span>automático</span><span class="endereco">${esc(s.login.usuario)}</span>${formBotao(c, `/sistemas/${s.id}/testar`, `${ic('entrar')}Testar login`, 'botao botao--link pequeno')}</div>` : '<span class="texto-3">—</span>'}</td>
+  <td data-rotulo="Certificado" class="sem-quebra">${s.inseguro ? '<span class="selo selo--contorno">interno aceito</span>' : 'exige válido'}</td>
+  <td data-rotulo="Última varredura">${!ultima ? '<span class="texto-3">nunca</span>' : ultima.situacao === 'concluída' ? quando(ultima.inicio) : `<span>${selo(ultima.situacao)}<span class="situacao-detalhe">${ultima.situacao === 'rodando' ? relativa(ultima.inicio) : `${diaMes(ultima.inicio)} ${hora(ultima.inicio)}`}</span></span>`}</td>
+  <td data-rotulo="Risco atual">${pior ? gravidade(pior) : `<span class="texto-3 pequeno">${conc ? 'nenhuma falha' : '—'}</span>`}</td>
+  <td class="coluna-opcional" data-rotulo="Cadastrado"><div class="data"><span class="sem-quebra">${esc(nomes[s.criadoPor] || '—')}</span><span class="data-completa">${s.criadoEm ? fmt(s.criadoEm, { day: '2-digit', month: '2-digit', year: 'numeric' }) : ''}</span></div></td>
+  <td class="acoes-linha"><div class="acoes"><a class="botao botao--secundario botao--pequeno" href="/sistemas/${s.id}">${ic('lapis')}Editar</a>${confirmar(c, `/sistemas/${s.id}/remover`, `${ic('lixo')}<span class="so-movel">Remover</span>`, `<strong>Remover ${esc(s.nome)}?</strong> Ninguém mais poderá iniciar varreduras nele. Os relatórios antigos continuam no histórico.`, 'Remover sistema', 'botao botao--fantasma botao--pequeno', `Remover ${s.nome}`)}</div></td>
+</tr>`;
+  };
+  const novo = `<a class="botao botao--primario" href="/sistemas/novo">${ic('mais')}Cadastrar sistema</a>`;
+  return layout('Sistemas', `${cabecalho('Sistemas', { sub: 'Só estes endereços podem ser testados. A varredura nunca sai do caminho cadastrado.', acoes: novo })}${avisos(c)}
+${sistemas.length ? `<div class="tabela-envoltorio"><table class="tabela tabela--lista">
+  <caption class="visualmente-oculto">Sistemas cadastrados</caption>
+  <thead><tr><th scope="col" class="coluna-larga">Sistema</th><th scope="col">Login</th><th scope="col">Certificado</th><th scope="col">Última varredura</th><th scope="col">Risco atual</th><th scope="col" class="coluna-opcional">Cadastrado por</th><th scope="col"><span class="visualmente-oculto">Ações</span></th></tr></thead>
+  <tbody>${sistemas.map(linha).join('')}</tbody>
+</table></div>` : `<div class="vazio"><span class="vazio-icone">${ic('sistemas')}</span><h2 class="vazio-titulo">Nenhum sistema cadastrado</h2><p class="vazio-texto">Cadastre o endereço de cada sistema da empresa, por exemplo https://homologacao.empresa.com.br/portal. A varredura fica presa a esse caminho.</p><div class="acoes">${novo}</div></div>`}`, c, { ativo: 'sistemas' });
+}
+
+export function telaSistemaForm(c, s = {}) {
+  const editar = !!s.id;
+  return layout(editar ? 'Editar sistema' : 'Cadastrar sistema', `${cabecalho(editar ? esc(s.nome) : 'Cadastrar sistema', { sobre: migalha('/sistemas', 'Sistemas', editar ? 'Editar' : 'Novo') })}${avisos(c)}
+<div class="grade-lateral grade-lateral--larga">
+<form class="formulario" method="post" action="${editar ? `/sistemas/${s.id}` : '/sistemas'}">${campoCsrf(c)}
+  ${campo('campo-nome', 'Nome', `<input class="entrada" name="nome" type="text" maxlength="80" placeholder="Ex.: Motociclo (homologação)" required value="${esc(s.nome)}">`)}
+  ${campo('campo-url', 'Endereço do sistema', `<input class="entrada entrada--mono" name="url" type="url" maxlength="300" placeholder="https://homologacao.empresa.com.br/sistema" required spellcheck="false" autocapitalize="none" inputmode="url" value="${esc(s.url)}">`, { dica: 'A varredura não sai deste caminho.' })}
+  <label class="caixa-selecao"><input type="checkbox" name="inseguro" value="1" aria-describedby="cert-dica"${s.inseguro ? ' checked' : ''}><span class="caixa-selecao-texto">Aceitar certificado interno</span><span class="campo-dica" id="cert-dica">Marque se o sistema usa certificado emitido pela CA da própria empresa ou autoassinado. Sem isso, a varredura para em erro de certificado.</span></label>
+  ${campo('obs', 'Observação', `<textarea class="entrada" name="obs" rows="2" maxlength="120" placeholder="Ex.: Evitar entre 18h e 20h">${esc(s.obs)}</textarea>`, { opc: true })}
+  <fieldset class="formulario-grupo" aria-describedby="login-nota">
+    <legend class="visualmente-oculto">Login automático</legend>
+    <p class="formulario-grupo-titulo" aria-hidden="true">Login automático ${opcional}</p>
+    ${campo('campo-login-pagina', 'Página de login', `<input class="entrada entrada--mono" name="loginUrl" type="url" maxlength="300" placeholder="https://…/sistema/login" spellcheck="false" autocapitalize="none" inputmode="url" value="${esc(s.login?.url)}">`, { dica: 'Apague para desligar o login automático.' })}
+    <div class="duas-colunas">
+      ${campo('campo-login-usuario', 'Usuário', `<input class="entrada" name="loginUsuario" type="text" maxlength="120" autocomplete="off" autocapitalize="none" spellcheck="false" value="${esc(s.login?.usuario)}">`)}
+      ${campo('campo-login-senha', 'Senha', '<input class="entrada" name="loginSenha" type="password" maxlength="200" autocomplete="new-password">', s.login?.senha ? { dica: 'Salva. Deixe em branco para manter.' } : {})}
+    </div>
+    <p class="alerta alerta--info alerta--sem-margem" id="login-nota">${ic('info')}<span>Use um usuário criado só para testes. A senha fica cifrada no servidor e nunca volta para a tela.</span></p>
+  </fieldset>
+  <div class="formulario-acoes">
+    <button class="botao botao--primario" type="submit">${editar ? 'Salvar alterações' : 'Cadastrar sistema'}</button>
+    <a class="botao botao--fantasma" href="/sistemas">Cancelar</a>
+  </div>
+</form>
+<aside class="prosa pequeno">
+  <h2 class="lado-titulo">Como o endereço limita a varredura</h2>
+  <p>Com <span class="mono">…/motociclo</span> cadastrado, a Sonda visita <span class="mono">…/motociclo/busca</span> e <span class="mono">…/motociclo/cadastro/clientes</span>, mas nunca <span class="mono">…/portal</span> nem outro domínio, mesmo que haja links para eles.</p>
+  <p>Tentativas de começar fora desse caminho são recusadas e ficam registradas na auditoria.</p>
+</aside>
+</div>`, c, { ativo: 'sistemas' });
+}
+
+// ---------- 10 Usuários ----------
+export const telaUsuarios = (c, lista, senhaNova) => layout('Usuários', `${cabecalho('Usuários', { sub: 'Quem pode entrar na Sonda e o que cada pessoa pode fazer.' })}${avisos(c)}
+${senhaNova ? `<section class="senha-provisoria" role="status" aria-labelledby="t-senha">
+  <p class="senha-provisoria-topo" id="t-senha">${ic('cadeado')}Senha provisória de ${esc(senhaNova.login)}</p>
+  <div class="senha-valor-linha"><code class="senha-valor" tabindex="0" aria-label="Senha provisória: ${esc(senhaNova.senha)}">${esc(senhaNova.senha)}</code><span class="pequeno texto-2">Um clique seleciona tudo. Copie com Ctrl+C.</span></div>
+  <p>Passe para a pessoa por um canal seguro. Esta senha <strong>não aparece de novo</strong> e será trocada no primeiro acesso.</p>
+</section>` : ''}
+<section aria-labelledby="t-lista">
+  <div class="secao-cabecalho"><h2 class="secao-titulo" id="t-lista">Pessoas <span class="contagem">${lista.length}</span></h2></div>
+  <div class="tabela-envoltorio"><table class="tabela tabela--lista">
+    <thead><tr><th scope="col">Nome</th><th scope="col">Papel</th><th scope="col">Situação</th><th scope="col">Último acesso</th><th scope="col"><span class="visualmente-oculto">Ações</span></th></tr></thead>
+    <tbody>${lista.map(u => {
+    const eu = u.id === c.u.id;
+    const situacao = !u.ativo ? '<span class="selo">desativado</span>' : u.trocarSenha ? `<span class="selo selo--aviso">${ic('relogio')}aguardando 1º acesso</span>` : '<span class="selo selo--sucesso">ativo</span>';
+    const acoes = eu ? '<span class="texto-3 pequeno">Sem ações na própria conta</span>' : !u.ativo ? formBotao(c, `/usuarios/${u.id}/ativo`, 'Reativar')
+      : formBotao(c, `/usuarios/${u.id}/papel`, u.papel === 'admin' ? 'Tornar analista' : 'Tornar admin') + formBotao(c, `/usuarios/${u.id}/senha`, 'Redefinir senha')
+      + confirmar(c, `/usuarios/${u.id}/ativo`, 'Desativar', `<strong>Desativar ${esc(u.nome)}?</strong> A pessoa sai na hora e não consegue mais entrar. O histórico dela continua na auditoria.`, 'Desativar');
+    return `<tr${eu ? ' class="linha-propria"' : ''}>
+  <td class="celula-topo"><div class="celula-linha"><span class="avatar" aria-hidden="true">${esc(iniciais(u.nome))}</span><div class="celula-principal"><div class="celula-linha"><span class="nome sem-quebra">${esc(u.nome)}</span>${eu ? '<span class="selo selo--marca">você</span>' : ''}</div><span class="endereco">${esc(u.login)}</span></div></div></td>
+  <td data-rotulo="Papel">${PAPEIS[u.papel]}</td>
+  <td data-rotulo="Situação">${situacao}</td>
+  <td data-rotulo="Último acesso">${u.ultimoAcesso ? quando(u.ultimoAcesso) : '<span class="texto-3">nunca entrou</span>'}</td>
+  <td class="acoes-linha"><div class="acoes">${acoes}</div></td>
+</tr>`;
+  }).join('')}</tbody>
+  </table></div>
+</section>
+<div class="grade-lateral secao">
+  <section class="painel" aria-labelledby="t-criar">
+    <form class="painel-corpo formulario formulario--compacto" method="post" action="/usuarios">${campoCsrf(c)}
+      <h2 class="secao-titulo" id="t-criar">Criar usuário</h2>
+      ${campo('campo-nome', 'Nome', `<input class="entrada" name="nome" type="text" maxlength="80" autocomplete="off" placeholder="Ex.: Rafael Lima" required value="${esc(c.nome)}">`)}
+      ${campo('campo-usuario', 'Usuário', `<input class="entrada entrada--mono" name="login" type="text" pattern="[a-zA-Z0-9._-]{3,40}" autocomplete="off" placeholder="rafael.lima" required autocapitalize="none" spellcheck="false" value="${esc(c.login)}">`)}
+      <fieldset class="campo">
+        <legend class="campo-rotulo">Papel</legend>
+        <label class="caixa-selecao"><input type="radio" name="papel" value="analista" checked><span class="caixa-selecao-texto">Analista</span><span class="campo-dica">Inicia varreduras nos sistemas cadastrados e lê os relatórios.</span></label>
+        <label class="caixa-selecao mt-2"><input type="radio" name="papel" value="admin"><span class="caixa-selecao-texto">Administrador</span><span class="campo-dica">Tudo do analista, mais: cadastra sistemas e usuários, vê a auditoria e aplica atualizações.</span></label>
+      </fieldset>
+      <button class="botao botao--primario botao--bloco" type="submit">${ic('mais')}Criar usuário</button>
+      <p class="campo-dica">A Sonda gera uma senha provisória, mostrada uma única vez.</p>
+    </form>
+  </section>
+  <aside class="prosa pequeno"><h2 class="lado-titulo">Depois de criar</h2><p>A Sonda mostra uma senha provisória uma única vez. A pessoa entra com ela e é obrigada a criar a própria senha antes de usar o sistema.</p><p>Para tirar o acesso de alguém, desative em vez de apagar: o histórico continua na auditoria.</p></aside>
+</div>`, c, { ativo: 'usuarios' });
+
+// ---------- 11 Auditoria ----------
+export function telaAuditoria(c, registros, { filtro = {}, usuarios = [] } = {}) {
+  const nomePor = Object.fromEntries(usuarios.map(u => [u.login, u.nome]));
+  const doFiltroPessoa = filtro.pessoa ? registros.filter(r => r.usuario === filtro.pessoa) : registros;
+  const mostrados = doFiltroPessoa.filter(r => !filtro.acao ? true : filtro.acao === 'risco' ? RISCO.includes(r.acao) : GRUPOS_AUDITORIA[filtro.acao]?.[1].includes(r.acao));
+  const link = q => { const p = new URLSearchParams(Object.entries({ ...filtro, ...q }).filter(([, x]) => x)); return '/auditoria' + (p.size ? '?' + p : ''); };
+  const f = (href, texto, atual, n) => `<a class="filtro" href="${esc(href)}"${atual ? ' aria-current="true"' : ''}>${texto}${n ? ` <span class="contagem">${n}</span>` : ''}</a>`;
+  const riscos = doFiltroPessoa.filter(r => RISCO.includes(r.acao)).length;
+  const LIMITE = 300;
+  return layout('Auditoria', `${cabecalho('Auditoria', { sub: 'Tudo o que foi feito na Sonda, por quem e de onde. Os registros não podem ser apagados pela tela.' })}${avisos(c)}
+<nav class="filtros" aria-label="Filtrar auditoria">
+  <div class="filtro-grupo"><span class="filtro-grupo-rotulo">Pessoa</span>${f(link({ pessoa: '' }), 'Todas', !filtro.pessoa)}${usuarios.map(u => f(link({ pessoa: u.login }), esc(u.nome), filtro.pessoa === u.login)).join('')}</div>
+  <div class="filtro-grupo"><span class="filtro-grupo-rotulo">Ação</span>${f(link({ acao: '' }), 'Todas', !filtro.acao)}${Object.entries(GRUPOS_AUDITORIA).map(([k, [t]]) => f(link({ acao: k }), t, filtro.acao === k)).join('')}${f(link({ acao: 'risco' }), 'Eventos de risco', filtro.acao === 'risco', riscos)}</div>
+</nav>
+${mostrados.length ? `<div class="tabela-envoltorio" tabindex="0" role="region" aria-label="Registros de auditoria (role para o lado no celular)">
+<table class="tabela tabela--densa tabela--rolagem">
+  <caption class="visualmente-oculto">Registros de auditoria, do mais recente para o mais antigo</caption>
+  <thead><tr><th scope="col">Quando</th><th scope="col">Quem</th><th scope="col">O quê</th><th scope="col">Detalhe</th><th scope="col">IP</th></tr></thead>
+  <tbody>${mostrados.slice(0, LIMITE).map(r => {
+    const risco = RISCO.includes(r.acao); const quem = nomePor[r.usuario];
+    return `<tr${risco ? ' class="linha-risco"' : ''}><td class="sem-quebra">${quando(r.em, ' data--linha')}</td><td class="sem-quebra">${quem ? esc(quem) : r.usuario ? `<span class="texto-3">${esc(r.usuario)}</span>` : '<span class="texto-3">sem usuário</span>'}</td><td class="sem-quebra">${risco ? `<span class="situacao situacao--falhou">${ic('aviso')} ${esc(ACOES[r.acao])}</span>` : `<span class="medio">${esc(ACOES[r.acao] || r.acao)}</span>`}</td><td class="quebra">${esc(r.detalhe)}</td><td class="mono sem-quebra">${esc(r.ip)}</td></tr>`;
+  }).join('')}</tbody>
+</table></div>
+<div class="paginacao"><span>Mostrando ${Math.min(LIMITE, mostrados.length)} de ${mostrados.length} registros. O arquivo completo fica em <span class="mono">auditoria.jsonl</span>, na pasta de dados.</span><span></span></div>` : '<p class="pequeno texto-3">Nenhum registro com esse filtro.</p>'}`, c, { ativo: 'auditoria' });
+}
+
+// ---------- 12 Atualizações · 13 Atualizando ----------
+export function telaAtualizacoes(c, { estado, config: cfg, rodando, inicializador }) {
   const novo = temNovidade();
-  return layout('Atualizações', `<section class="bloco"><h1>Atualizações</h1>
-<p>Versão em uso: <code>${curto(versaoAtual.commit)}</code>${versaoAtual.data ? ` <span class="meta">de ${data(versaoAtual.data)}</span>` : ''}</p>
-${estado.falhou ? `<p class="erro">A versão <code>${curto(estado.falhou.commit)}</code> não conseguiu subir em ${data(estado.falhou.em)} e o sistema voltou sozinho para a anterior.</p>` : ''}
-${estado.erro ? `<p class="erro">${esc(estado.erro)}</p>` : ''}
-${novo ? `<div class="novidade"><h2>Nova versão: <code>${curto(estado.ultimo.sha)}</code></h2><ul class="commits">${estado.novidades.map(n => `<li><code>${curto(n.sha)}</code> ${esc(n.mensagem)} <span class="meta">${data(n.data)}</span></li>`).join('')}</ul>
-${rodando ? `<p class="nota">Há ${rodando} varredura(s) rodando. Espere terminar para atualizar.</p>` : botao(c, '/atualizacoes/aplicar', 'Atualizar agora')}
-${inicializador ? '<p class="nota">O sistema reinicia sozinho em poucos segundos. Se a versão nova não subir, ele volta para a atual.</p>' : '<p class="nota">Rodando sem o inicializador: depois de atualizar, reinicie com <code>node iniciar.js</code>.</p>'}</div>`
-    : estado.ultimo ? '<p class="ok sem-margem">Está na versão mais nova.</p>' : ''}
-<p class="meta">${estado.verificadoEm ? `Última verificação: ${data(estado.verificadoEm)}. ` : ''}Verifica sozinho a cada 30 minutos.</p>
-${botao(c, '/atualizacoes/verificar', 'Verificar agora', 'secundario')}</section>
-<section class="bloco"><h2>Origem das atualizações</h2><form method="post" action="/atualizacoes/config" class="form">${campoCsrf(c)}
-<div class="linha"><label class="largo">Repositório no GitHub<input name="repo" required pattern="[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+" value="${esc(config.repo)}"></label>
-<label class="curto">Ramo<input name="ramo" required maxlength="100" value="${esc(config.ramo)}"></label></div>
-<label>Token de acesso <small>${config.temToken ? 'salvo (deixe em branco para manter; escreva "remover" para apagar)' : 'necessário se o repositório for privado'}</small>
-<input name="token" type="password" autocomplete="off" maxlength="300"></label>
-<p class="nota sem-margem">Crie em GitHub → Settings → Developer settings → Fine-grained tokens, só com acesso de leitura ao conteúdo deste repositório. Fica cifrado no servidor.</p>
-<button>Salvar</button></form></section>`, c, { ativo: 'atualizacoes' });
+  const verificar = formBotao(c, '/atualizacoes/verificar', `${ic('atualizar')}Verificar agora`);
+  return layout('Atualizações', `${cabecalho('Atualizações', { sub: 'A Sonda se atualiza a partir do repositório no GitHub.' })}${avisos(c)}
+${estado.falhou ? alerta('aviso', `A versão <span class="mono">${curto(estado.falhou.commit)}</span> não conseguiu subir em ${dataCompleta(estado.falhou.em)} e o sistema voltou sozinho para a anterior.<span class="alerta-detalhe">Nada foi perdido.</span>`) : ''}
+${estado.erro ? alerta('erro', `Não foi possível consultar o GitHub: ${esc(estado.erro)}`) : ''}
+<section class="secao" aria-labelledby="t-uso">
+  <h2 class="secao-titulo mb-4" id="t-uso">Versão em uso</h2>
+  <div class="versao-atual mb-4"><span class="versao-atual-id">${curto(versaoAtual.commit)}</span><span class="texto-2">${versaoAtual.data ? `publicada em ${dataCompleta(versaoAtual.data)}` : 'versão de desenvolvimento'}</span></div>
+  <div class="formulario-acoes"><span class="pequeno texto-2">${estado.verificadoEm ? `Última verificação: <time datetime="${esc(estado.verificadoEm)}">${relativa(estado.verificadoEm)}</time> · ` : ''}verifica a cada 30 minutos</span>${verificar}</div>
+</section>
+${novo ? `<section class="painel secao" aria-labelledby="t-nova">
+  <div class="painel-corpo">
+    <div class="secao-cabecalho"><h2 class="secao-titulo" id="t-nova">Nova versão <span class="mono contagem">${curto(estado.ultimo.sha)}</span></h2><span class="secao-descricao">${plural(estado.novidades.length, 'mudança', 'mudanças')} desde a sua versão</span></div>
+    <ul class="commits">${estado.novidades.map(x => `<li class="commit"><span class="commit-id">${curto(x.sha)}</span><span class="commit-msg">${esc(x.mensagem)}</span><time class="commit-data" datetime="${esc(x.data)}">${dataCompleta(x.data)}</time></li>`).join('')}</ul>
+  </div>
+  <div class="painel-rodape"><div class="formulario-acoes">${rodando
+    ? `<span>${ic('relogio', 'icone--14')} Há ${plural(rodando, 'varredura rodando', 'varreduras rodando')}. Espere terminar para atualizar.</span>`
+    : `${formBotao(c, '/atualizacoes/aplicar', `${ic('baixar')}Atualizar agora`, 'botao botao--primario')}<span>${inicializador ? 'O sistema reinicia sozinho em poucos segundos. Se a versão nova não subir, ele volta para a atual.' : 'Rodando sem o inicializador: depois de atualizar, reinicie com <span class="mono">node iniciar.js</span>.'}</span>`}</div></div>
+</section>` : estado.ultimo ? alerta('sucesso', 'Está na versão mais nova.') : ''}
+<section class="secao" aria-labelledby="t-config">
+  <div class="secao-cabecalho"><h2 class="secao-titulo" id="t-config">Configuração</h2></div>
+  <div class="grade-lateral grade-lateral--larga">
+  <form class="formulario" method="post" action="/atualizacoes/config">${campoCsrf(c)}
+    <div class="campo"><label class="campo-rotulo" for="repo">Repositório</label>
+      <div class="entrada-prefixo"><span class="entrada-prefixo-texto" aria-hidden="true">github.com/</span><input class="entrada" id="repo" name="repo" required pattern="[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+" value="${esc(cfg.repo)}" spellcheck="false" autocapitalize="none"></div></div>
+    ${campo('campo-ramo', 'Ramo', `<input class="entrada entrada--mono" name="ramo" type="text" required maxlength="100" value="${esc(cfg.ramo)}" spellcheck="false" autocapitalize="none">`)}
+    ${campo('campo-token', 'Token de acesso', `<input class="entrada" name="token" type="password" autocomplete="off" maxlength="300"${cfg.temToken ? ' placeholder="••••••••••••  (salvo)"' : ''}>`, { opc: true, dica: cfg.temToken ? 'Salvo. Deixe em branco para manter; escreva "remover" para apagar.' : 'Necessário se o repositório for privado.' })}
+    <div class="formulario-acoes"><button class="botao botao--secundario" type="submit">Salvar configuração</button></div>
+  </form>
+  <aside class="prosa pequeno">
+    <h3 class="lado-titulo">Como criar o token</h3>
+    <p>Só é preciso se o repositório for privado. No GitHub, abra Settings → Developer settings → Personal access tokens → Fine-grained tokens e crie um token com acesso apenas a <span class="mono">${esc(cfg.repo)}</span>, permissão <em>Contents: Read-only</em>. Cole aqui. Ele fica cifrado no servidor.</p>
+  </aside>
+  </div>
+</section>`, c, { ativo: 'atualizacoes' });
 }
 
-export const telaAtualizando = (c, sha) => layout('Atualizando', `<section class="bloco estreito"><h1>Atualizando para ${curto(sha)}</h1>
-<p class="progresso">Reiniciando o sistema. Esta página recarrega sozinha.</p></section>`, c, { refresh: true, recarregar: 6 });
+export const telaAtualizando = (c, sha) => acesso('Atualizando', `<div class="reiniciando" role="status" aria-live="polite">
+  ${marcaAcesso}
+  <h1 class="acesso-titulo">Reiniciando o sistema…</h1>
+  <p class="texto-2">Instalando a versão <span class="mono">${curto(sha)}</span>. Leva poucos segundos. Esta página recarrega sozinha.</p>
+  <div class="progresso progresso--indeterminado" role="progressbar" aria-label="Reiniciando"><span class="progresso-barra"></span></div>
+  <p class="minimo texto-3">Se a versão nova não subir, a Sonda volta sozinha para a <span class="mono">${curto(versaoAtual.commit)}</span>.</p>
+</div>`, { refresh: 6 });
 
-export const telaUsuarios = (c, lista, senhaNova) => layout('Usuários', `${senhaNova ? `<div class="bloco destaque"><h2>Senha provisória de ${esc(senhaNova.login)}</h2>
-<p><code class="grande">${esc(senhaNova.senha)}</code></p><p class="nota sem-margem">Passe para a pessoa por um canal seguro. Ela vai ser obrigada a trocar no primeiro acesso. Esta senha não aparece de novo.</p></div>` : ''}
-<section class="bloco"><h1>Usuários</h1><form method="post" action="/usuarios" class="form">${campoCsrf(c)}<div class="linha">
-<label class="largo">Nome<input name="nome" required maxlength="80"></label>
-<label class="largo">Usuário<input name="login" required pattern="[a-zA-Z0-9._-]{3,40}" autocapitalize="none"></label>
-<label>Papel<select name="papel"><option value="analista">Analista</option><option value="admin">Administrador</option></select></label></div>
-<button>Criar usuário</button><p class="nota">Analista faz varreduras nos alvos liberados. Administrador também gerencia escopo, usuários e vê a auditoria.</p></form></section>
-<section class="bloco"><div class="rolagem"><table><thead><tr><th>Nome</th><th>Usuário</th><th>Papel</th><th>Situação</th><th></th></tr></thead><tbody>
-${lista.map(u => `<tr><td>${esc(u.nome)}</td><td><code>${esc(u.login)}</code></td><td>${PAPEIS[u.papel]}</td>
-<td class="meta">${u.ativo ? (u.trocarSenha ? 'aguardando 1º acesso' : 'ativo') : '<span class="perigo">desativado</span>'}</td>
-<td class="fim">${u.id === c.u.id ? '<span class="meta">você</span>' : [
-    botao(c, `/usuarios/${u.id}/papel`, u.papel === 'admin' ? 'Tornar analista' : 'Tornar admin', 'link'),
-    botao(c, `/usuarios/${u.id}/senha`, 'Redefinir senha', 'link'),
-    botao(c, `/usuarios/${u.id}/ativo`, u.ativo ? 'Desativar' : 'Reativar', 'link' + (u.ativo ? ' perigo' : ''))].join('')}</td></tr>`).join('')}
-</tbody></table></div></section>`, c, { ativo: 'usuarios' });
-
-export const telaAuditoria = (c, registros) => layout('Auditoria', `<section class="bloco"><h1>Auditoria</h1>
-<p class="nota sem-margem">Últimos ${registros.length} registros. O arquivo completo fica em <code>auditoria.jsonl</code> na pasta de dados.</p>
-<div class="rolagem topo-form"><table><thead><tr><th>Quando</th><th>Quem</th><th>O quê</th><th>Detalhe</th><th>IP</th></tr></thead><tbody>
-${registros.map(r => `<tr><td class="meta nowrap">${data(r.em)}</td><td>${esc(r.usuario)}</td><td>${esc(ACOES[r.acao] || r.acao)}</td>
-<td class="quebra">${esc(r.detalhe)}</td><td class="meta">${esc(r.ip)}</td></tr>`).join('')}</tbody></table></div></section>`, c, { ativo: 'auditoria' });
-
-export const telaConta = c => layout('Minha senha', `<section class="bloco estreito"><h1>${c.u.trocarSenha ? 'Crie sua senha' : 'Trocar senha'}</h1>
-${c.u.trocarSenha ? '<p class="nota sem-margem">Você entrou com uma senha provisória. Escolha a sua para continuar.</p>' : ''}
-<form method="post" action="/conta" class="form topo-form">${campoCsrf(c)}<label>Senha atual<input name="atual" type="password" required autocomplete="current-password"></label>
-<label>Nova senha <small>mínimo 12 caracteres</small><input name="senha" type="password" required minlength="12" autocomplete="new-password"></label>
-<label>Repita a nova senha<input name="senha2" type="password" required minlength="12" autocomplete="new-password"></label><button>Salvar</button></form></section>`, c);
-
-export const telaSimples = (c, titulo, texto) => layout(titulo, `<section class="bloco"><p>${esc(texto)}</p><p><a href="/">Voltar</a></p></section>`, c);
+// ---------- 14 Erros ----------
+export function telaErro(c, codigo, titulo, texto) {
+  const corpo = `<div class="vazio"><p class="erro-codigo">Erro ${codigo}</p><h1 class="erro-titulo">${esc(titulo)}</h1><p class="vazio-texto">${esc(texto)}</p>
+<div class="acoes"><a class="botao botao--primario" href="/">Ir para a visão geral</a>${c.u ? '<a class="botao botao--secundario" href="/varreduras">Ver varreduras</a>' : ''}</div></div>`;
+  return c.u && !c.u.trocarSenha ? layout(titulo, corpo, c) : acesso(titulo, `${marcaAcesso}<div class="acesso-cartao">${corpo}</div>`);
+}

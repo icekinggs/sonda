@@ -23,6 +23,7 @@ id sonda >/dev/null 2>&1 || useradd --system --home-dir "$DADOS" --shell /usr/sb
 echo "> Copiando o sistema para $APP"
 install -d -m 755 "$APP" "$APP/bin"
 install -m 644 "$ORIGEM"/{iniciar.js,server.js,scanner.js,banco.js,paginas.js,atualizacao.js,estilo.css,package.json} "$APP/"
+install -d -m 755 "$APP/fontes" && install -m 644 "$ORIGEM"/fontes/*.woff2 "$APP/fontes/"
 # versão instalada = commit do git (a tela de Atualizações compara com o GitHub)
 COMMIT="$(git -c safe.directory="$ORIGEM" -C "$ORIGEM" rev-parse HEAD 2>/dev/null || true)"
 if [ -n "$COMMIT" ]; then echo "{\"commit\": \"$COMMIT\"}" > "$APP/versao.json"; elif [ -f "$ORIGEM/versao.json" ]; then install -m 644 "$ORIGEM/versao.json" "$APP/"; fi

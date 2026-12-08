@@ -28,7 +28,7 @@ function tar(arquivos, pasta) {
   }
   return gzipSync(Buffer.concat([...partes, Buffer.alloc(1024)]));
 }
-const ARQS = ['server.js', 'scanner.js', 'banco.js', 'paginas.js', 'atualizacao.js', 'estilo.css', 'package.json'];
+const ARQS = ['server.js', 'scanner.js', 'banco.js', 'paginas.js', 'atualizacao.js', 'estilo.css', 'package.json', 'fontes/ibm-plex-sans-var.woff2'];
 const codigo = Object.fromEntries(await Promise.all(ARQS.map(async f => [f, await readFile(join(RAIZ, f))])));
 const SHA_BOM = 'a'.repeat(40); const SHA_QUEBRADO = 'b'.repeat(40);
 let publicado = { sha: SHA_BOM, mensagem: 'Versão nova de teste', arquivos: codigo };
@@ -83,7 +83,7 @@ try {
   assert.match((await admin('/sistemas', { csrf, nome: 'App', url: site.url + 'app', loginUrl: 'http://outro.com/login', loginUsuario: 'teste', loginSenha: 'x' })).html, /mesmo endereço/);
   await admin('/sistemas', { csrf, nome: 'App de teste', url: site.url + 'app/?x=1', loginUrl: site.url + 'app/login', loginUsuario: 'teste', loginSenha: 'segredo123' });
   const telaSis = (await admin('/sistemas')).html;
-  assert.ok(telaSis.includes(`<code>${site.url}app</code>`), 'endereço normalizado (sem barra final nem ?query)');
+  assert.ok(telaSis.includes(`<span class="endereco">${site.url.replace("http://", "")}app</span>`), 'endereço normalizado (sem barra final nem ?query)');
   assert.ok(!(await readFile(join(dados, 'sistemas.json'), 'utf8')).includes('segredo123'), 'senha do login fica cifrada');
   const idSis = /action="\/sistemas\/([0-9a-f-]{36})\/testar"/.exec(telaSis)[1];
   assert.match((await admin(`/sistemas/${idSis}/testar`, { csrf })).html, /Entrou como teste/, 'botão testar login');
@@ -92,17 +92,17 @@ try {
 
   assert.match((await admin('/varreduras', { csrf, sistema: idSis, caminho: '../fora' })).html, /dentro do endereço/, 'caminho não sai do sistema');
   const novo = await admin('/usuarios', { csrf, nome: 'Ana Analista', login: 'ana', papel: 'analista' });
-  const senhaAna = /<code class="grande">([^<]+)</.exec(novo.html)?.[1];
+  const senhaAna = /<code class="senha-valor"[^>]*>([^<]+)</.exec(novo.html)?.[1];
   assert.ok(senhaAna, 'mostra a senha provisória');
 
   const r = await admin('/varreduras', { csrf, sistema: idSis, caminho: '/painel', max: '30' });
   assert.match(r.local || '', /^\/varreduras\/[0-9a-f-]{36}$/, 'inicia varredura: ' + r.html.slice(0, 200));
-  assert.ok(await esperar(async () => !/class="progresso"/.test((await admin(r.local)).html)), 'varredura termina');
+  assert.ok(await esperar(async () => !/class="atualizacao-viva/.test((await admin(r.local)).html)), 'varredura termina');
   const rel = (await admin(r.local)).html;
-  assert.match(rel, /Login automático: Entrou como teste/);
+  assert.ok(rel.includes('Login automático:</strong> Entrou como teste'), 'relatório mostra o login');
   for (const t of ['Possível SQL Injection', 'App de teste']) assert.ok(rel.includes(t), 'relatório tem ' + t);
   assert.ok(!site.visitados.includes('/busca'), 'não sai do caminho do sistema');
-  assert.match((await admin(r.local + '/imprimir')).html, /class="impressao"/);
+  assert.match((await admin(r.local + '/imprimir')).html, /class="folha-moldura"/);
   assert.equal(JSON.parse((await admin(r.local + '.json')).html).situacao, 'concluída');
 
   const ana = navegador();
@@ -128,7 +128,7 @@ try {
   assert.ok(telaAtu.includes('Versão nova de teste') && telaAtu.includes('Atualizar agora'), 'mostra a versão nova');
   assert.match((await admin('/')).html, /Nova versão disponível/, 'aviso para o admin em todas as páginas');
   assert.match((await admin('/atualizacoes/aplicar', { csrf })).html, /Atualizando/);
-  const rodape = sha => esperar(async () => (await fetch(BASE + '/login')).ok && (await (await fetch(BASE + '/login')).text()).includes('versão ' + sha.slice(0, 7)));
+  const rodape = sha => esperar(async () => (await fetch(BASE + '/login')).ok && (await (await fetch(BASE + '/login')).text()).includes('versão <span class="mono">' + sha.slice(0, 7)));
   assert.ok(await rodape(SHA_BOM), 'reiniciou já na versão nova');
   assert.ok(existsSync(join(dados, 'versoes', SHA_BOM, 'server.js')), 'versão nova fica na pasta de dados');
   const entrar = async () => { await admin('/login', { login: 'admin', senha: inst.senha }); csrf = await admin.csrf(); };

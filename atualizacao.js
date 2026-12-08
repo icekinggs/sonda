@@ -4,13 +4,14 @@ import { readFileSync } from 'node:fs';
 import { mkdir, writeFile, readdir, rm, stat } from 'node:fs/promises';
 import { gunzipSync } from 'node:zlib';
 import { spawnSync } from 'node:child_process';
-import { join } from 'node:path';
+import { join, dirname } from 'node:path';
 import { DIR, cifrar, decifrar } from './banco.js';
 
 const API = process.env.SONDA_API_GITHUB || 'https://api.github.com';
 const ARQ_CONFIG = join(DIR, 'atualizacao.json');
 // Arquivos que formam o sistema. Só estes são extraídos do pacote (nada de caminho arbitrário).
-const ARQUIVOS = ['server.js', 'scanner.js', 'banco.js', 'paginas.js', 'atualizacao.js', 'estilo.css', 'package.json'];
+const ARQUIVOS = ['server.js', 'scanner.js', 'banco.js', 'paginas.js', 'atualizacao.js', 'estilo.css', 'package.json',
+  'fontes/ibm-plex-sans-var.woff2', 'fontes/ibm-plex-mono-400.woff2', 'fontes/ibm-plex-mono-500.woff2'];
 const OBRIGATORIOS = ['server.js', 'scanner.js', 'banco.js', 'paginas.js', 'atualizacao.js', 'estilo.css'];
 
 export const versaoAtual = (() => {
@@ -89,6 +90,7 @@ export async function aplicar() {
   for (const { nome, dados } of lerTar(pacote)) {
     const relativo = nome.split('/').slice(1).join('/'); // tira a pasta "dono-repo-commit/"
     if (!ARQUIVOS.includes(relativo)) continue;
+    await mkdir(dirname(join(destino, relativo)), { recursive: true });
     await writeFile(join(destino, relativo), dados);
     achados.add(relativo);
   }

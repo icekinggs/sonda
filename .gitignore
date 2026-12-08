@@ -5,3 +5,4 @@ node_modules/
 versao.json
 *.log
 .impeccable/
+sonda-interface/
