@@ -2,6 +2,7 @@
 // com um GitHub de mentira, e usa como um navegador usaria.
 import assert from 'node:assert/strict';
 import http from 'node:http';
+import net from 'node:net';
 import https from 'node:https';
 import { spawn } from 'node:child_process';
 import { mkdtemp, writeFile, readFile, rm, readdir } from 'node:fs/promises';
@@ -13,7 +14,7 @@ import { criarSite } from './site-vulneravel.js';
 
 const RAIZ = join(import.meta.dirname, '..');
 const dados = await mkdtemp(join(tmpdir(), 'sonda-teste-'));
-const PORTA = 18000 + Math.floor(Math.random() * 1000);
+let PORTA = 18000 + Math.floor(Math.random() * 1000);
 await writeFile(join(dados, 'config.json'), JSON.stringify({ host: '127.0.0.1', porta: PORTA }));
 
 // --- GitHub de mentira: serve o último commit, a comparação e o pacote .tar.gz ---
@@ -53,7 +54,7 @@ const subir = () => {
 };
 let proc = subir();
 const site = await criarSite();
-const BASE = `http://127.0.0.1:${PORTA}`;
+let BASE = `http://127.0.0.1:${PORTA}`;
 const esperar = async (cond, ms = 30000) => { const fim = Date.now() + ms; while (Date.now() < fim) { try { if (await cond()) return true; } catch { /* ainda subindo */ } await new Promise(r => setTimeout(r, 300)); } return false; };
 assert.ok(await esperar(() => saida.includes('rodando')), 'servidor sobe pelo iniciar.js');
 
@@ -199,6 +200,30 @@ try {
   assert.ok(await esperar(async () => (await fetch(BASE + '/login')).ok), 'volta a subir');
   await entrar();
   assert.ok((await admin('/endereco')).html.includes('Salvar e aplicar'), 'tela de endereço funciona depois de completar');
+
+  // --- Mudar a porta ---
+  const ocupada = net.createServer(); await new Promise(r => ocupada.listen(0, '127.0.0.1', r));
+  assert.match((await admin('/endereco/porta', { csrf, porta: String(ocupada.address().port) })).html, /já está em uso/, 'porta ocupada é recusada antes de trocar');
+  assert.match((await admin('/endereco/porta', { csrf, porta: '70000' })).html, /Porta inválida/);
+  const NOVA = PORTA + 1000;
+  const troca = await admin('/endereco/porta', { csrf, porta: String(NOVA) });
+  assert.ok(troca.html.includes(`Mudando para a porta ${NOVA}`) && troca.html.includes(`url=http://127.0.0.1:${NOVA}/endereco`), 'leva o navegador para a porta nova');
+  PORTA = NOVA; BASE = `http://127.0.0.1:${PORTA}`;
+  assert.ok(await esperar(async () => (await fetch(BASE + '/login')).ok), 'sobe na porta nova');
+  assert.equal(JSON.parse(await readFile(join(dados, 'config.json'), 'utf8')).porta, NOVA, 'porta fica salva');
+  assert.ok(await esperar(async () => !('portaAnterior' in JSON.parse(await readFile(join(dados, 'config.json'), 'utf8')))), 'confirma a troca depois de subir');
+  // Porta que não abre ao subir (ocupada depois do teste): volta sozinha para a anterior.
+  proc.kill(); await new Promise(r => proc.once('exit', r));
+  const cfg = JSON.parse(await readFile(join(dados, 'config.json'), 'utf8'));
+  await writeFile(join(dados, 'config.json'), JSON.stringify({ ...cfg, porta: ocupada.address().port, portaAnterior: NOVA }));
+  saida = ''; proc = subir();
+  assert.ok(await esperar(() => existsSync(join(dados, 'porta-falhou.json'))), 'percebe que a porta não abriu');
+  assert.ok(await esperar(async () => (await fetch(BASE + '/login')).ok), 'voltou para a porta anterior');
+  ocupada.close();
+  await entrar();
+  assert.ok((await admin('/endereco')).html.includes('não abriu (em uso por outro programa)'), 'avisa na tela');
+  assert.ok((await readFile(join(dados, 'auditoria.jsonl'), 'utf8')).includes('porta_alterada'), 'auditoria registra a troca de porta');
+  console.log('ok: troca de porta (testa antes, sobe na nova e volta sozinha se não abrir)');
 
   // --- Endereço e HTTPS ---
   const end = { csrf, nome: 'sonda.empresa.com.br', ip: 'outro', ipOutro: '127.0.0.1', dnsTipo: 'manual', dnsServidor: '', certTipo: 'proprio', validacao: 'manual' };

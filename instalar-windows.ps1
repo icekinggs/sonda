@@ -81,7 +81,13 @@ Stop-ScheduledTask -TaskName 'Sonda' -ErrorAction SilentlyContinue
 Register-ScheduledTask -TaskName 'Sonda' -Action $acao -Trigger $gatilho -Principal $conta -Settings $ajustes -Force | Out-Null
 Start-ScheduledTask -TaskName 'Sonda'
 
-if (-not (Get-NetFirewallRule -DisplayName 'Sonda' -ErrorAction SilentlyContinue)) {
+# Com o Node embutido (so a Sonda usa), a regra vale para o programa e nao para a porta:
+# assim a porta pode mudar pela tela (Endereco e HTTPS) sem mexer no firewall.
+Remove-NetFirewallRule -DisplayName 'Sonda' -ErrorAction SilentlyContinue
+if ($node -like (Join-Path $app '*')) {
+  New-NetFirewallRule -DisplayName 'Sonda' -Direction Inbound -Protocol TCP -Program $node -Action Allow -Profile Domain, Private | Out-Null
+  Write-Host '> Sonda liberada no firewall em qualquer porta dela (redes de dominio e privadas)'
+} else {
   New-NetFirewallRule -DisplayName 'Sonda' -Direction Inbound -Protocol TCP -LocalPort $Porta -Action Allow -Profile Domain, Private | Out-Null
   Write-Host "> Porta $Porta liberada no firewall (redes de dominio e privadas)"
 }

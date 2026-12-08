@@ -20,7 +20,7 @@ const ACOES = {
   sistema_add: 'Cadastrou sistema', sistema_alterado: 'Alterou sistema', sistema_remove: 'Removeu sistema', login_testado: 'Testou login de sistema',
   usuario_criado: 'Criou usuário', usuario_alterado: 'Alterou usuário', senha_redefinida: 'Redefiniu senha', senha_trocada: 'Trocou a própria senha',
   falha_tratada: 'Tratou falha', atualizacao_config: 'Configurou atualização', atualizacao_aplicada: 'Atualizou o sistema', config_alterada: 'Alterou configurações',
-  endereco_configurado: 'Configurou endereço e HTTPS', dns_apontado: 'Apontou o nome no DNS', certificado_instalado: 'Instalou certificado HTTPS', certificado_falhou: 'Certificado HTTPS falhou',
+  endereco_configurado: 'Configurou endereço e HTTPS', dns_apontado: 'Apontou o nome no DNS', certificado_instalado: 'Instalou certificado HTTPS', certificado_falhou: 'Certificado HTTPS falhou', porta_alterada: 'Mudou a porta',
 };
 const GRUPOS_AUDITORIA = {
   acessos: ['Acessos', ['login', 'login_falhou', 'sair', 'senha_trocada', 'instalar']],
@@ -29,7 +29,7 @@ const GRUPOS_AUDITORIA = {
   usuarios: ['Usuários', ['usuario_criado', 'usuario_alterado', 'senha_redefinida']],
   atualizacoes: ['Atualizações', ['atualizacao_config', 'atualizacao_aplicada']],
   configuracoes: ['Configurações', ['config_alterada']],
-  endereco: ['Endereço e HTTPS', ['endereco_configurado', 'dns_apontado', 'certificado_instalado', 'certificado_falhou']],
+  endereco: ['Endereço e HTTPS', ['endereco_configurado', 'dns_apontado', 'certificado_instalado', 'certificado_falhou', 'porta_alterada']],
 };
 const RISCO = ['login_falhou', 'varredura_recusada', 'certificado_falhou'];
 const curto = sha => sha ? sha.slice(0, 7) : 'desenvolvimento';
@@ -125,7 +125,7 @@ const migalha = (href, texto, atual) => `<a href="${href}">${texto}</a>${ic('dir
 const iniciais = nome => String(nome || '?').trim().split(/\s+/).map(p => p[0]).filter(Boolean).slice(0, 2).join('').toUpperCase();
 const rodapeVersao = `Sonda · versão ${esc(versaoAtual.numero || '')} · <span class="mono">${curto(versaoAtual.commit)}</span>`;
 const cabecaHtml = (titulo, refresh) => `<!DOCTYPE html><html lang="pt-BR" class="tema-auto"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="color-scheme" content="light dark"><title>${esc(titulo)} · Sonda</title><link rel="stylesheet" href="/estilo.css?v=${esc((versaoAtual.commit || String(INICIO)).slice(0, 12))}">${refresh ? `<meta http-equiv="refresh" content="${refresh}">` : ''}</head>`;
+<meta name="color-scheme" content="light dark"><title>${esc(titulo)} · Sonda</title><link rel="stylesheet" href="/estilo.css?v=${esc((versaoAtual.commit || String(INICIO)).slice(0, 12))}">${refresh ? `<meta http-equiv="refresh" content="${esc(refresh)}">` : ''}</head>`;
 
 // ---------- Contas de falhas ----------
 // Conta tipos de falha (um "Falta CSP" em 23 páginas é uma falha), como o relatório mostra.
@@ -1002,7 +1002,7 @@ export function telaErro(c, codigo, titulo, texto) {
 
 // ---------- Endereço e HTTPS ----------
 // Sem JavaScript: as partes de cada escolha aparecem pelo CSS (:has) conforme o botão marcado.
-export function telaEndereco(c, { D, porta, https, ips, conferencia }) {
+export function telaEndereco(c, { D, porta, https, ips, conferencia, linux = false, portaFalhou = null }) {
   const topo = cabecalho('Endereço e HTTPS', { sub: 'Um nome fácil para a equipe acessar a Sonda e o certificado do HTTPS.' });
   if (!D) return layout('Endereço e HTTPS', `${topo}${avisos(c)}${alerta('aviso', '<strong>Falta um arquivo desta versão.</strong> Ela foi baixada por um atualizador antigo. A Sonda está buscando o arquivo no GitHub e reinicia sozinha; recarregue a página em um minuto.')}`, c, { ativo: 'endereco' });
   const conf = D.conf; const t = D.tarefa; const f = c.form || {};
@@ -1108,6 +1108,27 @@ export function telaEndereco(c, { D, porta, https, ips, conferencia }) {
   <p>Token, chave TSIG e chave da conta do Let's Encrypt ficam cifrados no servidor e nunca voltam para a tela. Cada mudança fica na auditoria.</p>
   ${https ? '' : '<p><strong>A Sonda está rodando sem HTTPS.</strong> Ao gerar o certificado, ela reinicia em HTTPS.</p>'}
 </aside>`;
-  return layout('Endereço e HTTPS', `${topo}${avisos(c)}${andamento}${situacao}
+  const padrao = https ? 443 : 80;
+  const secaoPorta = `<section class="painel secao mb-6" aria-labelledby="t-porta"><form class="painel-corpo formulario formulario--compacto" method="post" action="/endereco/porta">${campoCsrf(c)}
+  <h2 class="secao-titulo" id="t-porta">Porta</h2>
+  ${portaFalhou ? alerta('aviso', `A porta <strong>${esc(portaFalhou.porta)}</strong> não abriu (${portaFalhou.erro === 'EACCES' ? 'sem permissão' : portaFalhou.erro === 'EADDRINUSE' ? 'em uso por outro programa' : esc(portaFalhou.erro)}) e a Sonda voltou sozinha para a ${porta}.`) : ''}
+  <div class="formulario-linha formulario-linha--porta">
+    ${campo('campo-porta', 'Porta de acesso', `<input class="entrada num" name="porta" type="number" min="1" max="65535" required value="${porta}" aria-describedby="porta-dica">`)}
+    <button class="botao botao--secundario" type="submit">Mudar porta</button>
+  </div>
+  <p class="campo-dica" id="porta-dica">Hoje: ${porta}. ${porta === padrao ? `É a porta padrão do ${https ? 'HTTPS' : 'HTTP'}: o endereço não precisa de ":${porta}".` : `Com a ${padrao}, a porta padrão do ${https ? 'HTTPS' : 'HTTP'}, o endereço fica sem ":${porta}" no final.`} A Sonda testa a porta antes de trocar, reinicia em poucos segundos e, se a porta nova não abrir, volta sozinha para a atual.</p>
+  <p class="campo-dica">Depois, libere a porta nova no firewall${linux ? ': <span class="mono">sudo ufw allow PORTA/tcp</span> ou <span class="mono">sudo firewall-cmd --permanent --add-port=PORTA/tcp &amp;&amp; sudo firewall-cmd --reload</span>.' : '. Instalações feitas pelo instalador 1.6.0 ou mais novo já liberam qualquer porta da Sonda no Firewall do Windows; nas mais antigas, rode o instalador de novo.'}</p>
+</form></section>`;
+  return layout('Endereço e HTTPS', `${topo}${avisos(c)}${andamento}${situacao}${secaoPorta}
 <div class="grade-lateral grade-lateral--larga">${form}${lado}</div>`, c, { ativo: 'endereco', refresh: t.rodando ? 3 : 0 });
 }
+
+// Mudando de porta: a Sonda reinicia e a página leva o navegador para o endereço novo.
+export const telaMudandoPorta = (c, { nova, antiga, destino }) => acesso('Mudando a porta', `<div class="reiniciando" role="status" aria-live="polite">
+  ${marcaAcesso}
+  <h1 class="acesso-titulo">Mudando para a porta ${nova}…</h1>
+  <p class="texto-2">A Sonda está reiniciando. Em alguns segundos esta página abre o endereço novo:</p>
+  <p class="mono"><a href="${esc(destino)}">${esc(destino)}</a></p>
+  <div class="progresso progresso--indeterminado" role="progressbar" aria-label="Reiniciando"><span class="progresso-barra"></span></div>
+  <p class="minimo texto-3">Se não abrir, a porta ${nova} pode estar bloqueada no firewall. Se a porta não abrir no servidor, a Sonda volta sozinha para a ${antiga}.</p>
+</div>`, { refresh: `6;url=${destino}` });

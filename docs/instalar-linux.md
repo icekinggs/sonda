@@ -129,6 +129,19 @@ administrador e abra **Endereço e HTTPS**:
 
 O certificado escolhido nesta tela tem prioridade sobre o configurado no `config.json`.
 
+## Mudar a porta (por exemplo, de 8443 para 443)
+
+Com a 443, a porta padrão do HTTPS, o endereço fica sem o número no final: `https://sonda.empresa.com.br`.
+
+1. Entre como administrador e abra **Endereço e HTTPS → Porta**.
+2. Informe a porta nova e clique em **Mudar porta**.
+
+A Sonda testa a porta antes de trocar. Se ela estiver ocupada por outro programa, a troca é recusada na hora. Se estiver livre, a Sonda reinicia na porta nova e o navegador vai sozinho para o endereço novo. Se mesmo assim a porta nova não abrir, a Sonda volta sozinha para a anterior e avisa na tela.
+
+Depois, libere a porta nova no firewall: `sudo ufw allow 443/tcp`, ou `sudo firewall-cmd --permanent --add-port=443/tcp && sudo firewall-cmd --reload`.
+
+> **Instalado antes da versão 1.6.0?** Portas abaixo de 1024 precisam de uma permissão que os instaladores antigos só davam se a porta já era baixa. Na pasta do repositório, rode uma vez `git pull && sudo ./instalar-linux.sh`. Usuários, sistemas e histórico ficam.
+
 ## Usar o certificado da empresa
 
 Para um certificado emitido pela CA da própria empresa (o que a tela Endereço e HTTPS não gera):

@@ -2592,3 +2592,4 @@ html.tema-escuro .novidades-fundo { background: rgba(0, 0, 0, 0.6); }
 .faixa-versao--aviso .icone { color: var(--aviso-texto); }
 .lista-corrigidas .icone--neutro { color: var(--texto-3); }
 .lista-corrigidas .icone--alerta { color: var(--aviso-texto); }
+.formulario-linha--porta { grid-template-columns: minmax(0, 12rem) auto; justify-content: start; }

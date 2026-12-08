@@ -84,9 +84,22 @@ administrador e abra **Endereço e HTTPS**:
 
 O certificado escolhido nesta tela tem prioridade sobre o configurado no `config.json`.
 
+## Mudar a porta (por exemplo, de 8443 para 443)
+
+Com a 443, a porta padrão do HTTPS, o endereço fica sem o número no final: `https://sonda.empresa.com.br`.
+
+1. Entre como administrador e abra **Endereço e HTTPS → Porta**.
+2. Informe a porta nova e clique em **Mudar porta**.
+
+A Sonda testa a porta antes de trocar. Se ela estiver ocupada por outro programa (no Windows, a 443 costuma ser do IIS), a troca é recusada na hora. Se estiver livre, a Sonda reinicia na porta nova e o navegador vai sozinho para o endereço novo. Se mesmo assim a porta nova não abrir, a Sonda volta sozinha para a anterior e avisa na tela.
+
+O instalador 1.6.0 ou mais novo libera a Sonda no Firewall do Windows em qualquer porta, então não há mais nada a fazer.
+
+> **Instalado antes da versão 1.6.0?** A regra do firewall vale só para a porta antiga. Rode o `Sonda-Setup` mais novo por cima uma vez. Usuários, sistemas e histórico ficam.
+
 ## Liberar o acesso de outros computadores
 
-O instalador libera a porta no Firewall do Windows nas redes de **domínio** e **privadas**. Se outros computadores não
+O instalador libera a Sonda no Firewall do Windows nas redes de **domínio** e **privadas**. Se outros computadores não
 conseguem abrir o endereço:
 
 - Veja se a rede da máquina está marcada como **Pública**. Em **Configurações → Rede e Internet**, mude para
@@ -155,5 +168,5 @@ apaga também os dados. Se você pretende reinstalar depois, responda **Não**.
 | A página não abre nem no próprio servidor | Veja se a tarefa **Sonda** está **Em execução** no Agendador de Tarefas. Se não estiver, clique em **Executar**. |
 | Abre no servidor, mas não abre nos outros computadores | Veja [Liberar o acesso de outros computadores](#liberar-o-acesso-de-outros-computadores). |
 | O instalador avisou que o serviço não foi configurado | A mensagem mostra o motivo. Corrija e rode o instalador de novo. Os detalhes ficam em `C:\ProgramData\Sonda\instalacao.log`. |
-| A porta já está em uso | Mude `"porta"` no `config.json` (Bloco de Notas como administrador), reinicie a Sonda e libere a porta nova no Firewall do Windows. |
+| A porta já está em uso | Em **Endereço e HTTPS → Porta**, escolha outra porta. Se nem a tela abre, mude `"porta"` no `config.json` (Bloco de Notas como administrador) e reinicie a Sonda. |
 | A varredura falha com erro de certificado | No cadastro do sistema, marque **Aceitar certificado interno**. |

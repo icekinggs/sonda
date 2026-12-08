@@ -1,7 +1,7 @@
 // Sonda: sistema web de varredura de aplicações. Roda igual no Windows e no Linux (só precisa do Node 20+).
 import http from 'node:http';
 import https from 'node:https';
-import { readFile, writeFile, unlink } from 'node:fs/promises';
+import { readFile, writeFile, unlink, rename } from 'node:fs/promises';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
@@ -11,7 +11,7 @@ import * as atu from './atualizacao.js';
 const REINICIAR = 75; // combinado com o iniciar.js: "reinicie com a versão nova"
 import * as db from './banco.js';
 import * as P from './paginas.js';
-import { isIPv4 } from 'node:net';
+import net, { isIPv4 } from 'node:net';
 // Endereço e HTTPS (dominio.js). Import dinâmico: se um atualizador antigo não baixou o arquivo,
 // o sistema sobe mesmo assim, busca o que falta no GitHub e reinicia.
 let D = null;
@@ -388,7 +388,8 @@ async function rotear(req, res) {
   // --- Endereço e HTTPS: nome no DNS e certificado ---
   if (caminho.startsWith('/endereco')) {
     const tela = (extra = {}, status = 200) => responder(res, status, P.telaEndereco({ ...c, ...extra }, {
-      D, porta: db.config.porta, https: !!servidor.setSecureContext, ips: D ? D.ipsDaMaquina() : [], conferencia: extra.conferencia,
+      D, porta: db.config.porta, https: !!servidor.setSecureContext, ips: D ? D.ipsDaMaquina() : [], conferencia: extra.conferencia, linux: process.platform === 'linux',
+      portaFalhou: (() => { try { return JSON.parse(readFileSync(join(db.DIR, 'porta-falhou.json'), 'utf8')); } catch { return null; } })(),
     }));
     if (!D) return tela();
     if (caminho === '/endereco' && !f) return tela();
@@ -405,6 +406,27 @@ async function rotear(req, res) {
       if (caminho === '/endereco/certificado' && f) { D.gerarCertificado(s.u.login); return ir(res, '/endereco'); }
       if (caminho === '/endereco/continuar' && f) { D.continuarGratuito(s.u.login); return ir(res, '/endereco?ok=continuando'); }
       if (caminho === '/endereco/cancelar' && f) { D.cancelarManual(); return ir(res, '/endereco'); }
+      // Porta: testa antes de trocar; reinicia na nova e manda o navegador para lá.
+      if (caminho === '/endereco/porta' && f) {
+        const nova = Number(f.get('porta'));
+        if (!Number.isInteger(nova) || nova < 1 || nova > 65535) return tela({ erro: 'Porta inválida. Use um número de 1 a 65535, como 443.' }, 400);
+        if (nova === db.config.porta) return tela({ erro: `A Sonda já está na porta ${nova}.` }, 400);
+        if (emAndamento.size) return tela({ erro: 'Há varreduras rodando. Espere terminar para mudar a porta.' }, 409);
+        if (!atu.rodandoComInicializador()) return tela({ erro: 'A Sonda não está rodando como serviço (iniciar.js): mude "porta" no config.json e reinicie à mão.' }, 409);
+        const problema = await testarPorta(nova);
+        if (problema === 'EADDRINUSE') return tela({ erro: `A porta ${nova} já está em uso por outro programa nesta máquina${nova === 443 ? ' (no Windows, costuma ser o IIS ou outro site)' : ''}. Libere a porta ou escolha outra.` }, 409);
+        if (problema === 'EACCES') return tela({ erro: `Sem permissão para abrir a porta ${nova}. ${process.platform === 'linux' ? 'No Linux, portas abaixo de 1024 precisam de uma permissão no serviço: rode uma vez, no servidor, "sudo ./instalar-linux.sh" na pasta da Sonda (versão 1.6.0 ou mais nova) e tente de novo.' : 'Confira se outro programa bloqueia essa porta.'}` }, 409);
+        if (problema) return tela({ erro: `Não consegui abrir a porta ${nova} (${problema}).` }, 409);
+        const antiga = db.config.porta;
+        await gravarConfig({ porta: nova, portaAnterior: antiga });
+        await unlink(join(db.DIR, 'porta-falhou.json')).catch(() => {});
+        db.auditar(s.u.login, 'porta_alterada', `${antiga} → ${nova}`, ip);
+        const host = /^[a-z0-9.-]{1,253}$/i.test((req.headers.host || '').replace(/:\d+$/, '')) ? req.headers.host.replace(/:\d+$/, '') : (D.conf.nome || 'localhost');
+        const destino = `${servidor.setSecureContext ? 'https' : 'http'}://${host}${nova === (servidor.setSecureContext ? 443 : 80) ? '' : ':' + nova}/endereco`;
+        responder(res, 200, P.telaMudandoPorta(c, { nova, antiga, destino, linux: process.platform === 'linux' }));
+        setTimeout(() => process.exit(REINICIAR), 800);
+        return;
+      }
     } catch (e) { return tela({ erro: e.message }, 409); }
   }
 
@@ -437,6 +459,20 @@ const tratar = (req, res) => rotear(req, res).catch(e => {
   if (!res.headersSent) responder(res, e.status || 500, e.status === 413 ? 'Formulário grande demais.' : 'Erro interno.');
 });
 const tls = db.config.https;
+// Grava mudanças no config.json (mantém o resto, como o HTTPS do instalador). undefined apaga o campo.
+async function gravarConfig(mudancas) {
+  const arq = join(db.DIR, 'config.json');
+  const atual = JSON.parse(await readFile(arq, 'utf8').catch(() => '{}'));
+  for (const [k, v] of Object.entries(mudancas)) { if (v === undefined) delete atual[k]; else atual[k] = v; db.config[k] = v; }
+  await writeFile(arq + '.tmp', JSON.stringify(atual, null, 1), { mode: 0o600 });
+  await rename(arq + '.tmp', arq);
+}
+// A porta abre? null = sim; senão o código do erro (EADDRINUSE, EACCES...).
+const testarPorta = porta => new Promise(ok => {
+  const t = net.createServer();
+  t.once('error', e => ok(e.code || e.message));
+  t.listen(porta, db.config.host, () => t.close(() => ok(null)));
+});
 // Campos da tela Endereço e HTTPS → configuração validada (ou a mensagem de erro).
 function lerEndereco(f) {
   const nome = (f.get('nome') || '').trim().toLowerCase().replace(/\.$/, '');
@@ -496,7 +532,16 @@ setTimeout(atu.verificar, 5000); setInterval(atu.verificar, 30 * 60e3).unref();
 // Rodando pelo iniciar.js: se ele morrer, o canal fecha e o servidor sai junto (não fica preso na porta).
 process.on('disconnect', () => process.exit(0));
 servidor.headersTimeout = 20000; servidor.requestTimeout = 30000;
+// Porta nova que não abre (ocupada ou sem permissão): volta sozinho para a anterior, para ninguém ficar sem acesso.
+servidor.on('error', async e => {
+  if (!['EADDRINUSE', 'EACCES'].includes(e.code) || !db.config.portaAnterior) { console.error(e); process.exit(1); }
+  console.error(`Não consegui abrir a porta ${db.config.porta} (${e.code}). Voltando para a ${db.config.portaAnterior}.`);
+  await writeFile(join(db.DIR, 'porta-falhou.json'), JSON.stringify({ porta: db.config.porta, erro: e.code, em: new Date().toISOString() }));
+  await gravarConfig({ porta: db.config.portaAnterior, portaAnterior: undefined });
+  process.exit(atu.rodandoComInicializador() ? REINICIAR : 1);
+});
 servidor.listen(db.config.porta, db.config.host, () => {
+  if (db.config.portaAnterior) gravarConfig({ portaAnterior: undefined }).catch(() => {}); // subiu: a troca está confirmada
   console.log(`Sonda rodando em ${tls ? 'https' : 'http'}://${db.config.host === '0.0.0.0' ? 'IP-DO-SERVIDOR' : db.config.host}:${db.config.porta}`);
   console.log(`Dados em ${db.DIR}${tls ? '' : '  (sem HTTPS: configure "https" no config.json para uso em rede)'}`);
   if (tokenInstalacao) console.log(`\nPRIMEIRO ACESSO: abra o endereço acima e use o código de instalação: ${tokenInstalacao}\n(também salvo em ${ARQ_TOKEN})\n`);

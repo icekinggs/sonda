@@ -83,8 +83,9 @@ ProtectKernelModules=yes
 ProtectControlGroups=yes
 RestrictSUIDSGID=yes
 LockPersonality=yes
-CapabilityBoundingSet=
-$( [ "$PORTA" -lt 1024 ] && echo "AmbientCapabilities=CAP_NET_BIND_SERVICE" && echo "CapabilityBoundingSet=CAP_NET_BIND_SERVICE" )
+# Unica permissao: abrir portas abaixo de 1024 (como a 443), para a porta poder mudar pela tela.
+AmbientCapabilities=CAP_NET_BIND_SERVICE
+CapabilityBoundingSet=CAP_NET_BIND_SERVICE
 
 [Install]
 WantedBy=multi-user.target
