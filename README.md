@@ -1,38 +1,138 @@
-# Sonda — varredura de aplicações web
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/img/capa-escuro.png">
+    <img src="docs/img/capa-claro.png" alt="Sonda: varredura de segurança para as aplicações web da empresa" width="100%">
+  </picture>
+</p>
 
-Sistema web para a equipe testar a segurança das **aplicações** da empresa (não do servidor, como o Nessus):
-SQL Injection, XSS, injeção em template, leitura de arquivos do servidor, redirecionamento aberto, arquivos
-esquecidos (.env, .git, backups .sql), painéis de debug, CORS, cookies, cabeçalhos de segurança e certificado.
-Cada falha vem com o risco e como corrigir, em português.
+<p align="center">
+  <a href="https://github.com/icekinggs/sonda/releases/latest"><img alt="Versão" src="https://img.shields.io/github/v/release/icekinggs/sonda?style=flat-square&label=vers%C3%A3o&color=1D4ED8"></a>
+  <img alt="Node 20.11 ou mais novo" src="https://img.shields.io/badge/node-20.11%2B-4A566C?style=flat-square">
+  <img alt="Windows e Linux" src="https://img.shields.io/badge/roda%20em-Windows%20%C2%B7%20Linux-4A566C?style=flat-square">
+  <img alt="Sem dependências" src="https://img.shields.io/badge/depend%C3%AAncias-nenhuma-4A566C?style=flat-square">
+</p>
 
-Roda em **Windows e Linux**. Só precisa do Node.js 20.11+. Não tem banco de dados nem dependências para instalar.
+<p align="center">
+  <a href="#o-que-ela-testa">O que ela testa</a> ·
+  <a href="#como-funciona">Como funciona</a> ·
+  <a href="#telas">Telas</a> ·
+  <a href="#instalar-no-servidor">Instalar</a> ·
+  <a href="#usar">Usar</a> ·
+  <a href="#segurança-da-própria-sonda">Segurança</a>
+</p>
+
+A **Sonda** é um sistema web para a equipe testar a segurança das **aplicações** da empresa: os portais, as intranets e as
+APIs, não o servidor (para isso existe o Nessus). Ela navega pelo sistema como um usuário, entra sozinha com um usuário de
+teste e procura as falhas mais comuns da web. Cada falha vem com **o risco e como corrigir, em português**, além do prazo,
+do tratamento e do mapa de normas.
+
+Roda em **Windows e Linux** e só precisa do Node.js. Não tem banco de dados nem dependências para instalar.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/img/visao-geral-escuro.png">
+  <img src="docs/img/visao-geral-claro.png" alt="Visão geral: falhas abertas por gravidade, gráfico por semana e sistemas ordenados por risco">
+</picture>
+
+## O que ela testa
+
+Organizado pelas categorias do **OWASP Top 10 (2021)**, a lista das falhas web mais comuns:
+
+| | Categoria | O que a Sonda procura |
+|---|---|---|
+| A01 | **Controle de acesso** | Página da área logada que abre sem login · usuário comum que abre página de administrador · rota de API que deveria exigir token · CSRF · CORS aberto · leitura de arquivos do servidor · redirecionamento aberto |
+| A02 | **Criptografia** | Site sem HTTPS · certificado inválido ou vencendo · TLS 1.0/1.1 · formulário de senha sem HTTPS · token JWT fraco |
+| A03 | **Injeção** | SQL Injection (com erro e cego) · XSS · injeção de comando · injeção em template · injeção de cabeçalho |
+| A05 | **Configuração** | `.env`, `.git` e backups esquecidos · senhas e chaves no JavaScript · painéis de diagnóstico · listagem de pastas · cabeçalhos de segurança · cookies · mensagens de erro detalhadas |
+| A06 | **Componentes** | Bibliotecas JavaScript desatualizadas e, com o [Nuclei](https://github.com/projectdiscovery/nuclei), falhas conhecidas (CVE) de servidores e produtos |
+| A07 | **Autenticação** | Login sem limite de tentativas · sessão que não troca depois do login |
+| A08 | **Integridade** | Script de outro site sem verificação de integridade (SRI) |
+
+Também cobre **APIs** pela especificação Swagger/OpenAPI (cada rota e cada campo do corpo JSON) e **sistemas feitos em React,
+Angular ou Vue**: abre as telas num navegador sem janela e testa as chamadas que elas fazem.
+
+> Os testes só mandam conteúdo inofensivo. A Sonda não clica em sair nem em excluir, não testa o formulário de login (para não
+> bloquear o usuário de teste) e nunca sai do endereço cadastrado.
+
+## Como funciona
+
+```mermaid
+flowchart LR
+    A["Sistema cadastrado<br/>endereço + usuário de teste"] --> B["Entra sozinha<br/>login automático"]
+    B --> C["Navega<br/>links, formulários,<br/>Swagger e telas em JS"]
+    C --> D["Testa cada parâmetro<br/>e cada página"]
+    D --> E["Relatório<br/>risco, correção,<br/>prazo e normas"]
+    E --> F["Avisa<br/>e-mail, Teams,<br/>Telegram"]
+    E --> G["Chamado<br/>Jira, GLPI,<br/>Azure DevOps"]
+```
+
+Do achado à correção, cada falha passa por este caminho, e a Sonda acompanha de uma varredura para a outra:
+
+```mermaid
+flowchart LR
+    N(["Encontrada"]) --> A["Aberta<br/>com prazo para corrigir"]
+    A -->|Abrir chamado| C["Em correção<br/>com o número do chamado"]
+    A -->|com o motivo| F["Falso positivo<br/>ou risco aceito"]
+    C -->|corrigiu| R{"Testar de novo<br/>só esta falha"}
+    R -->|continua| C
+    R -->|sumiu| OK(["Corrigida<br/>entra no tempo médio"])
+    A -.->|passou do prazo| T["Atrasada<br/>aviso toda segunda"]
+```
+
+## Telas
+
+**Relatório.** As falhas vêm agrupadas por tipo, da mais grave para a mais leve. Cada uma traz o risco, como corrigir, as
+normas, onde apareceu, o prazo e o tratamento.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/img/relatorio-escuro.png">
+  <img src="docs/img/relatorio-claro.png" alt="Relatório de varredura com a falha de SQL Injection aberta: risco, correção, normas, evidência e chamado no Jira">
+</picture>
+
+**Evolução de cada sistema.** O gráfico mostra as falhas abertas a cada varredura, e a tabela mostra as novas, as corrigidas e
+as que estão fora do prazo. Também aparece o tempo médio de correção.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/img/evolucao-escuro.png">
+  <img src="docs/img/evolucao-claro.png" alt="Evolução do sistema: gráfico de barras por varredura e tabela de novas, corrigidas e fora do prazo">
+</picture>
+
+**Para a gestão e para a auditoria.** O mapa de conformidade (OWASP Top 10, PCI DSS 4.0 e LGPD) e o relatório executivo
+saem prontos para imprimir ou salvar em PDF.
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/img/conformidade.png" alt="Mapa de conformidade com as dez categorias do OWASP e a situação de cada uma"></td>
+    <td width="50%"><img src="docs/img/executivo.png" alt="Relatório executivo com falhas abertas, corrigidas e a situação de cada sistema"></td>
+  </tr>
+  <tr>
+    <td align="center"><sub>Mapa de conformidade de uma varredura</sub></td>
+    <td align="center"><sub>Relatório executivo de todos os sistemas</sub></td>
+  </tr>
+</table>
+
+<sub>As telas acima usam dados fictícios.</sub>
 
 ## Instalar no servidor
 
-Tutoriais passo a passo, do download ao primeiro acesso, com certificado da empresa, backup e problemas comuns:
+Os tutoriais vão do download ao primeiro acesso e cobrem certificado da empresa, backup e problemas comuns:
 
 - **[Instalar no Windows](docs/instalar-windows.md)**
 - **[Instalar no Linux](docs/instalar-linux.md)**
 
-Resumo:
+**Windows** (Server 2016+ ou Windows 10/11): rode o **`Sonda-Setup-<versão>.exe`** da
+[página de versões](https://github.com/icekinggs/sonda/releases/latest). Ele já traz o Node e o Nuclei, então não precisa
+instalar nada antes. O instalador pergunta a porta e, no fim, mostra o endereço e o código do primeiro acesso.
 
-**Windows** (Server 2016+ ou Windows 10/11): rode o **`Sonda-Setup-<versão>.exe`**. Ele já traz o Node e o Nuclei
-embutidos, então não precisa instalar nada antes. O instalador pergunta a porta e, no fim, mostra o endereço e o código do
-primeiro acesso. A desinstalação fica em Configurações → Aplicativos e pergunta se apaga os dados.
+**Linux** (Ubuntu, Debian, RHEL… com systemd):
 
-**Linux** (Ubuntu, Debian, RHEL… com systemd), a partir de um clone do repositório:
 ```bash
 git clone https://github.com/icekinggs/sonda.git && cd sonda
-sudo ./instalar-linux.sh          # porta padrão 8443; para outra: sudo ./instalar-linux.sh 9443
+sudo ./instalar-linux.sh          # porta padrão 8443; para outra: sudo ./instalar-linux.sh 443
 ```
 
-Os dois instaladores:
-- criam o serviço que sobe junto com a máquina, numa conta sem privilégio;
-- geram um certificado HTTPS próprio;
-- liberam a porta no firewall (no Linux, só no `ufw`; com `firewalld`, veja o tutorial);
-- instalam o Nuclei.
-
-Abra o endereço, informe o código do primeiro acesso e crie o administrador.
+Os dois instaladores criam o serviço, que sobe junto com a máquina numa conta sem privilégio. Também geram um certificado
+HTTPS próprio, liberam a porta no firewall e instalam o Nuclei. Depois, abra o endereço, informe o código do primeiro acesso e
+crie o administrador.
 
 | | Linux | Windows |
 |---|---|---|
@@ -42,64 +142,74 @@ Abra o endereço, informe o código do primeiro acesso e crie o administrador.
 
 ## Usar
 
-1. **Sistemas** (admin): cadastre cada sistema pelo endereço completo, por exemplo
-   `https://homologacao.empresa.com.br/portal`. A varredura nunca sai desse caminho e nada fora dos sistemas
-   cadastrados pode ser testado.
-   - **Login automático:** informe a página de login e um usuário criado só para testes. A Sonda entra sozinha (inclusive
-     em formulário com token CSRF), mantém a sessão e entra de novo se a sessão cair. O botão **Testar login** confere na hora.
-     A senha fica cifrada e nunca volta para a tela.
-   - **Controle de acesso:** com login automático, a Sonda confere se as páginas da área logada abrem **sem login**. Informe
-     também um **segundo usuário, sem privilégios**: a Sonda navega com ele e tenta abrir, digitando o endereço, as páginas que
-     só aparecem para o usuário principal (por exemplo, a administração).
-   - **APIs e sistemas modernos:** a Sonda procura a especificação Swagger/OpenAPI (em JSON) ou usa o endereço informado no
-     cadastro, e testa cada rota, inclusive os campos do corpo JSON e as rotas que deveriam exigir token. Em sistemas feitos em
-     React, Angular ou Vue, ela abre as telas num **navegador sem janela** (Edge ou Chrome do servidor) e testa as chamadas de
-     API que elas fazem.
-   - Marque "aceitar certificado interno" para sistemas com HTTPS autoassinado.
-2. **Usuários** (admin): crie as contas da equipe. A senha provisória aparece uma vez e a pessoa troca no primeiro acesso.
-   O **analista** faz varreduras. O **administrador** também gerencia sistemas, usuários, atualizações e vê a auditoria.
-3. **Varreduras**: escolha o sistema e, se quiser, um caminho inicial dentro dele (`/cadastro/clientes`).
-   Em "Opções avançadas" dá para colar `Cookie:`/`Authorization:` em vez do login automático.
-4. **Relatório**: mostra se o login funcionou e abre com as falhas mais graves expandidas. Tem versão para imprimir/PDF e JSON.
-5. **Gestão de falhas** (no relatório): cada falha mostra se é **nova** em relação à varredura anterior, desde quando
-   está aberta e o **prazo para corrigir**. A lateral lista o que foi **corrigido** desde a anterior. Em **Tratamento**,
-   marque a falha como **Em correção**, **Falso positivo** ou **Risco aceito** (este, só administrador), com o motivo ou o
-   número do chamado. O tratamento vale para o sistema nas próximas varreduras. Falso positivo e risco aceito saem das
-   contas e ficam numa seção separada. Os prazos de cada gravidade ficam em **Configurações** (padrão: crítica 7 dias,
-   alta 30, média 90, baixa 180). Falhas atrasadas aparecem no relatório e na visão geral. Depois de corrigir, o botão
-   **Testar de novo só esta falha** refaz só aquela checagem, nos locais onde ela apareceu, em segundos.
-6. **Endereço e HTTPS** (admin): dá um nome à Sonda (ex.: `sonda.empresa.com.br`) e cria o registro no DNS sozinha: no servidor DNS da empresa pelo IP dele (atualização dinâmica, com chave TSIG opcional), na Cloudflare pela API, ou à mão, com conferência. O certificado pode ser **próprio**, **gratuito do Let's Encrypt** (validado pelo DNS, funciona com a máquina só na rede interna e renova sozinho) ou o **proxy da Cloudflare**. Troca o certificado sem reiniciar. Também muda a **porta** (por exemplo, para 443): testa antes, e se a porta nova não abrir, volta sozinha para a anterior. Com o proxy da Cloudflare, a opção **Acesso só pela Cloudflare** recusa quem tenta entrar direto pelo IP do servidor. Passo a passo nos tutoriais de instalação.
-7. **Varredura agendada e avisos** (admin): no cadastro de cada sistema, agende todo dia, toda semana ou todo mês. Em **Avisos**,
-   ligue e-mail (SMTP), Microsoft Teams e/ou Telegram: a Sonda avisa falha nova, varredura agendada que não conseguiu testar e,
-   toda segunda, as falhas atrasadas. No cadastro também dá para definir um **horário proibido** (ex.: das 08:00 às 18:00):
-   nele ninguém inicia varredura, a agendada espera e a que estiver rodando para sozinha.
-8. **Evolução e relatório executivo**: na visão geral, o minigráfico de cada sistema abre a **evolução** dele: falhas abertas
-   por gravidade a cada varredura, novas, corrigidas, fora do prazo e o tempo médio de correção. O botão **Relatório executivo**
-   monta uma página para imprimir ou salvar em PDF com a situação de todos os sistemas nos últimos 30 dias, 90 dias ou 12 meses.
-   Em **Avisos**, dá para receber esse resumo todo dia 1º, com o link do relatório.
-9. **Chamados** (admin configura): ligue o **Jira**, o **GLPI** ou o **Azure DevOps**. No relatório, cada falha aberta
-   ganha o botão **Abrir chamado**: o item é criado com a gravidade, o risco, como corrigir, os locais e o link do relatório, e a
-   falha passa para **Em correção** com o número e o link do chamado. Os tokens ficam cifrados; se o endereço mudar, o token
-   precisa ser digitado de novo.
-10. **Mapa de conformidade**: cada falha mostra a categoria do **OWASP Top 10 (2021)**, os requisitos do **PCI DSS 4.0**
-   que ela fere e se pode expor dados pessoais (**LGPD**, art. 46). No relatório, o botão **Mapa de conformidade** monta uma
-   página para imprimir com a situação de cada categoria e requisito, dizendo também o que a varredura não alcança (por
-   exemplo, registro e monitoramento). O relatório executivo traz o OWASP Top 10 de todos os sistemas. O mapa é apoio para
-   auditoria, não certificação.
-11. **Auditoria**: quem entrou, quem testou o quê, tentativas fora do escopo, alterações de sistemas e usuários.
+### 1. Cadastrar os sistemas
 
-## Atualizações (com um clique)
+Em **Sistemas** (admin), cadastre cada sistema pelo endereço completo, por exemplo
+`https://homologacao.empresa.com.br/portal`. A varredura nunca sai desse caminho e nada fora dos sistemas cadastrados pode
+ser testado.
 
-O sistema compara a versão instalada com o último commit do ramo `main` deste repositório, a cada 30 minutos.
-Quando há commit novo, o administrador vê o aviso em todas as páginas. Em **Atualizações** aparece a lista do que mudou
-e o botão **Atualizar agora**.
+- **Login automático:** informe a página de login e um usuário criado só para testes. A Sonda entra sozinha, inclusive em
+  formulário com token CSRF, mantém a sessão e entra de novo se ela cair. O botão **Testar login** confere na hora.
+- **Controle de acesso:** informe também um **segundo usuário, sem privilégios**. A Sonda navega com ele e tenta abrir,
+  digitando o endereço, as páginas que só o usuário principal vê.
+- **APIs e sistemas modernos:** informe a especificação Swagger/OpenAPI, ou deixe a Sonda procurar sozinha. Para sistemas em
+  React, Angular ou Vue, marque **Abrir as páginas num navegador**. No Linux, isso precisa do Chrome instalado; o tutorial
+  mostra como.
+- **Agenda e horário proibido:** agende todo dia, toda semana ou todo mês. No horário proibido (ex.: das 08:00 às 18:00)
+  ninguém inicia varredura, a agendada espera e a que estiver rodando para sozinha.
+- Marque **aceitar certificado interno** para sistemas com HTTPS da própria empresa.
 
-- **Repositório privado:** informe em Atualizações um *fine-grained token* do GitHub com acesso só de leitura ao conteúdo
-  deste repositório. O token fica cifrado.
-- **Como atualiza:** baixa só os arquivos do sistema e confere a sintaxe de cada um. O sistema reinicia sozinho; usuários,
-  sistemas e histórico ficam.
-- **Se a versão nova não subir:** o `iniciar.js` volta sozinho para a anterior e avisa o administrador.
-- **Fluxo de trabalho:** desenvolve, faz commit e `git push` para a `main`. O servidor mostra a atualização.
+### 2. Varrer e ler o relatório
+
+Em **Varreduras**, escolha o sistema e, se quiser, um caminho inicial dentro dele. O relatório mostra se o login funcionou e
+abre com as falhas mais graves expandidas. Tem versão para imprimir/PDF, JSON e o **mapa de conformidade**.
+
+### 3. Tratar as falhas
+
+Cada falha mostra se é **nova**, desde quando está aberta e o **prazo para corrigir**. Os prazos ficam em
+**Configurações**: crítica 7 dias, alta 30, média 90 e baixa 180, por padrão.
+
+- **Tratamento:** marque **Em correção**, **Falso positivo** ou **Risco aceito** (este, só administrador), com o motivo. Vale
+  para as próximas varreduras do sistema.
+- **Abrir chamado** no Jira, no GLPI ou no Azure DevOps. O chamado leva a gravidade, o risco, a correção, os locais e o link
+  do relatório, e a falha passa para Em correção com o número do chamado.
+- **Testar de novo só esta falha:** depois de corrigir, refaz só aquela checagem, nos locais onde ela apareceu, em segundos.
+
+### 4. Acompanhar
+
+- **Visão geral:** falhas abertas de todos os sistemas e a tendência por semana. O minigráfico de cada sistema abre a
+  **evolução** dele.
+- **Relatório executivo:** situação de todos os sistemas nos últimos 30 dias, 90 dias ou 12 meses, com o OWASP Top 10.
+- **Avisos** por e-mail, Microsoft Teams ou Telegram:
+  - falha nova;
+  - varredura agendada que não conseguiu testar;
+  - toda segunda, as falhas atrasadas;
+  - todo dia 1º, o resumo executivo.
+- **Auditoria:** quem entrou, quem testou o quê, tentativas fora do escopo e alterações de sistemas, usuários e
+  configurações.
+
+### 5. Administrar
+
+- **Usuários:** o **analista** faz varreduras e trata falhas. O **administrador** também gerencia sistemas, usuários,
+  avisos, chamados e atualizações. A senha provisória aparece uma vez e a pessoa troca no primeiro acesso.
+- **Endereço e HTTPS:** dá um nome à Sonda (ex.: `sonda.empresa.com.br`) e cria o registro no DNS sozinha, no DNS da
+  empresa ou na Cloudflare.
+  - **Certificado:** próprio, **Let's Encrypt** (renova sozinho e funciona com a máquina só na rede interna) ou o proxy da
+    Cloudflare.
+  - **Porta:** também muda aqui. A Sonda testa a porta nova antes e volta sozinha para a anterior se ela não abrir.
+- **Configurações:** nome da empresa, prazos de correção e **fuso horário**. Num servidor em UTC, a Sonda usa o horário de
+  Brasília por padrão.
+
+## Atualizações com um clique
+
+A Sonda compara a versão instalada com este repositório a cada 30 minutos. Quando há versão nova, o administrador vê o aviso.
+Em **Atualizações** aparecem a lista do que mudou e o botão **Atualizar agora**.
+
+- **Como atualiza:** baixa só os arquivos do sistema, confere cada um e reinicia sozinha. Usuários, sistemas e histórico
+  ficam.
+- **Se a versão nova não subir:** a Sonda volta sozinha para a anterior e avisa o administrador.
+- **Repositório privado:** informe em Atualizações um *fine-grained token* do GitHub com acesso só de leitura. O token fica
+  cifrado.
 
 ## Configuração (`config.json` na pasta de dados)
 
@@ -107,24 +217,40 @@ e o botão **Atualizar agora**.
 { "host": "0.0.0.0", "porta": 8443, "maxSimultaneas": 2,
   "https": { "cert": "/caminho/cert.pem", "key": "/caminho/chave.pem" } }
 ```
-No Windows o HTTPS usa `{ "pfx": "C:\\...\\sonda.pfx", "senha": "..." }`. Para usar o certificado da empresa,
-troque esses caminhos e reinicie o serviço. Sem o campo `https`, o sistema roda em HTTP (só para teste local).
+
+No Windows, o HTTPS usa `{ "pfx": "C:\\...\\sonda.pfx", "senha": "..." }`. Sem o campo `https`, a Sonda roda em HTTP, só
+para teste local. O mais simples é configurar o certificado pela tela **Endereço e HTTPS**.
 
 ## Desenvolvimento
 
 ```bash
 node iniciar.js     # dados em ./dados, porta 8095, sem HTTPS
-npm test            # motor contra um site vulnerável de mentira + o sistema inteiro de ponta a ponta (inclui atualização)
+npm test            # motor contra um site vulnerável de mentira + o sistema inteiro de ponta a ponta
 ```
-Gerar o instalador Windows (precisa do Inno Setup 6: `winget install JRSoftware.InnoSetup`), depois do commit:
-`powershell -ExecutionPolicy Bypass -File windows\gerar-instalador.ps1` → `dist\`.
 
-## Segurança do próprio sistema
+Para gerar o instalador do Windows, depois do commit:
+`powershell -ExecutionPolicy Bypass -File windows\gerar-instalador.ps1` → `dist\`. Precisa do Inno Setup 6
+(`winget install JRSoftware.InnoSetup`).
 
-- **Navegador:** nenhuma linha de JavaScript (CSP `script-src 'none'`), token CSRF em todo formulário, cookie `HttpOnly` + `SameSite=Strict`.
-- **Senhas dos usuários:** guardadas com scrypt e sal por usuário. Depois de 8 erros em 15 minutos, aquele IP e aquele usuário ficam bloqueados.
-- **Segredos:** a senha do login automático e o token do GitHub ficam cifrados com AES-256-GCM. A chave fica num arquivo
-  separado (`chave.bin`), na pasta de dados restrita.
-- **Varredura:** os testes só mandam conteúdo inofensivo e fazem no máximo 4 requisições ao mesmo tempo. Ela não clica em
-  sair/excluir e nunca testa o formulário de login (isso bloquearia o usuário de teste).
-- **Formulários POST:** só são enviados se marcado, porque podem criar cadastros ou disparar e-mails. Prefira homologação.
+```text
+iniciar.js      sobe o servidor e volta para a versão anterior se a nova não subir
+server.js       rotas, sessões, agenda e avisos
+scanner.js      o motor de varredura e o catálogo de falhas (com o mapa de normas)
+paginas.js      todas as telas, em HTML puro
+banco.js        arquivos JSON com gravação atômica e cifragem dos segredos
+avisos.js       e-mail, Teams e Telegram          chamados.js     Jira, GLPI e Azure DevOps
+dominio.js      DNS e certificados                atualizacao.js  atualização pelo GitHub
+```
+
+## Segurança da própria Sonda
+
+- **Navegador:** nenhuma linha de JavaScript (CSP `script-src 'none'`), token CSRF em todo formulário e cookie `HttpOnly` +
+  `SameSite=Strict`.
+- **Senhas dos usuários:** guardadas com scrypt e sal por usuário. Depois de 8 erros em 15 minutos, o IP e o usuário ficam
+  bloqueados.
+- **Segredos:** a senha do login automático e os tokens (GitHub, avisos, chamados) ficam cifrados com AES-256-GCM. A chave
+  fica num arquivo separado, na pasta de dados restrita, e nenhum segredo volta para a tela.
+- **Varredura:** no máximo 4 requisições ao mesmo tempo, só conteúdo inofensivo. Formulários POST só são enviados se marcado,
+  porque podem criar cadastros ou disparar e-mails. Prefira o ambiente de homologação.
+- **Acesso:** com o proxy da Cloudflare, a opção **Acesso só pela Cloudflare** recusa quem tenta entrar direto pelo IP do
+  servidor.

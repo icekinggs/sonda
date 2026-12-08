@@ -33,6 +33,8 @@ function tar(arquivos, pasta) {
 const ARQS = ['server.js', 'scanner.js', 'banco.js', 'paginas.js', 'atualizacao.js', 'dominio.js', 'avisos.js', 'chamados.js', 'estilo.css', 'package.json', 'fontes/ibm-plex-sans-var.woff2'];
 const codigo = Object.fromEntries(await Promise.all(ARQS.map(async f => [f, await readFile(join(RAIZ, f))])));
 const SHA_BOM = 'a'.repeat(40); const SHA_QUEBRADO = 'b'.repeat(40);
+// Repositório organizado: o sistema dentro de app/ (o package.json fica na raiz). O atualizador põe tudo no mesmo lugar de sempre.
+const comPastaApp = arqs => Object.fromEntries(Object.entries(arqs).map(([f, d]) => [f === 'package.json' ? f : 'app/' + f, d]));
 let publicado = { sha: SHA_BOM, mensagem: 'Versão nova de teste', arquivos: codigo };
 const github = http.createServer((req, res) => {
   const json = o => { res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify(o)); };
@@ -323,7 +325,7 @@ try {
 
   // Nota de atualização: aparece uma vez no primeiro acesso depois de atualizar.
   const SHA_NOTA = 'c'.repeat(40);
-  publicado = { sha: SHA_NOTA, mensagem: 'Mais verificações no scanner\n\n- SQL Injection <cego>\n- GraphQL aberto', arquivos: codigo };
+  publicado = { sha: SHA_NOTA, mensagem: 'Mais verificações no scanner\n\n- SQL Injection <cego>\n- GraphQL aberto', arquivos: comPastaApp(codigo) };
   await admin('/atualizacoes/verificar', { csrf });
   await admin('/atualizacoes/aplicar', { csrf });
   assert.ok(await rodape(SHA_NOTA), 'subiu na versão com nota');

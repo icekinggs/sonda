@@ -868,12 +868,14 @@ function falhaHtml(g, x = null) {
   </div>
 </details>`;
 }
+// Fecha a frase com ponto, para juntar duas mensagens sem embolar.
+const frase = t => { const x = String(t || '').trim(); return !x || /[.!?]$/.test(x) ? x : x + '.'; };
 function faixaLogin(v, sistema, admin) {
   if (v.sessao) {
-    const comum = !v.sessao2 ? '' : v.sessao2.ok ? ` Controle de acesso testado também com o usuário comum: ${esc(v.sessao2.detalhe)}` : ` <strong>O usuário comum não entrou</strong> (${esc(v.sessao2.detalhe)}), então o controle de acesso entre perfis não foi testado.`;
+    const comum = !v.sessao2 ? '' : v.sessao2.ok ? ` Controle de acesso testado também com o usuário comum: ${esc(frase(v.sessao2.detalhe))}` : ` <strong>O usuário comum não entrou</strong> (${esc(v.sessao2.detalhe)}), então o controle de acesso entre perfis não foi testado.`;
     return v.sessao.ok
-      ? `<div class="faixa-login faixa-login--ok" role="status">${ic('ok')}<div><strong>Login automático:</strong> ${esc(v.sessao.detalhe)}${comum}</div></div>`
-      : `<div class="faixa-login faixa-login--erro" role="status">${ic('aviso')}<div><strong>Login automático:</strong> ${esc(v.sessao.detalhe)} A varredura seguiu sem login, então a área logada não foi testada.${admin && sistema ? ` <a href="/sistemas#s-${sistema.id}">Testar o login de ${esc(sistema.nome)}</a>` : ''}</div></div>`;
+      ? `<div class="faixa-login faixa-login--ok" role="status">${ic('ok')}<div><strong>Login automático:</strong> ${esc(frase(v.sessao.detalhe))}${comum}</div></div>`
+      : `<div class="faixa-login faixa-login--erro" role="status">${ic('aviso')}<div><strong>Login automático:</strong> ${esc(frase(v.sessao.detalhe))} A varredura seguiu sem login, então a área logada não foi testada.${admin && sistema ? ` <a href="/sistemas#s-${sistema.id}">Testar o login de ${esc(sistema.nome)}</a>` : ''}</div></div>`;
   }
   if (v.logado) return `<div class="faixa-login faixa-login--ok" role="status">${ic('ok')}<div>Varredura feita com os cabeçalhos de sessão colados nas opções avançadas.</div></div>`;
   return `<div class="faixa-login faixa-login--sem">${ic('aviso')}<div>Sem login automático para esta varredura. Só as páginas públicas foram testadas.</div></div>`;

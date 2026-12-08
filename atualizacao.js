@@ -12,6 +12,8 @@ const ARQ_CONFIG = join(DIR, 'atualizacao.json');
 // Arquivos que formam o sistema. Só estes são extraídos do pacote (nada de caminho arbitrário).
 const ARQUIVOS = ['server.js', 'scanner.js', 'banco.js', 'paginas.js', 'atualizacao.js', 'dominio.js', 'avisos.js', 'chamados.js', 'estilo.css', 'package.json',
   'fontes/ibm-plex-sans-var.woff2', 'fontes/ibm-plex-mono-400.woff2', 'fontes/ibm-plex-mono-500.woff2'];
+// No repositório, o sistema fica na pasta app/ (antes ficava na raiz). Aqui no servidor, sempre na raiz da versão.
+const noServidor = relativo => relativo.startsWith('app/') ? relativo.slice(4) : relativo;
 const OBRIGATORIOS = ['server.js', 'scanner.js', 'banco.js', 'paginas.js', 'atualizacao.js', 'estilo.css'];
 
 export const versaoAtual = (() => {
@@ -116,7 +118,7 @@ export async function aplicar() {
   await mkdir(destino, { recursive: true });
   const achados = new Set();
   for (const { nome, dados } of lerTar(pacote)) {
-    const relativo = nome.split('/').slice(1).join('/'); // tira a pasta "dono-repo-commit/"
+    const relativo = noServidor(nome.split('/').slice(1).join('/')); // tira a pasta "dono-repo-commit/"
     if (!ARQUIVOS.includes(relativo)) continue;
     await mkdir(dirname(join(destino, relativo)), { recursive: true });
     await writeFile(join(destino, relativo), dados);
@@ -150,7 +152,7 @@ export async function completarArquivos() {
   const pacote = gunzipSync(await github(`/repos/${config.repo}/tarball/${sha}`, 'bin'));
   let gravados = 0;
   for (const { nome, dados } of lerTar(pacote)) {
-    const relativo = nome.split('/').slice(1).join('/');
+    const relativo = noServidor(nome.split('/').slice(1).join('/'));
     if (!faltando.includes(relativo)) continue;
     await writeFile(join(aqui, relativo), dados);
     if (spawnSync(process.execPath, ['--check', join(aqui, relativo)]).status !== 0) { await rm(join(aqui, relativo), { force: true }); continue; }
