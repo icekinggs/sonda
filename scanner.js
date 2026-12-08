@@ -5,7 +5,7 @@ import net from 'node:net';
 import http from 'node:http';
 import https from 'node:https';
 import { spawn } from 'node:child_process';
-import { randomBytes } from 'node:crypto';
+import { randomBytes, createHmac } from 'node:crypto';
 
 export const SEVERIDADES = ['crítica', 'alta', 'média', 'baixa', 'info'];
 const c = (sev, titulo, risco, correcao) => ({ sev, titulo, risco, correcao });
@@ -40,12 +40,32 @@ export const CATALOGO = {
   cookie_sem_samesite: c('baixa', 'Cookie sem SameSite', 'Ajuda ataques CSRF (ação feita em nome do usuário a partir de outro site).', 'Definir SameSite=Lax ou Strict no cookie.'),
   metodos_perigosos: c('baixa', 'Métodos HTTP desnecessários liberados', 'PUT/DELETE/TRACE abertos ampliam a superfície de ataque.', 'Liberar só GET, POST (e o que a API realmente usa).'),
   documentacao_api: c('baixa', 'Documentação da API pública', 'Entrega o mapa completo da API para quem quiser atacar.', 'Proteger com login ou desativar em produção, se não for uma API pública.'),
+
+  // --- Falhas achadas por comportamento (sem mensagem de erro na tela) ---
+  sqli_cego: c('crítica', 'SQL Injection cego (por tempo)', 'O banco não mostra erro, mas um comando enviado no parâmetro fez a resposta demorar o tempo pedido. Dá para ler o banco inteiro caractere por caractere, mesmo sem ver nenhuma mensagem.', 'Usar consultas parametrizadas (prepared statements). Nunca montar SQL concatenando texto recebido.'),
+  cmd_injection: c('crítica', 'Execução de comando no servidor', 'Um comando de sistema enviado no parâmetro fez a resposta demorar o tempo pedido: o servidor executou o comando. Em geral permite assumir o servidor por completo.', 'Nunca passar valor recebido para o shell. Usar APIs que recebem argumentos em lista, com lista fixa do que é permitido.'),
+  jwt_fraco: c('crítica', 'Token de sessão (JWT) falsificável', 'O token que identifica o usuário aceita assinatura em branco ou usa um segredo fácil de adivinhar. Dá para forjar um token e entrar como qualquer usuário, inclusive administrador.', 'Usar um segredo longo e aleatório, recusar o algoritmo "none" e fixar o algoritmo esperado na validação.'),
+  segredo_js: c('crítica', 'Segredo exposto em arquivo JavaScript', 'Uma chave ou senha aparece num arquivo .js que qualquer visitante baixa.', 'Revogar a chave e gerar outra. Segredo nunca vai para o código que roda no navegador; fica só no servidor.'),
+
+  sqli_cego_bool: c('alta', 'SQL Injection cego (verdadeiro/falso)', 'A página responde de um jeito para uma condição verdadeira e de outro para uma falsa enviadas no parâmetro: dá para extrair o banco deduzindo bit a bit.', 'Usar consultas parametrizadas (prepared statements).'),
+  forca_bruta: c('alta', 'Login sem limite de tentativas', 'Foi possível errar a senha várias vezes seguidas sem bloqueio nem atraso: um atacante testa milhões de senhas até acertar.', 'Bloquear a conta ou o IP após poucas tentativas, atrasar as respostas e exigir captcha depois de alguns erros.'),
+  sessao_fixa: c('alta', 'Sessão não troca após o login (session fixation)', 'O cookie de sessão continua o mesmo de antes de entrar. Um atacante que fixe um cookie na vítima assume a sessão dela depois que ela faz login.', 'Gerar um novo identificador de sessão no momento do login e descartar o anterior.'),
+  host_header: c('alta', 'Host header injection', 'O servidor confia no cabeçalho Host enviado pelo cliente e o reflete em links. Muito usado para envenenar o link de redefinição de senha e levar a vítima a um site do atacante.', 'Validar o Host contra uma lista fixa de domínios e montar os links com um domínio configurado, não com o Host recebido.'),
+
+  graphql_introspection: c('média', 'GraphQL com introspecção aberta', 'A API GraphQL entrega o esquema inteiro (todos os tipos, campos e operações) para qualquer um, revelando funções internas.', 'Desativar a introspecção em produção e exigir autenticação no endpoint.'),
+  crlf_injection: c('média', 'Injeção de cabeçalho (CRLF)', 'Foi possível injetar uma quebra de linha no parâmetro e criar um cabeçalho de resposta novo. Permite envenenar cache e forjar cookies.', 'Rejeitar quebras de linha nos valores que vão para cabeçalhos de resposta.'),
+  sem_csrf: c('média', 'Formulário sem proteção contra CSRF', 'Um formulário que altera dados não tem token anti-CSRF nem cookie SameSite. Outro site consegue disparar a ação em nome do usuário logado.', 'Incluir um token CSRF em cada formulário que altera dados e marcar o cookie de sessão com SameSite=Lax ou Strict.'),
+  cache_logado: c('média', 'Página com dados do usuário pode ser cacheada', 'Uma página da área logada não proíbe o cache: pode ficar guardada no navegador ou num proxy e ser vista por outra pessoa.', 'Enviar Cache-Control: no-store (ou private, no-cache) nas páginas autenticadas.'),
+  lib_desatualizada: c('média', 'Biblioteca JavaScript desatualizada', 'O site carrega uma biblioteca com falha de segurança conhecida (CVE).', 'Atualizar a biblioteca para a versão corrigida mais recente.'),
+  sourcemap_exposto: c('média', 'Source map exposto', 'Um arquivo .map está acessível e reconstrói o código-fonte original (antes de minificar), entregando a lógica interna e às vezes comentários e segredos.', 'Não publicar os arquivos .map em produção, ou protegê-los por login.'),
+
+  sem_sri: c('baixa', 'Script de outro site sem verificação de integridade (SRI)', 'Um script vem de outro domínio sem o atributo integrity. Se aquele domínio for invadido, código malicioso roda no seu site.', 'Adicionar integrity (hash SRI) e crossorigin nas tags de script e link externas.'),
 };
 
 // Navegador comum + "Sonda" no fim: sistemas que registram o navegador no login quebram com nomes estranhos,
 // e o "Sonda" continua aparecendo nos logs do servidor para identificar a varredura.
 const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36 Sonda/1.0';
-const ESTATICO = /\.(png|jpe?g|gif|svg|ico|webp|avif|css|woff2?|ttf|eot|otf|mp4|webm|mp3|wav|pdf|zip|gz|rar|7z|exe|msi|dmg|apk|docx?|xlsx?|pptx?)$/i;
+const ESTATICO = /\.(png|jpe?g|gif|svg|ico|webp|avif|css|js|mjs|map|woff2?|ttf|eot|otf|mp4|webm|mp3|wav|pdf|zip|gz|rar|7z|exe|msi|dmg|apk|docx?|xlsx?|pptx?)(\?|$)/i;
 // Não seguir links que encerram a sessão ou apagam coisas.
 const PERIGOSO = /log-?out|sign-?out|sair|deslogar|encerrar|excluir|delete|remove|remover|destroy|apagar/i;
 const SESSAO = /sess|sid|token|auth|jwt|login|remember/i;
@@ -91,6 +111,60 @@ const ARQUIVOS = [
 ];
 const NOMES_REDIR = /^(url|uri|redirect|redirect_?ur[il]|next|return|return_?to|returnurl|goto|dest|destination|continue|redir|r|u|target|callback|to)$/i;
 const NOMES_ARQ = /file|arquivo|path|caminho|page|pagina|template|doc|include|dir|download|folder|view|img|image/i;
+
+// Detecção "cega" por atraso: o payload pede ao banco/servidor para esperar ATRASO segundos.
+// Inofensivo (não altera dados) e confirmado com uma segunda versão que espera 0s, para não
+// acusar uma página que já é lenta por conta própria.
+const ATRASO = 5;
+const sleepDe = (pl, n) => pl.replace('__T__', String(n));
+const SQLI_TEMPO = [ // cobre MySQL, PostgreSQL, SQL Server e Oracle
+  "'||pg_sleep(__T__)--", "'; WAITFOR DELAY '0:0:__T__'--", "' AND SLEEP(__T__)-- -",
+  "\" AND SLEEP(__T__)-- -", "' OR SLEEP(__T__)-- -", "1) AND SLEEP(__T__)-- -",
+  "' AND 1=(SELECT 1 FROM PG_SLEEP(__T__))-- -",
+];
+const CMD_TEMPO = [ // separadores de shell + o comando sleep (Unix) ou ping (Windows)
+  '; sleep __T__', '| sleep __T__', '& ping -n __T__ 127.0.0.1', '`sleep __T__`',
+  '$(sleep __T__)', '; ping -n __T__ 127.0.0.1', '%0asleep __T__',
+];
+// Segredos de assinatura de JWT mais comuns: se o token do sistema bater com um destes, ele é forjável.
+const JWT_SEGREDOS = ['secret', 'password', '123456', 'changeme', 'key', 'jwt', 'admin', 'test', 'your-256-bit-secret', 'supersecret'];
+// Bibliotecas JS com falha conhecida: [regex que acha a versão no arquivo, nome, primeira versão segura].
+const LIBS = [
+  [/jquery[^]{0,40}?v?(\d+\.\d+\.\d+)/i, 'jQuery', [3, 5, 0]],
+  [/jquery-migrate[^]{0,30}?(\d+\.\d+\.\d+)/i, 'jQuery Migrate', [3, 4, 0]],
+  [/(?:bootstrap)[^]{0,40}?v?(\d+\.\d+\.\d+)/i, 'Bootstrap', [4, 3, 1]],
+  [/(?:angular)[^]{0,30}?v(\d+\.\d+\.\d+)/i, 'AngularJS', [99, 0, 0]], // AngularJS 1.x é fim de vida: sempre apontar
+  [/VERSION['"]?\s*[:=]\s*['"](\d+\.\d+\.\d+)['"][^]{0,80}?lodash/i, 'Lodash', [4, 17, 21]],
+  [/lodash[^]{0,40}?(\d+\.\d+\.\d+)/i, 'Lodash', [4, 17, 21]],
+  [/handlebars[^]{0,40}?v?(\d+\.\d+\.\d+)/i, 'Handlebars', [4, 7, 7]],
+  [/DOMPurify[^]{0,40}?(\d+\.\d+\.\d+)/i, 'DOMPurify', [2, 4, 0]],
+  [/moment[^]{0,30}?version['"]?\s*[:=]\s*['"](\d+\.\d+\.\d+)/i, 'Moment.js', [2, 29, 4]],
+];
+const menorQue = (v, min) => { for (let i = 0; i < 3; i++) { if (v[i] < min[i]) return true; if (v[i] > min[i]) return false; } return false; };
+// Segredos específicos de código front-end, além dos SEGREDOS gerais.
+const SEGREDOS_JS = [
+  [/AIza[0-9A-Za-z_-]{35}/, 'Chave Google API'],
+  [/ya29\.[0-9A-Za-z_-]+/, 'Token de acesso Google'],
+  [/(?:api[_-]?key|apikey|secret|token|password|senha)\s*[:=]\s*['"][0-9A-Za-z_\-]{16,}['"]/i, 'Credencial embutida no código'],
+  [/eyJ[\w-]{10,}\.[\w-]{10,}\.[\w-]{10,}/, 'Token JWT no código'],
+];
+const RE_JWT = /eyJ[\w-]{6,}\.[\w-]{4,}\.[\w-]*/g; // 3º segmento pode ser vazio (alg: none)
+
+function analisarJwt(tok) {
+  const p = tok.split('.'); if (p.length !== 3) return null;
+  let h; try { h = JSON.parse(Buffer.from(p[0].replace(/-/g, '+').replace(/_/g, '/'), 'base64').toString('utf8')); } catch { return null; }
+  if (!h || !h.alg) return null;
+  if (/^none$/i.test(h.alg)) return 'o sistema emite o token sem assinatura (alg: none)';
+  if (/^HS(256|384|512)$/.test(h.alg)) {
+    const alg = { HS256: 'sha256', HS384: 'sha384', HS512: 'sha512' }[h.alg];
+    const assinado = p[0] + '.' + p[1];
+    for (const seg of JWT_SEGREDOS) {
+      const esp = createHmac(alg, seg).update(assinado).digest('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+      if (esp === p[2]) return `assinado com o segredo fraco "${seg}"`;
+    }
+  }
+  return null;
+}
 
 function limitador(n) {
   let ativos = 0; const fila = [];
@@ -201,7 +275,7 @@ function nuclei(alvo, cabecalhos, add, sinal) {
 
 // base: endereço do sistema (ex.: https://homologacao.empresa.com.br/motociclo). A varredura não sai desse caminho.
 // login: { url, usuario, senha } para entrar sozinho pelo formulário de login e manter a sessão.
-export async function varrer({ alvo, base = alvo, login = null, cabecalhos = {}, maxPaginas = 80, testarPost = false, inseguro = false, soLogin = false, sinal, aoProgredir = () => {} }) {
+export async function varrer({ alvo, base = alvo, login = null, cabecalhos = {}, maxPaginas = 80, testarPost = false, testarForca = false, inseguro = false, soLogin = false, sinal, aoProgredir = () => {} }) {
   const inicio = new URL(alvo); const origem = inicio.origin; const https = inicio.protocol === 'https:';
   const caminhoBase = new URL(base).pathname;
   const prefixo = caminhoBase.endsWith('/') ? caminhoBase : caminhoBase + '/';
@@ -262,6 +336,9 @@ export async function varrer({ alvo, base = alvo, login = null, cabecalhos = {},
     if (!r) return { ok: false, detalhe: 'O envio do login não teve resposta.' };
     if (formularios(r.corpo, r.url).some(x => x.temSenha)) return { ok: false, detalhe: 'O sistema voltou para a tela de login: usuário ou senha recusados (ou o login exige captcha/2 fatores).' };
     const ok = { ok: true, detalhe: `Entrou como ${login.usuario} (campos "${f.usuario}" e "${f.senha}").` };
+    // Session fixation: algum cookie de sessão de antes do login continuou igual depois de entrar.
+    for (const [k, v] of pote)
+      if (SESSAO.test(k) && !/csrf|xsrf/i.test(k) && antes.has(k) && antes.get(k) === v) { add('sessao_fixa', login.url, `Cookie "${k}" não mudou após o login`); break; }
     if (r.status < 400) return ok;
     // Entrou (o servidor criou/trocou cookie de sessão), mas a página seguinte quebrou: segue logado e avisa.
     const sessaoNova = [...pote].some(([k, v]) => antes.get(k) !== v);
@@ -282,7 +359,30 @@ export async function varrer({ alvo, base = alvo, login = null, cabecalhos = {},
     }
     return r;
   }
+  // Testa se o login trava depois de várias senhas erradas. Usa um usuário que não existe,
+  // então nunca bloqueia uma conta de verdade.
+  async function forcaBruta() {
+    const pg = await seguir(login.url);
+    const f = pg && formularios(pg.corpo, pg.url).find(x => x.temSenha);
+    if (!f || !f.usuario) return;
+    const usuarioFalso = 'naoexiste_' + MARCA;
+    let bloqueou = false, ultimo;
+    for (let i = 0; i < 6 && !bloqueou; i++) {
+      const dados = new URLSearchParams({ ...f.campos, [f.usuario]: usuarioFalso, [f.senha]: 'ErradaSnd' + i });
+      const t = Date.now();
+      const r = f.metodo === 'GET'
+        ? await seguir(Object.assign(new URL(f.acao), { search: dados }).href)
+        : await seguir(f.acao, { method: 'POST', body: dados, headers: { origin: origem, referer: pg.url } });
+      if (!r) return;
+      ultimo = r;
+      if (r.status === 429 || Date.now() - t > 4000 || /bloque|muitas tentativas|aguarde|captcha|too many|locked|limite de tentativas/i.test(r.corpo)) bloqueou = true;
+    }
+    if (!bloqueou && formularios(ultimo.corpo, ultimo.url).some(x => x.temSenha))
+      add('forca_bruta', login.url, '6 tentativas de senha errada sem bloqueio, atraso nem captcha');
+  }
+
   if (login) {
+    if (testarForca) { fase('Testando limite de tentativas de login'); await forcaBruta().catch(() => {}); pote.clear(); }
     fase('Fazendo login');
     sessao = await entrar();
     if (soLogin) return { sessao };
@@ -305,7 +405,9 @@ export async function varrer({ alvo, base = alvo, login = null, cabecalhos = {},
 
   // 2. Rastreamento
   const fila = [inicio.href]; const vistas = new Set(); const formas = new Set(); const pontos = new Map(); const pastas = new Set();
+  const scripts = new Set(); const formasCsrf = new Set();
   let cabecalhosVistos = false;
+  const TOKEN_CSRF = /name\s*=\s*["']?[^"'>\s]*(csrf|xsrf|authenticity|verif|nonce|_token|requestverification)/i;
   const registrar = (metodo, url, campos) => {
     if (metodo !== 'GET' && !testarPost) return;
     const u = new URL(url);
@@ -327,6 +429,20 @@ export async function varrer({ alvo, base = alvo, login = null, cabecalhos = {},
   formas.add(inicio.pathname + '?' + [...inicio.searchParams.keys()].sort());
   if (inicio.search) registrar('GET', inicio.href, {});
 
+  // robots.txt e sitemap.xml revelam páginas que não têm link em lugar nenhum.
+  fase('Lendo robots.txt e sitemap');
+  const semear = async pth => {
+    const r = await req(origem + pth);
+    if (!r || r.status !== 200 || !r.corpo) return;
+    for (const m of r.corpo.matchAll(/(?:Disallow|Allow)\s*:\s*(\/\S*)/gi)) { try { enfileirar(new URL(m[1], origem).href); } catch { /* caminho inválido */ } }
+    for (const m of r.corpo.matchAll(/<loc>\s*([^<\s]+)\s*<\/loc>/gi)) enfileirar(m[1]);
+    for (const m of r.corpo.matchAll(/Sitemap\s*:\s*(\S+)/gi)) {
+      const s = await req(m[1].trim());
+      if (s?.corpo) for (const l of s.corpo.matchAll(/<loc>\s*([^<\s]+)\s*<\/loc>/gi)) enfileirar(l[1]);
+    }
+  };
+  for (const pth of new Set(['/robots.txt', '/sitemap.xml', prefixo + 'robots.txt', prefixo + 'sitemap.xml'])) await semear(pth);
+
   while (fila.length && vistas.size < maxPaginas) {
     const lote = fila.splice(0, Math.min(4, maxPaginas - vistas.size));
     lote.forEach(u => vistas.add(u));
@@ -339,10 +455,33 @@ export async function varrer({ alvo, base = alvo, login = null, cabecalhos = {},
       if (!ehHtml(r)) continue;
       if (r.status === 200 && !cabecalhosVistos) { cabecalhosVistos = true; checarCabecalhos(r); }
       for (const l of links(r.corpo, r.url)) enfileirar(l);
-      for (const f of formularios(r.corpo, r.url)) {
+      coletarRecursos(r);
+      for (const m of r.corpo.matchAll(/<form\b([^>]*)>([\s\S]*?)<\/form>/gi)) {
+        const f = formularios('<form' + m[1] + '>' + m[2] + '</form>', r.url)[0];
+        if (!f) continue;
         if (f.temSenha && (f.acao.startsWith('http:') || r.url.startsWith('http:'))) add('senha_sem_https', r.url, 'Formulário envia para ' + f.acao);
         if (dentro(new URL(f.acao)) && !PERIGOSO.test(f.acao) && !(login && f.temSenha)) registrar(f.metodo, f.acao, f.campos);
+        // CSRF: formulário que altera dados (POST), na área logada, sem campo de token anti-CSRF.
+        if (login && f.metodo === 'POST' && !f.temSenha && dentro(new URL(f.acao)) && !TOKEN_CSRF.test(m[2]) && !formasCsrf.has(f.acao)) {
+          formasCsrf.add(f.acao); add('sem_csrf', f.acao, 'Formulário POST sem token anti-CSRF; confira também o SameSite do cookie de sessão');
+        }
       }
+    }
+  }
+
+  // Scripts/estilos de outro domínio sem integrity (SRI), e arquivos .js do próprio site para análise.
+  function coletarRecursos(r) {
+    for (const m of r.corpo.matchAll(/<script\b([^>]*?)\bsrc\s*=\s*["']([^"']+)["']([^>]*)>/gi)) {
+      let u; try { u = new URL(m[2].replace(/&amp;/g, '&'), r.url); } catch { continue; }
+      const tag = m[1] + m[3];
+      if (u.origin !== origem && !/\bintegrity\s*=/i.test(tag)) add('sem_sri', r.url, 'Script externo sem integrity: ' + u.href);
+      if (u.origin === origem && /\.js(\?|$)/i.test(u.pathname) && scripts.size < 40) scripts.add(u.href);
+    }
+    for (const m of r.corpo.matchAll(/<link\b([^>]*?)>/gi)) {
+      if (!/rel\s*=\s*["']?stylesheet/i.test(m[1])) continue;
+      const href = attr(m[1], 'href'); if (!href) continue;
+      let u; try { u = new URL(href, r.url); } catch { continue; }
+      if (u.origin !== origem && !/\bintegrity\s*=/i.test(m[1])) add('sem_sri', r.url, 'Estilo externo sem integrity: ' + u.href);
     }
   }
 
@@ -356,6 +495,8 @@ export async function varrer({ alvo, base = alvo, login = null, cabecalhos = {},
     if (!h('referrer-policy')) add('sem_referrer', r.url);
     const versoes = ['server', 'x-powered-by', 'x-aspnet-version', 'x-aspnetmvc-version'].filter(n => /\d/.test(h(n))).map(n => `${n}: ${h(n)}`);
     if (versoes.length) add('versao_exposta', r.url, versoes.join('\n'));
+    // Página da área logada precisa proibir cache; senão fica guardada em proxy/navegador compartilhado.
+    if (login && sessao?.ok && !/no-store|private|no-cache/i.test(h('cache-control'))) add('cache_logado', r.url, 'Cache-Control: ' + (h('cache-control') || '(ausente)'));
   }
 
   function passivo(r) {
@@ -402,8 +543,47 @@ export async function varrer({ alvo, base = alvo, login = null, cabecalhos = {},
       const t = await req(inicio.href, { method: 'TRACE' });
       if (t?.status === 200 && /^TRACE /m.test(t.corpo)) add('metodos_perigosos', inicio.href, 'TRACE devolve a requisição (Cross-Site Tracing)');
     })(),
+    // GraphQL com introspecção aberta
+    (async () => {
+      const corpo = JSON.stringify({ query: '{__schema{types{name}}}' });
+      for (const ep of new Set(['/graphql', '/api/graphql', '/v1/graphql', '/query', prefixo + 'graphql'])) {
+        const r = await req(origem + ep, { method: 'POST', body: corpo, headers: { 'content-type': 'application/json' } });
+        if (r && r.status < 400 && /"__schema"|"types"\s*:\s*\[/.test(r.corpo || '')) { add('graphql_introspection', origem + ep, 'A introspecção respondeu o esquema completo da API'); break; }
+      }
+    })(),
+    // Host header injection: o Host enviado volta num link ou redirect
+    (async () => {
+      const marca = MARCA + '.example.com';
+      const r = await req(inicio.href, { headers: { host: marca } });
+      const loc = r?.headers.get('location') || '';
+      if (loc.includes(marca) || (r?.corpo && new RegExp('https?://' + marca.replace(/\./g, '\\.')).test(r.corpo)))
+        add('host_header', inicio.href, 'O valor enviado no cabeçalho Host voltou num link/redirect da resposta');
+    })(),
+    // JWT fraco: token emitido pelo sistema (cookie ou cabeçalho) sem assinatura ou com segredo fácil
+    (async () => {
+      for (const val of [...pote.values(), ...Object.values(cabecalhos)])
+        for (const tok of String(val).match(RE_JWT) || []) { const motivo = analisarJwt(tok); if (motivo) { add('jwt_fraco', origem, motivo); return; } }
+    })(),
   ];
   await Promise.all(extras);
+
+  // Arquivos .js do próprio site: segredos, source maps e bibliotecas com CVE.
+  fase('Analisando arquivos JavaScript');
+  await Promise.all([...scripts].map(async url => {
+    const r = await req(url);
+    if (!r || r.status !== 200 || !r.corpo) return;
+    for (const [re, nome] of [...SEGREDOS, ...SEGREDOS_JS]) { const m = r.corpo.match(re); if (m) add('segredo_js', url, `${nome}: ${m[0].slice(0, 12)}… (mascarado)`); }
+    for (const [re, nome, min] of LIBS) {
+      const m = r.corpo.match(re);
+      if (m) { const v = m[1].split('.').map(Number); if (menorQue(v, min)) { add('lib_desatualizada', url, `${nome} ${m[1]} (atualizar para ${min.join('.')} ou mais novo)`); break; } }
+    }
+    const sm = r.corpo.match(/[#@]\s*sourceMappingURL\s*=\s*(\S+)/);
+    if (sm && !sm[1].startsWith('data:')) {
+      let mapa; try { mapa = new URL(sm[1], url).href; } catch { return; }
+      const rm = await req(mapa);
+      if (rm?.status === 200 && /"sources"\s*:/.test(rm.corpo || '')) add('sourcemap_exposto', mapa, 'O source map reconstrói o código-fonte original');
+    }
+  }));
 
   // 4. Testes ativos em cada parâmetro encontrado
   const enviar = (p, nome, valor) => {
@@ -439,7 +619,45 @@ export async function varrer({ alvo, base = alvo, login = null, cabecalhos = {},
         if (m && !LIDO.test(corpoBase)) { add('path_traversal', onde, trecho(a.corpo, m.index)); break; }
       }
     }
+
+    // CRLF: uma quebra de linha no parâmetro criou um cabeçalho de resposta novo.
+    const cr = await enviar(p, nome, orig + '\r\nSnd-Teste: ' + MARCA);
+    if (cr?.headers.get('snd-teste') === MARCA) add('crlf_injection', onde, 'Quebra de linha no parâmetro virou um cabeçalho de resposta novo');
+
+    // SQLi cego booleano: condição verdadeira deixa a página igual à normal, condição falsa muda bastante.
+    // Dois pares de payload têm de concordar, para não acusar página que varia sozinha.
+    if (corpoBase.length > 50) {
+      let acertos = 0, abortar = false;
+      for (const [vt, vf] of [["' AND '1'='1", "' AND '1'='2"], [' AND 1=1', ' AND 1=2']]) {
+        const rt = await enviar(p, nome, orig + vt), rf = await enviar(p, nome, orig + vf);
+        if (!rt?.corpo || !rf?.corpo) { abortar = true; break; }
+        const b = corpoBase.length;
+        if (Math.abs(rt.corpo.length - b) <= b * 0.05 && Math.abs(rf.corpo.length - b) >= b * 0.25) acertos++;
+      }
+      if (!abortar && acertos === 2) add('sqli_cego_bool', onde, 'A resposta muda conforme a condição SQL é verdadeira ou falsa (confirmado em dois testes)');
+    }
+
+    // SQLi/comando cego por tempo: payload pede espera de ATRASO s; confirma com espera de 0 s.
+    // Caro (espera real): limitado aos primeiros parâmetros e só se a página normal é rápida.
+    if (cegos < 15) {
+      cegos++;
+      const t0 = Date.now(); await enviar(p, nome, orig); const baseMs = Date.now() - t0;
+      if (baseMs < ATRASO * 600) {
+        const porTempo = async (lista, id) => {
+          for (const tpl of lista) {
+            const a0 = Date.now(); const r1 = await enviar(p, nome, orig + sleepDe(tpl, ATRASO)); const ms1 = Date.now() - a0;
+            if (!r1 || ms1 < ATRASO * 900) continue;
+            const b0 = Date.now(); await enviar(p, nome, orig + sleepDe(tpl, 0)); const ms0 = Date.now() - b0;
+            if (ms1 - ms0 >= ATRASO * 700) { add(id, onde, `Atraso controlado: ${(ms1 / 1000).toFixed(1)}s com espera de ${ATRASO}s contra ${(ms0 / 1000).toFixed(1)}s com espera de 0s`); return true; }
+          }
+          return false;
+        };
+        await porTempo(SQLI_TEMPO, 'sqli_cego');
+        await porTempo(CMD_TEMPO, 'cmd_injection');
+      }
+    }
   }
+  let cegos = 0;
   const tarefas = [...pontos.values()].slice(0, 60).flatMap(p => Object.keys(p.params).slice(0, 10).map(n => [p, n]));
   let feitas = 0;
   fase(`Testando parâmetros (0 de ${tarefas.length})`);

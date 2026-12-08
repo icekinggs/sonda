@@ -491,6 +491,8 @@ ${admin ? `<div class="acoes"><a class="botao botao--primario" href="/sistemas/n
         ${campo('max-paginas', 'Máximo de páginas', '<input class="entrada num" name="max" type="number" min="1" max="500" value="80">', { dica: 'Padrão: 80. Mais páginas, varredura mais longa.' })}
         <div class="largura-total"><label class="caixa-selecao"><input type="checkbox" name="post" value="1" aria-describedby="post-aviso"><span class="caixa-selecao-texto">Testar formulários POST</span>
           <span class="aviso-campo" id="post-aviso">${ic('aviso')}Pode criar registros no sistema: prefira homologação.</span></label></div>
+        <div class="largura-total"><label class="caixa-selecao"><input type="checkbox" name="forca" value="1" aria-describedby="forca-aviso"><span class="caixa-selecao-texto">Testar limite de tentativas de login</span>
+          <span class="aviso-campo" id="forca-aviso">${ic('aviso')}Erra a senha 6 vezes com um usuário inexistente (não bloqueia conta real). Só com login configurado.</span></label></div>
       </div>
     </details>
   </form>

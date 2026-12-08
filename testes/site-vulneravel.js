@@ -5,6 +5,10 @@ export async function criarSite() {
   const esc = s => s.replace(/[<>"'&]/g, c => `&#${c.charCodeAt(0)};`);
   const visitados = [];
   const sessoes = new Set(); const logins = { ok: 0, errado: 0 }; let expirou = false;
+  // JWT sem assinatura (alg: none): token forjável que o "sistema" emite num cookie.
+  const b64url = o => Buffer.from(JSON.stringify(o)).toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  const jwtNone = `${b64url({ alg: 'none', typ: 'JWT' })}.${b64url({ usuario: 'admin' })}.`;
+  const espera = ms => new Promise(r => setTimeout(r, ms));
 const srv = http.createServer(async (req, res) => {
   const u = new URL(req.url, 'http://x'); const q = k => u.searchParams.get(k) ?? '';
   visitados.push(u.pathname);
@@ -26,10 +30,12 @@ const srv = http.createServer(async (req, res) => {
     // "teste500": entra, mas a página depois do login quebra (aconteceu num sistema real em IIS)
     res.writeHead(302, { location: f.get('usuario') === 'teste500' ? '/app/quebrada' : '/app/painel', 'set-cookie': `sid=${t}; Path=/app; HttpOnly` }); return res.end();
   }
-  if (u.pathname.startsWith('/app')) {
+  if (u.pathname === '/app' || u.pathname.startsWith('/app/')) {
     if (!sessoes.has(sid)) { res.writeHead(302, { location: '/app/login' }); return res.end(); }
     if (u.pathname === '/app/quebrada') { res.writeHead(500, { 'content-type': 'text/html' }); return res.end('Erro interno'); }
-    if (u.pathname === '/app/painel') return html('<a href="/app/relatorio?mes=1">r</a><a href="/fora">fora</a><a href="/app/sair">sair</a>');
+    if (u.pathname === '/app/painel') return html('<a href="/app/relatorio?mes=1">r</a><a href="/app/perfil">perfil</a><a href="/fora">fora</a><a href="/app/sair">sair</a>');
+    // Formulário que altera dados sem token anti-CSRF (área logada)
+    if (u.pathname === '/app/perfil') return html('<form method="post" action="/app/salvar"><input name="nome" value="x"><button>Salvar</button></form>');
     if (u.pathname === '/app/relatorio') {
       if (!expirou) { expirou = true; sessoes.clear(); res.writeHead(302, { location: '/app/login' }); return res.end(); } // sessão expira uma vez
       if (u.searchParams.get('mes').includes("'")) { res.writeHead(500, { 'content-type': 'text/html' }); return res.end('ORA-00933: SQL command not properly ended'); }
@@ -37,9 +43,35 @@ const srv = http.createServer(async (req, res) => {
     }
   }
   switch (u.pathname) {
-    case '/': return html(`<a href="/busca?q=a">b</a><a href="/produto?id=1">p</a><a href="/produto?id=2">p2</a>
+    case '/': return html(`<link rel="canonical" href="http://${req.headers.host}/">
+      <a href="/busca?q=a">b</a><a href="/produto?id=1">p</a><a href="/produto?id=2">p2</a>
       <a href="/ir?url=/">i</a><a href="/ver?arquivo=a.txt">v</a><a href="/seguro?q=x">s</a><a href="/ola?nome=x">o</a>
-      <a href="/quebrado">q</a><a href="/logout">sair</a><img src="/logo.png">`, { 'set-cookie': 'sessionid=1; Path=/', 'x-powered-by': 'PHP/7.2.1' });
+      <a href="/bool?id=1">bo</a><a href="/lento?id=1">le</a><a href="/ping?host=a">pi</a><a href="/crlf?x=1">cr</a>
+      <a href="/quebrado">q</a><a href="/logout">sair</a><img src="/logo.png">
+      <script src="/app.js"></script><script src="https://cdn.ext.example/x.js"></script>`,
+      { 'set-cookie': ['sessionid=1; Path=/', `token=${jwtNone}; Path=/`], 'x-powered-by': 'PHP/7.2.1' });
+    // JavaScript com segredo, biblioteca velha e source map
+    case '/app.js': res.writeHead(200, { 'content-type': 'application/javascript' });
+      return res.end('/*! jQuery v3.1.0 */\nvar aws="AKIAIOSFODNN7EXAMPLE";\n//# sourceMappingURL=/app.js.map');
+    case '/app.js.map': res.writeHead(200, { 'content-type': 'application/json' }); return res.end('{"version":3,"sources":["src/app.ts"],"mappings":""}');
+    // robots.txt e sitemap revelam páginas sem link
+    case '/robots.txt': res.writeHead(200, { 'content-type': 'text/plain' }); return res.end(`User-agent: *\nDisallow: /secreto\nSitemap: http://${req.headers.host}/sitemap.xml`);
+    case '/sitemap.xml': res.writeHead(200, { 'content-type': 'application/xml' }); return res.end(`<urlset><url><loc>http://${req.headers.host}/mapeado</loc></url></urlset>`);
+    case '/secreto': return html('Área secreta sem link');
+    case '/mapeado': return html('Página do sitemap');
+    // SQLi cego booleano: condição falsa encurta a resposta
+    case '/bool': return html(/'1'='2|1=2/.test(q('id')) ? 'x' : 'Registro completo com muitos detalhes do cliente aqui. '.repeat(4));
+    // SQLi cego por tempo: respeita o pg_sleep/sleep/WAITFOR pedido
+    case '/lento': { const m = /pg_sleep\((\d+)\)|sleep\((\d+)\)|DELAY '0:0:(\d+)'|RECEIVE_MESSAGE\([^,]+,(\d+)\)/i.exec(q('id')); await espera((+(m?.[1] || m?.[2] || m?.[3] || m?.[4]) || 0) * 1000); return html('ok'); }
+    // Injeção de comando por tempo: respeita o sleep/ping pedido
+    case '/ping': { const m = /sleep (\d+)|ping -n (\d+)/i.exec(q('host')); await espera((+(m?.[1] || m?.[2]) || 0) * 1000); return html('pong'); }
+    // CRLF: reflete quebra de linha num cabeçalho de resposta
+    case '/crlf': { const m = /Snd-Teste:\s*(\w+)/.exec(q('x')); if (m) res.setHeader('snd-teste', m[1]); return html('ok'); }
+    // GraphQL com introspecção aberta
+    case '/graphql': {
+      if (req.method === 'POST') { let b = ''; for await (const p of req) b += p; if (b.includes('__schema')) { res.writeHead(200, { 'content-type': 'application/json' }); return res.end('{"data":{"__schema":{"types":[{"name":"Query"}]}}}'); } }
+      res.writeHead(400, { 'content-type': 'application/json' }); return res.end('{}');
+    }
     case '/busca': return html('Resultados para ' + q('q'));
     case '/seguro': return html('Resultados para ' + esc(q('q')));
     case '/ola': return html('Olá ' + esc(q('nome').replace(/\{\{(\d+)\*(\d+)\}\}/g, (_, a, b) => a * b)));
@@ -47,7 +79,7 @@ const srv = http.createServer(async (req, res) => {
       if (q('id').includes("'")) { res.writeHead(500, { 'content-type': 'text/html' }); return res.end('You have an error in your SQL syntax; check the manual that corresponds to your MySQL server'); }
       return html('Produto');
     case '/quebrado': res.writeHead(500, { 'content-type': 'text/html' }); return res.end('Traceback (most recent call last):\n  File app.py');
-    case '/ir': res.writeHead(302, { location: q('url') }); return res.end();
+    case '/ir': res.writeHead(302, { location: q('url').replace(/[\r\n]/g, '') }); return res.end();
     case '/ver': return html(q('arquivo').includes('etc/passwd') ? 'root:x:0:0:root:/root:/bin/bash' : 'conteudo');
     case '/.env': res.writeHead(200, { 'content-type': 'text/plain' }); return res.end('APP_KEY=base64:abc\nDB_PASSWORD=segredo');
     default: res.writeHead(404, { 'content-type': 'text/html' }); res.end('<h1>Página não encontrada</h1>');

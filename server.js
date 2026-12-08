@@ -108,7 +108,7 @@ function iniciarVarredura(c, f, ip) {
   const max = Math.min(Math.max(parseInt(f.get('max'), 10) || 80, 1), 500);
   varrer({
     alvo, base: sis.url, login: usarLogin ? loginDe(sis) : null,
-    cabecalhos, maxPaginas: max, testarPost: f.get('post') === '1', inseguro: !!sis.inseguro, sinal: controle.signal,
+    cabecalhos, maxPaginas: max, testarPost: f.get('post') === '1', testarForca: f.get('forca') === '1', inseguro: !!sis.inseguro, sinal: controle.signal,
     aoProgredir: (fase, achados) => { v.fase = fase; v.achados = achados; },
   }).then(r => Object.assign(v, r, { situacao: 'concluída' }),
     e => Object.assign(v, controle.signal.aborted ? { situacao: 'cancelada' } : { situacao: 'falhou', erro: e.message }))
