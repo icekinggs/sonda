@@ -133,7 +133,7 @@ try {
   assert.ok(telaAtu.includes('Versão nova de teste') && telaAtu.includes('Atualizar agora'), 'mostra a versão nova');
   assert.match((await admin('/')).html, /Nova versão disponível/, 'aviso para o admin em todas as páginas');
   assert.match((await admin('/atualizacoes/aplicar', { csrf })).html, /Atualizando/);
-  const rodape = sha => esperar(async () => (await fetch(BASE + '/login')).ok && (await (await fetch(BASE + '/login')).text()).includes('versão <span class="mono">' + sha.slice(0, 7)));
+  const rodape = sha => esperar(async () => (await fetch(BASE + '/login')).ok && (await (await fetch(BASE + '/login')).text()).includes('<span class="mono">' + sha.slice(0, 7)));
   assert.ok(await rodape(SHA_BOM), 'reiniciou já na versão nova');
   assert.ok(existsSync(join(dados, 'versoes', SHA_BOM, 'server.js')), 'versão nova fica na pasta de dados');
   const entrar = async () => { await admin('/login', { login: 'admin', senha: inst.senha }); csrf = await admin.csrf(); };

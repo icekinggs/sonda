@@ -15,7 +15,9 @@ const ARQUIVOS = ['server.js', 'scanner.js', 'banco.js', 'paginas.js', 'atualiza
 const OBRIGATORIOS = ['server.js', 'scanner.js', 'banco.js', 'paginas.js', 'atualizacao.js', 'estilo.css'];
 
 export const versaoAtual = (() => {
-  try { return JSON.parse(readFileSync(join(import.meta.dirname, 'versao.json'), 'utf8')); } catch { return { commit: null }; }
+  let v; try { v = JSON.parse(readFileSync(join(import.meta.dirname, 'versao.json'), 'utf8')); } catch { v = { commit: null }; }
+  try { v.numero = JSON.parse(readFileSync(join(import.meta.dirname, 'package.json'), 'utf8')).version; } catch { /* sem número */ }
+  return v;
 })();
 
 let config = { repo: 'icekinggs/sonda', ramo: 'main', token: null };
@@ -48,6 +50,10 @@ export async function verificar() {
     const c = await github(`/repos/${config.repo}/commits/${encodeURIComponent(config.ramo)}`);
     estado.ultimo = { sha: c.sha, mensagem: c.commit.message.split('\n')[0], data: c.commit.committer?.date };
     estado.novidades = [];
+    if (temNovidade()) {
+      const pkg = await github(`/repos/${config.repo}/contents/package.json?ref=${c.sha}`).catch(() => null);
+      try { estado.ultimo.numero = JSON.parse(Buffer.from(pkg.content, 'base64').toString('utf8')).version; } catch { /* sem número */ }
+    }
     if (temNovidade() && versaoAtual.commit) {
       const cmp = await github(`/repos/${config.repo}/compare/${versaoAtual.commit}...${c.sha}`).catch(() => null);
       estado.novidades = (cmp?.commits || []).reverse().slice(0, 30).map(x => ({ sha: x.sha, mensagem: x.commit.message.split('\n')[0], data: x.commit.committer?.date }));

@@ -121,7 +121,7 @@ const cabecalho = (titulo, { sub = '', sobre = '', acoes = '' } = {}) => `<heade
 </header>`;
 const migalha = (href, texto, atual) => `<a href="${href}">${texto}</a>${ic('direita', 'icone--14')}<span>${atual}</span>`;
 const iniciais = nome => String(nome || '?').trim().split(/\s+/).map(p => p[0]).filter(Boolean).slice(0, 2).join('').toUpperCase();
-const rodapeVersao = `Sonda · versão <span class="mono">${curto(versaoAtual.commit)}</span>`;
+const rodapeVersao = `Sonda · versão ${esc(versaoAtual.numero || '')} · <span class="mono">${curto(versaoAtual.commit)}</span>`;
 const cabecaHtml = (titulo, refresh) => `<!DOCTYPE html><html lang="pt-BR" class="tema-auto"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark"><title>${esc(titulo)} · Sonda</title><link rel="stylesheet" href="/estilo.css?v=${esc((versaoAtual.commit || String(INICIO)).slice(0, 12))}">${refresh ? `<meta http-equiv="refresh" content="${refresh}">` : ''}</head>`;
 
@@ -189,7 +189,7 @@ export function layout(titulo, corpo, c = {}, { ativo = '', refresh = 0 } = {}) 
   const pessoa = `<span class="avatar" aria-hidden="true">${esc(iniciais(u.nome))}</span><span><span class="usuario-nome">${esc(u.nome)}</span><span class="usuario-papel">${PAPEIS[u.papel]}</span></span>`;
   const marca = empresa => `<a class="marca" href="/" aria-label="Sonda, ir para a visão geral">${MARCA}<span><span class="marca-nome">sonda</span>${empresa && preferencias.empresa ? `<span class="marca-empresa">${esc(preferencias.empresa)}</span>` : ''}</span></a>`;
   const faixa = u.papel === 'admin' && ativo !== 'atualizacoes' && temNovidade()
-    ? `<div class="faixa-versao" role="region" aria-label="Atualização disponível">${ic('commit')}<span class="faixa-versao-msg"><strong>Nova versão disponível:</strong> ${esc(estadoAtualizacao.ultimo.mensagem)}</span><a href="/atualizacoes">Ver e atualizar</a></div>` : '';
+    ? `<div class="faixa-versao" role="region" aria-label="Atualização disponível">${ic('commit')}<span class="faixa-versao-msg"><strong>Nova versão disponível${estadoAtualizacao.ultimo.numero ? ` (${esc(estadoAtualizacao.ultimo.numero)})` : ''}:</strong> ${esc(estadoAtualizacao.ultimo.mensagem)}</span><a href="/atualizacoes">Ver e atualizar</a></div>` : '';
   return `${cabecaHtml(titulo, refresh)}
 <body${refresh ? ' class="estatica"' : ''}>
 <a class="pular-link" href="#conteudo">Pular para o conteúdo</a>
@@ -230,7 +230,7 @@ function notaAtualizacao(c) {
   const blocos = notas.map(n => `<section class="novidades-item"><h3>${esc(n.titulo)}</h3>${n.itens.length ? `<ul>${n.itens.map(i => `<li>${esc(i)}</li>`).join('')}</ul>` : ''}</section>`).join('');
   return `<div class="novidades-fundo">
 <div class="novidades" role="dialog" aria-modal="true" aria-labelledby="novidades-titulo">
-  <p class="novidades-rotulo">${ic('commit')}<span>Sonda atualizada · versão <span class="mono">${esc(versaoAtual.commit.slice(0, 7))}</span>${versaoAtual.data ? ` · ${esc(new Date(versaoAtual.data).toLocaleDateString('pt-BR'))}` : ''}</span></p>
+  <p class="novidades-rotulo">${ic('commit')}<span>Sonda atualizada para a versão ${esc(versaoAtual.numero || '')} · <span class="mono">${esc(versaoAtual.commit.slice(0, 7))}</span>${versaoAtual.data ? ` · ${esc(new Date(versaoAtual.data).toLocaleDateString('pt-BR'))}` : ''}</span></p>
   <h2 class="novidades-titulo" id="novidades-titulo">O que mudou</h2>
   <div class="novidades-corpo">${blocos}</div>
   <form class="novidades-acoes" method="post" action="/novidades/visto">${campoCsrf(c)}<input type="hidden" name="volta" value="${esc(c.caminho || '/')}"><button class="botao botao--primario" type="submit" autofocus>Entendi</button></form>
@@ -866,7 +866,7 @@ ${estado.falhou ? alerta('aviso', `A versão <span class="mono">${curto(estado.f
 ${estado.erro ? alerta('erro', `Não foi possível consultar o GitHub: ${esc(estado.erro)}`) : ''}
 <section class="secao" aria-labelledby="t-uso">
   <h2 class="secao-titulo mb-4" id="t-uso">Versão em uso</h2>
-  <div class="versao-atual mb-4"><span class="versao-atual-id">${curto(versaoAtual.commit)}</span><span class="texto-2">${versaoAtual.data ? `publicada em ${dataCompleta(versaoAtual.data)}` : 'versão de desenvolvimento'}</span></div>
+  <div class="versao-atual mb-4"><span class="versao-atual-id">${versaoAtual.numero ? `${esc(versaoAtual.numero)} · ` : ''}${curto(versaoAtual.commit)}</span><span class="texto-2">${versaoAtual.data ? `publicada em ${dataCompleta(versaoAtual.data)}` : 'versão de desenvolvimento'}</span></div>
   <div class="formulario-acoes"><span class="pequeno texto-2">${estado.verificadoEm ? `Última verificação: <time datetime="${esc(estado.verificadoEm)}">${relativa(estado.verificadoEm)}</time> · ` : ''}verifica a cada 30 minutos</span>${verificar}</div>
 </section>
 ${novo ? `<section class="painel secao" aria-labelledby="t-nova">
