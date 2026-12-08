@@ -2658,3 +2658,16 @@ html.tema-escuro .novidades-fundo { background: rgba(0, 0, 0, 0.6); }
 .chamado-form .campo-dica { margin: 0; }
 .chamado-aberto { display: flex; align-items: center; gap: var(--e-2); margin-top: var(--e-2); font-size: var(--t-13); color: var(--texto-2); }
 .chamado-aberto a { font-family: var(--fonte-mono); font-weight: var(--peso-medio); }
+
+/* Mapa de conformidade */
+.normas { display: flex; flex-wrap: wrap; gap: var(--e-2); }
+.normas li { font-size: var(--t-12); font-weight: var(--peso-medio); color: var(--texto-2); padding: 2px var(--e-2); border: 1px solid var(--borda); border-radius: var(--r-1); background: var(--fundo-sutil); }
+.doc-codigo { font-family: var(--fonte-mono); font-size: 8pt; font-weight: 600; color: #2F3949; margin-right: 3pt; }
+.doc-tabela--normas th[scope="row"] { width: 38%; }
+.doc-tabela--normas td:nth-child(2) { width: 24%; }
+.doc-situacao { display: inline-flex; align-items: center; gap: 5pt; font-weight: 600; white-space: nowrap; }
+.doc-situacao .gravidade { height: 16px; font-size: 7.5pt; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+.doc-situacao--ok { color: #1E6B3A; }
+.doc-situacao--parcial { color: #2F3949; font-weight: 500; }
+.doc-situacao--fora, .doc-situacao--nao_testado { color: #8A93A3; font-weight: 500; }
+.doc-tabela .gravidade { height: 16px; font-size: 7.5pt; print-color-adjust: exact; -webkit-print-color-adjust: exact; }

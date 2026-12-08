@@ -375,7 +375,7 @@ async function rotear(req, res) {
     if (typeof v !== 'string') return ir(res, '/varreduras/' + v.id);
     return responder(res, 400, P.telaVarreduras({ ...c, erro: v }, { lista: lista(), sistemas: db.sistemas, nomes: nomes(), form: { sistema: f.get('sistema'), caminho: f.get('caminho') } }));
   }
-  const mv = /^\/varreduras\/([0-9a-f-]{36})(\.json|\/imprimir|\/cancelar|\/excluir|\/tratar|\/retestar|\/chamado)?$/.exec(caminho);
+  const mv = /^\/varreduras\/([0-9a-f-]{36})(\.json|\/imprimir|\/cancelar|\/excluir|\/tratar|\/retestar|\/chamado|\/conformidade)?$/.exec(caminho);
   const v = mv && db.varreduras.get(mv[1]);
   if (mv && !v) return responder(res, 404, P.telaErro(c, 404, 'Varredura não encontrada.', 'O endereço pode ter sido digitado errado, ou o relatório foi excluído. Exclusões aparecem na auditoria.'));
   if (v) {
@@ -387,6 +387,7 @@ async function rotear(req, res) {
     });
     if (!mv[2] && !f) return responder(res, 200, P.telaRelatorio(c, v, quem, extra()));
     if (mv[2] === '/imprimir' && !f) return responder(res, 200, P.telaImpressao(c, v, quem, extra()));
+    if (mv[2] === '/conformidade' && !f) return responder(res, 200, P.telaConformidade(c, v, quem, extra()));
     if (mv[2] === '.json' && !f) {
       return responder(res, 200, JSON.stringify(v, null, 2), { 'content-type': 'application/json; charset=utf-8', 'content-disposition': `attachment; filename="sonda-${v.id}.json"` });
     }

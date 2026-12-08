@@ -134,6 +134,11 @@ try {
   for (const t of ['Possível SQL Injection', 'App de teste']) assert.ok(rel.includes(t), 'relatório tem ' + t);
   assert.ok(!site.visitados.includes('/busca'), 'não sai do caminho do sistema');
   assert.match((await admin(r.local + '/imprimir')).html, /class="folha-moldura"/);
+  assert.ok(rel.includes("OWASP A03 · Injeção") && rel.includes("PCI DSS 6.2.4"), "falha mostra as normas");
+  const mapa = (await admin(r.local + "/conformidade")).html;
+  assert.ok(mapa.includes("OWASP Top 10 (2021)") && mapa.includes("Quebra de controle de acesso") && mapa.includes("PCI DSS 4.0") && mapa.includes("Art. 46"), "mapa de conformidade");
+  assert.ok(rel.includes(r.local + "/conformidade"), "relatório leva ao mapa");
+  assert.ok((await admin(r.local + "/imprimir")).html.includes("<h4>Normas</h4>"), "impressão tem as normas");
   assert.equal(JSON.parse((await admin(r.local + '.json')).html).situacao, 'concluída');
 
   // Gestão de falhas

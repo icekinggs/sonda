@@ -30,4 +30,19 @@ assert.equal(r.corrigidas, 1); assert.equal(r.tempoMedio, 50); assert.equal(r.no
 assert.equal(P.textoExecutivo(r).titulo, 'Resumo dos últimos 30 dias: 2 falhas abertas em 1 sistema');
 const html = P.telaExecutivo({ u: { papel: 'analista' } }, r);
 assert.ok(html.includes('Portal') && html.includes('Tempo médio de correção') && html.includes('+1 sem varredura'));
+// Mapa de conformidade da última varredura (SQLi e CSRF abertas, sem Nuclei, sem login)
+const m = P.mapaConformidade(varreduras.get("c"));
+const cat = k => m.owasp.find(o => o.k === k);
+assert.equal(cat("A03").situacao, "falha"); assert.equal(cat("A03").fal[0].id, "sqli");
+assert.equal(cat("A01").situacao, "falha", "CSRF entra em quebra de controle de acesso");
+assert.equal(cat("A09").situacao, "fora", "registro e monitoramento não se vê de fora");
+assert.equal(cat("A10").situacao, "nao_testado", "SSRF só com Nuclei");
+assert.equal(cat("A07").situacao, "parcial", "sem login, autenticação fica parcial");
+assert.equal(cat("A06").situacao, "ok");
+assert.deepEqual(m.pci.find(r => r.k === "6.2.4").fal.map(g => g.id).sort(), ["sem_csrf", "sqli"]);
+assert.deepEqual(m.dados.map(g => g.id), ["sqli"], "só a SQLi expõe dados pessoais (LGPD)");
+const htmlMapa = P.telaConformidade({ u: { papel: "analista" } }, varreduras.get("c"), "Ana");
+assert.ok(htmlMapa.includes("OWASP Top 10 (2021)") && htmlMapa.includes("PCI DSS 4.0") && htmlMapa.includes("Art. 46") && !htmlMapa.includes("<script"));
+assert.ok(html.includes("OWASP Top 10 em todos os sistemas"), "executivo tem o quadro OWASP");
+console.log("ok: mapa de conformidade (OWASP, PCI DSS e LGPD)");
 console.log('ok: evolução (corrigidas, novas, atrasadas) e relatório executivo');

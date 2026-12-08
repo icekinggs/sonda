@@ -70,6 +70,70 @@ export const CATALOGO = {
   sem_sri: c('baixa', 'Script de outro site sem verificação de integridade (SRI)', 'Um script vem de outro domínio sem o atributo integrity. Se aquele domínio for invadido, código malicioso roda no seu site.', 'Adicionar integrity (hash SRI) e crossorigin nas tags de script e link externas.'),
 };
 
+// ---------- Mapa de conformidade ----------
+// OWASP Top 10 (2021). "alcance": o quanto uma varredura de fora consegue ver de cada categoria.
+export const OWASP = {
+  A01: { nome: 'Quebra de controle de acesso', alcance: 'testado' },
+  A02: { nome: 'Falhas de criptografia', alcance: 'testado' },
+  A03: { nome: 'Injeção', alcance: 'testado' },
+  A04: { nome: 'Design inseguro', alcance: 'parcial', nota: 'Depende das regras do negócio: só uma revisão do projeto e do código cobre de verdade.' },
+  A05: { nome: 'Configuração insegura', alcance: 'testado' },
+  A06: { nome: 'Componentes vulneráveis e desatualizados', alcance: 'testado', nota: 'Vê bibliotecas JavaScript e, com o Nuclei, falhas conhecidas (CVE) de servidores e produtos.' },
+  A07: { nome: 'Falhas de identificação e autenticação', alcance: 'testado', nota: 'Precisa do login automático para testar a sessão e o limite de tentativas.' },
+  A08: { nome: 'Falhas de integridade de software e dados', alcance: 'parcial', nota: 'Vê scripts de outros sites sem verificação de integridade; o processo de publicação não aparece de fora.' },
+  A09: { nome: 'Falhas de registro e monitoramento', alcance: 'fora', nota: 'Não dá para ver de fora se o sistema registra e alerta os ataques. Confira nos registros se a varredura da Sonda apareceu.' },
+  A10: { nome: 'Falsificação de requisição do lado do servidor (SSRF)', alcance: 'nuclei', nota: 'Só com o Nuclei instalado.' },
+};
+// PCI DSS 4.0: requisitos que uma falha web pode ferir.
+export const PCI = {
+  '2.2.4': 'Só os serviços, protocolos e funções necessários ficam ligados',
+  '2.2.6': 'Parâmetros de segurança configurados para evitar uso indevido',
+  '4.2.1': 'Criptografia forte e certificados válidos na transmissão pela rede',
+  '6.2.4': 'Técnicas de desenvolvimento contra ataques comuns (injeção, XSS, CSRF, quebra de acesso)',
+  '6.3.3': 'Componentes protegidos contra vulnerabilidades conhecidas (atualizações)',
+  '6.4.3': 'Scripts da página autorizados e com integridade garantida',
+  '7.2': 'Acesso só para quem precisa, conforme o perfil',
+  '8.3.2': 'Senhas e fatores de autenticação protegidos com criptografia forte',
+  '8.3.4': 'Bloqueio depois de no máximo 10 tentativas de login erradas',
+  '8.6.2': 'Senhas e chaves de sistemas fora do código e dos arquivos de configuração',
+};
+// LGPD: falha que pode expor dados pessoais fere o dever de segurança (art. 46); se explorada, é incidente (art. 48).
+export const LGPD = { art46: 'Art. 46: medidas de segurança para proteger dados pessoais', art48: 'Art. 48: comunicar à ANPD e aos titulares o incidente que puder causar risco ou dano' };
+const n = (owasp, pci, dados = false) => ({ owasp, pci, dados });
+export const NORMAS = {
+  sqli: n('A03', ['6.2.4'], true), sqli_cego: n('A03', ['6.2.4'], true), sqli_cego_bool: n('A03', ['6.2.4'], true),
+  cmd_injection: n('A03', ['6.2.4'], true), ssti: n('A03', ['6.2.4'], true), xss_refletido: n('A03', ['6.2.4'], true),
+  crlf_injection: n('A03', ['6.2.4']), host_header: n('A03', ['6.2.4']),
+  path_traversal: n('A01', ['6.2.4'], true), cors_aberto: n('A01', ['6.2.4'], true), cors_null: n('A01', ['6.2.4'], true),
+  open_redirect: n('A01', ['6.2.4']), sem_csrf: n('A01', ['6.2.4']),
+  sem_autenticacao: n('A01', ['7.2', '6.2.4'], true), acesso_indevido: n('A01', ['7.2', '6.2.4'], true), api_sem_autenticacao: n('A01', ['7.2', '6.2.4'], true),
+  tls_invalido: n('A02', ['4.2.1'], true), tls_antigo: n('A02', ['4.2.1'], true), tls_expirando: n('A02', ['4.2.1']),
+  sem_https: n('A02', ['4.2.1', '8.3.2'], true), senha_sem_https: n('A02', ['4.2.1', '8.3.2'], true), conteudo_misto: n('A02', ['4.2.1', '6.4.3'], true),
+  jwt_fraco: n('A02', ['6.2.4', '8.3.2'], true),
+  segredo_exposto: n('A05', ['8.6.2'], true), segredo_js: n('A05', ['8.6.2'], true), arquivo_sensivel: n('A05', ['2.2.6'], true),
+  painel_diagnostico: n('A05', ['2.2.4'], true), listagem_diretorio: n('A05', ['2.2.4'], true), cache_logado: n('A05', ['2.2.6'], true),
+  cookie_sem_secure: n('A05', ['2.2.6'], true), cookie_sem_httponly: n('A05', ['6.2.4'], true), cookie_sem_samesite: n('A05', ['6.2.4']),
+  sem_hsts: n('A05', ['2.2.6']), sem_csp: n('A05', ['2.2.6']), sem_clickjacking: n('A05', ['6.2.4']), sem_nosniff: n('A05', ['2.2.6']),
+  sem_referrer: n('A05', ['2.2.6']), versao_exposta: n('A05', ['2.2.6']), erro_detalhado: n('A05', ['2.2.6']), sourcemap_exposto: n('A05', ['2.2.6']),
+  metodos_perigosos: n('A05', ['2.2.4']), documentacao_api: n('A05', ['2.2.4']), api_doc_exposta: n('A05', ['2.2.4']), graphql_introspection: n('A05', ['2.2.4']),
+  lib_desatualizada: n('A06', ['6.3.3']),
+  forca_bruta: n('A07', ['8.3.4'], true), sessao_fixa: n('A07', ['6.2.4'], true),
+  sem_sri: n('A08', ['6.4.3']),
+};
+// Falhas do Nuclei: pela etiqueta (tag) do template.
+const TAGS_NUCLEI = [
+  [/\b(sqli|xss|injection|rce|ssti|lfi|rfi|xxe|crlf)\b/, n('A03', ['6.2.4'], true)], [/\bssrf\b/, n('A10', ['6.2.4'], true)],
+  [/\b(default-login|auth-bypass|weak-auth|brute)\b/, n('A07', ['8.3.2'], true)], [/\b(idor|unauth|redirect)\b/, n('A01', ['6.2.4', '7.2'], true)],
+  [/\b(cve|vulnerable|outdated|eol)\b/, n('A06', ['6.3.3'])], [/\b(ssl|tls)\b/, n('A02', ['4.2.1'])],
+  [/\b(exposure|exposed|config|misconfig|panel|debug|disclosure|takeover|backup|logs)\b/, n('A05', ['2.2.6'])],
+];
+export function normasDe(id, info) {
+  if (NORMAS[id]) return NORMAS[id];
+  if (!String(id).startsWith('nuclei:')) return null;
+  const tags = [].concat(info?.tags || []).join(',').toLowerCase();
+  return TAGS_NUCLEI.find(([re]) => re.test(tags))?.[1] || null;
+}
+
 // Navegador comum + "Sonda" no fim: sistemas que registram o navegador no login quebram com nomes estranhos,
 // e o "Sonda" continua aparecendo nos logs do servidor para identificar a varredura.
 const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36 Sonda/1.0';
@@ -275,7 +339,7 @@ function nuclei(alvo, cabecalhos, add, sinal, template = null) {
           const j = JSON.parse(linha);
           add('nuclei:' + j['template-id'], j['matched-at'] || alvo, (j['extracted-results'] || []).join(', '), {
             sev: sev[j.info?.severity] || 'info', titulo: j.info?.name || j['template-id'],
-            risco: j.info?.description || 'Detectado por template do Nuclei.', correcao: j.info?.remediation || 'Ver as referências do template ' + j['template-id'] + '.',
+            risco: j.info?.description || 'Detectado por template do Nuclei.', tags: [].concat(j.info?.tags || []).join(',').slice(0, 300), correcao: j.info?.remediation || 'Ver as referências do template ' + j['template-id'] + '.',
           });
         } catch { /* linha que não é JSON */ }
       }

@@ -81,7 +81,12 @@ Abra o endereço, informe o código do primeiro acesso e crie o administrador.
    ganha o botão **Abrir chamado**: o item é criado com a gravidade, o risco, como corrigir, os locais e o link do relatório, e a
    falha passa para **Em correção** com o número e o link do chamado. Os tokens ficam cifrados; se o endereço mudar, o token
    precisa ser digitado de novo.
-10. **Auditoria**: quem entrou, quem testou o quê, tentativas fora do escopo, alterações de sistemas e usuários.
+10. **Mapa de conformidade**: cada falha mostra a categoria do **OWASP Top 10 (2021)**, os requisitos do **PCI DSS 4.0**
+   que ela fere e se pode expor dados pessoais (**LGPD**, art. 46). No relatório, o botão **Mapa de conformidade** monta uma
+   página para imprimir com a situação de cada categoria e requisito, dizendo também o que a varredura não alcança (por
+   exemplo, registro e monitoramento). O relatório executivo traz o OWASP Top 10 de todos os sistemas. O mapa é apoio para
+   auditoria, não certificação.
+11. **Auditoria**: quem entrou, quem testou o quê, tentativas fora do escopo, alterações de sistemas e usuários.
 
 ## Atualizações (com um clique)
 

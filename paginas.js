@@ -1,6 +1,6 @@
 // Telas do sistema. HTML puro, sem JavaScript: todo texto vindo de fora passa por esc().
 // O visual segue o projeto em sonda-interface/ (sonda.css + classes de lá).
-import { CATALOGO, SEVERIDADES } from './scanner.js';
+import { CATALOGO, SEVERIDADES, OWASP, PCI, LGPD, normasDe } from './scanner.js';
 import { versaoAtual, temNovidade, notas as notasAtualizacao, estado as estadoAtualizacao } from './atualizacao.js';
 import { varreduras as todasVarreduras, config, preferencias, tratamentos, FUSOS, FUSO_SERVIDOR, fusoPadrao } from './banco.js';
 // Muda a cada versão: o navegador baixa o CSS novo logo depois de atualizar (sem versão, a cada reinício).
@@ -82,6 +82,7 @@ const P = {
   entrar: '<path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><path d="m10 17 5-5-5-5"/><path d="M15 12H3"/>',
   relogio: '<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>',
   ajustes: '<path d="M20 7h-9"/><path d="M14 17H5"/><circle cx="17" cy="17" r="3"/><circle cx="7" cy="7" r="3"/>',
+  escudo: '<path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/>',
   chamado: '<path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z"/><path d="M13 5v2"/><path d="M13 17v2"/><path d="M13 11v2"/>',
   sino: '<path d="M10.268 21a2 2 0 0 0 3.464 0"/><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"/>',
   baixar: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/>',
@@ -652,6 +653,18 @@ ${!r.com.length ? '<p class="doc-nota">Nenhum sistema tem varredura concluída a
 <p class="doc-risco${r.n['crítica'] + r.n['alta'] ? '' : ' doc-risco--ok'}"><strong>${plural(total, 'falha aberta', 'falhas abertas')}</strong>${r.nBase ? `, ${antes > total ? `${antes - total} a menos que` : antes < total ? `${total - antes} a mais que` : 'o mesmo número que'} no começo do período (${antes})` : ''}. ${r.n['crítica'] + r.n['alta'] ? `${plural(r.n['crítica'] + r.n['alta'], 'é crítica ou alta', 'são críticas ou altas')} e deve${r.n['crítica'] + r.n['alta'] > 1 ? 'm' : ''} ser corrigida${r.n['crítica'] + r.n['alta'] > 1 ? 's' : ''} primeiro.` : 'Nenhuma crítica ou alta.'} No período: ${plural(r.novas, 'falha nova', 'falhas novas')}, ${plural(r.corrigidas, 'corrigida', 'corrigidas')}, ${plural(r.atrasadas, 'fora do prazo', 'fora do prazo')} hoje.</p>
 <h2 class="doc-secao-titulo">Por sistema</h2>
 ${tabela}
+<h2 class="doc-secao-titulo">OWASP Top 10 em todos os sistemas</h2>
+${(() => {
+  const mapas = r.com.map(x => ({ x, m: mapaConformidade(x.ult) }));
+  const linhas = Object.entries(OWASP).map(([k, o]) => {
+    const afetados = mapas.filter(({ m }) => m.owasp.find(c => c.k === k).fal.length);
+    const fal = afetados.flatMap(({ m }) => m.owasp.find(c => c.k === k).fal);
+    return `<tr><th scope="row"><span class="doc-codigo">${k}</span> ${esc(o.nome)}</th><td class="num">${afetados.length ? `<strong>${afetados.length}</strong>` : '<span class="doc-fraco">0</span>'}</td><td>${afetados.length ? `${gravidade(piorDe(fal))} ${afetados.map(({ x }) => esc(x.s.nome)).join(', ')}` : `<span class="doc-fraco">${o.alcance === 'fora' ? 'fora do alcance da varredura' : 'nada encontrado'}</span>`}</td></tr>`;
+  }).join('');
+  const dados = mapas.filter(({ m }) => m.dados.length);
+  return `<table class="doc-tabela doc-tabela--normas"><thead><tr><th scope="col">Categoria</th><th scope="col" class="num">Sistemas</th><th scope="col">Quais (pior gravidade)</th></tr></thead><tbody>${linhas}</tbody></table>
+<p class="doc-nota"><strong>LGPD:</strong> ${dados.length ? `${plural(dados.length, 'sistema tem', 'sistemas têm')} falha aberta que pode expor dados pessoais (art. 46): ${dados.map(({ x, m }) => `${esc(x.s.nome)} (${m.dados.length})`).join(', ')}.` : 'nenhum sistema com falha aberta que exponha dados pessoais.'} O mapa de cada varredura, com PCI DSS, fica no relatório dela.</p>`;
+})()}
 ${atencao.length ? `<h2 class="doc-secao-titulo">Pontos de atenção: fora do prazo de correção</h2>
 <ol class="doc-top5">${atencao.slice(0, 10).map(i => `<li>${gravidade(i.sev.toLowerCase())}<p><strong>${esc(i.titulo)}</strong> em ${esc(i.sistema)}: atrasada há ${plural(i.dias, 'dia', 'dias')}.</p></li>`).join('')}</ol>${atencao.length > 10 ? `<p class="doc-nota">E mais ${atencao.length - 10}.</p>` : ''}` : ''}
 ${r.com.some(x => x.diasSemTeste > 30) ? `<p class="doc-nota"><strong>Sem teste há mais de 30 dias:</strong> ${r.com.filter(x => x.diasSemTeste > 30).map(x => esc(x.s.nome)).join(', ')}. Os números desses sistemas podem estar desatualizados.</p>` : ''}`}
@@ -834,6 +847,10 @@ function tratamentoHtml(g, x) {
   </form>
   <p class="campo-dica nao-imprimir">Vale para este sistema nas próximas varreduras também. Falso positivo e risco aceito pedem o motivo e saem da contagem${admin ? '' : '; risco aceito só um administrador marca'}.</p>${retesteHtml(g, x)}</div>`;
 }
+// ---------- Mapa de conformidade ----------
+const normasGrupo = g => normasDe(g.id, g.info);
+const textoNormas = nm => nm ? [`OWASP ${nm.owasp} · ${OWASP[nm.owasp].nome}`, `PCI DSS ${nm.pci.join(', ')}`, ...(nm.dados ? ['LGPD art. 46'] : [])] : [];
+const normasHtml = g => { const t = textoNormas(normasGrupo(g)); return t.length ? `<ul class="normas">${t.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : '<p class="texto-3 pequeno">Sem classificação.</p>'; };
 function falhaHtml(g, x = null) {
   const locais = g.itens.map(a => `<li class="local">${localHtml(a)}</li>`);
   const mais = locais.length > MOSTRAR ? `<li><details class="mais-locais"><summary>${ic('direita', 'icone--14')}Mostrar mais ${locais.length - MOSTRAR} locais</summary><ul class="locais">${locais.slice(MOSTRAR).join('')}</ul></details></li>` : '';
@@ -845,6 +862,7 @@ function falhaHtml(g, x = null) {
   <div class="falha-corpo">
     <div class="falha-secao"><h4 class="falha-secao-titulo">O risco</h4><p>${esc(g.info.risco)}</p></div>
     <div class="falha-secao"><h4 class="falha-secao-titulo">Como corrigir</h4><p>${esc(g.info.correcao)}</p></div>
+    <div class="falha-secao"><h4 class="falha-secao-titulo">Normas</h4>${normasHtml(g)}</div>
     <div class="falha-secao"><h4 class="falha-secao-titulo">Onde</h4><ul class="locais">${locais.slice(0, MOSTRAR).join('')}${mais}</ul></div>
     ${x ? tratamentoHtml(g, x) : ''}
   </div>
@@ -895,7 +913,7 @@ export function telaRelatorio(c, v, quem, { anterior = null, sistema = null } = 
   const cabeca = `<header class="relatorio-cabecalho">
   <div class="relatorio-topo">
     <div class="titulo-bloco"><p class="sobretitulo">${migalha('/varreduras', 'Varreduras', 'Relatório de varredura')}</p><h1 class="titulo-pagina">${titulo}</h1><p class="relatorio-endereco">${esc(v.alvo)}</p></div>
-    <div class="acoes nao-imprimir"><a class="botao botao--secundario" href="/varreduras/${v.id}/imprimir">${ic('imprimir')}Versão para imprimir</a>${v.sistemaId ? `<a class="botao botao--secundario" href="/evolucao/${v.sistemaId}">${ic('sobe')}Evolução do sistema</a>` : ''}<a class="botao botao--secundario" href="/varreduras/${v.id}.json" download>${ic('json')}Baixar JSON</a>${excluir}</div>
+    <div class="acoes nao-imprimir"><a class="botao botao--secundario" href="/varreduras/${v.id}/imprimir">${ic('imprimir')}Versão para imprimir</a><a class="botao botao--secundario" href="/varreduras/${v.id}/conformidade">${ic('escudo')}Mapa de conformidade</a>${v.sistemaId ? `<a class="botao botao--secundario" href="/evolucao/${v.sistemaId}">${ic('sobe')}Evolução do sistema</a>` : ''}<a class="botao botao--secundario" href="/varreduras/${v.id}.json" download>${ic('json')}Baixar JSON</a>${excluir}</div>
   </div>
   <dl class="metadados">${meta.map(([k, x]) => `<div class="metadado"><dt>${k}</dt><dd>${x}</dd></div>`).join('')}</dl>
   ${faixaLogin(v, sistema, admin)}
@@ -956,7 +974,7 @@ export function telaImpressao(c, v, quem, { anterior = null, sistema = null } = 
   const urgentes = n['crítica'] + n['alta'];
   const doc = `<div class="folha-cabecalho"><span class="marca">${MARCA}<span class="marca-nome">sonda</span></span><span>${nome} · ${v.inicio ? fmt(v.inicio, { day: '2-digit', month: '2-digit', year: 'numeric' }) : ''}</span></div>`;
   const falhas = grupos.map(g => `<article class="doc-falha"><div class="doc-falha-topo">${gravidade(g.info.sev)}<span class="doc-falha-titulo">${esc(g.info.titulo)}${idsAnt && !idsAnt.has(g.id) ? ' (nova)' : ''}${tratamentoDe(v.sistemaId, g.id) ? ` · ${ESTADOS[tratamentoDe(v.sistemaId, g.id).estado].toLowerCase()}` : ''}</span><span class="doc-falha-locais">${plural(g.itens.length, 'local', 'locais')}</span></div>
-<h4>O risco</h4><p>${esc(g.info.risco)}</p><h4>Como corrigir</h4><p>${esc(g.info.correcao)}</p><h4>Onde</h4>${g.itens.slice(0, MOSTRAR).map(a => localHtml(a, false)).join('')}${g.itens.length > MOSTRAR ? `<p class="doc-nota">E mais ${plural(g.itens.length - MOSTRAR, 'local', 'locais')} (lista completa no JSON).</p>` : ''}</article>`).join('');
+<h4>O risco</h4><p>${esc(g.info.risco)}</p><h4>Como corrigir</h4><p>${esc(g.info.correcao)}</p>${textoNormas(normasGrupo(g)).length ? `<h4>Normas</h4><p>${esc(textoNormas(normasGrupo(g)).join(' · '))}</p>` : ''}<h4>Onde</h4>${g.itens.slice(0, MOSTRAR).map(a => localHtml(a, false)).join('')}${g.itens.length > MOSTRAR ? `<p class="doc-nota">E mais ${plural(g.itens.length - MOSTRAR, 'local', 'locais')} (lista completa no JSON).</p>` : ''}</article>`).join('');
   const nAnt = anterior && contagem(abertos(anterior));
   return `${cabecaHtml(`Relatório ${v.sistema || v.alvo}`)}
 <body>
@@ -991,6 +1009,73 @@ ${fora.length ? `<h2 class="doc-secao-titulo">Desconsideradas</h2><p class="doc-
 </body>
 </html>`;
 }
+
+// ---------- Mapa de conformidade de uma varredura (para imprimir) ----------
+// Situação de cada categoria do OWASP Top 10, de cada requisito do PCI DSS e da LGPD, pelas falhas abertas.
+export function mapaConformidade(v) {
+  const grupos = agrupar(abertos(v)).filter(g => g.info.sev !== 'info');
+  const com = grupos.map(g => ({ g, nm: normasGrupo(g) }));
+  const owasp = Object.entries(OWASP).map(([k, o]) => {
+    const fal = com.filter(x => x.nm?.owasp === k).map(x => x.g);
+    const situacao = fal.length ? 'falha' : o.alcance === 'fora' ? 'fora' : o.alcance === 'nuclei' && v.usouNuclei !== true ? 'nao_testado'
+      : k === 'A07' && !loginOk(v) ? 'parcial' : o.alcance === 'parcial' ? 'parcial' : 'ok';
+    return { k, ...o, fal, situacao };
+  });
+  const pci = Object.entries(PCI).map(([k, nome]) => ({ k, nome, fal: com.filter(x => x.nm?.pci.includes(k)).map(x => x.g) }));
+  const dados = com.filter(x => x.nm?.dados).map(x => x.g);
+  const semClasse = com.filter(x => !x.nm).map(x => x.g);
+  return { owasp, pci, dados, semClasse };
+}
+const SITUACAO_NORMA = { falha: 'Falha encontrada', ok: 'Nada encontrado', parcial: 'Nada encontrado (cobertura parcial)', fora: 'Fora do alcance', nao_testado: 'Não testado' };
+const piorDe = fal => fal.map(g => g.info.sev).sort((a, b) => NIVEL[b] - NIVEL[a])[0];
+const listaFalhas = fal => fal.map(g => `${esc(g.info.titulo)} <span class="doc-fraco">(${ROTULO[g.info.sev].toLowerCase()})</span>`).join('; ');
+export function telaConformidade(c, v, quem, { sistema = null } = {}) {
+  const m = mapaConformidade(v);
+  const nome = esc(v.sistema || semProtocolo(v.alvo));
+  const dataCurta = iso => fmt(iso, { day: '2-digit', month: '2-digit', year: 'numeric' });
+  const comFalha = m.owasp.filter(o => o.fal.length).length;
+  const fora = agrupar(v.achados).filter(g => desconsiderada(v.sistemaId, g.id));
+  const doc = `<div class="folha-cabecalho"><span class="marca">${MARCA}<span class="marca-nome">sonda</span></span><span>${nome} · ${dataCurta(v.inicio)}</span></div>`;
+  const situacao = o => `<span class="doc-situacao doc-situacao--${o.situacao}">${o.fal.length ? `${gravidade(piorDe(o.fal))}${plural(o.fal.length, 'falha', 'falhas')}` : SITUACAO_NORMA[o.situacao]}</span>`;
+  return `${cabecaHtml(`Conformidade ${v.sistema || v.alvo}`)}
+<body>
+<div class="documento">
+  <div class="documento-barra"><a class="botao botao--fantasma botao--pequeno" href="/varreduras/${v.id}">${ic('esquerda')}Voltar ao relatório</a><span>Ctrl+P (ou ⌘P) e “Salvar como PDF”.</span></div>
+  <section class="folha">
+<table class="folha-moldura" role="presentation"><thead><tr><td>${doc}</td></tr></thead><tbody><tr><td>
+<p class="doc-rotulo">Mapa de conformidade${preferencias.empresa ? ` · ${esc(preferencias.empresa)}` : ''}</p>
+<h1 class="doc-titulo">${nome}</h1>
+<p class="doc-endereco">${esc(v.alvo)}</p>
+<dl class="doc-meta">
+  <div><dt>Varredura</dt><dd>${dataCompleta(v.inicio)}</dd></div>
+  <div><dt>Executada por</dt><dd>${esc(quem)}</dd></div>
+  <div><dt>Login</dt><dd>${descLogin(v, sistema)}</dd></div>
+  <div><dt>OWASP com falha</dt><dd>${comFalha} de 10</dd></div>
+</dl>
+${v.situacao !== 'concluída' ? `<p class="doc-nota"><strong>Atenção:</strong> varredura ${esc(v.situacao)}. O mapa cobre só o que foi testado.</p>` : ''}
+<h2 class="doc-secao-titulo">OWASP Top 10 (2021)</h2>
+<table class="doc-tabela doc-tabela--normas"><thead><tr><th scope="col">Categoria</th><th scope="col">Situação</th><th scope="col">Falhas abertas</th></tr></thead>
+<tbody>${m.owasp.map(o => `<tr><th scope="row"><span class="doc-codigo">${o.k}</span> ${esc(o.nome)}</th><td>${situacao(o)}</td><td>${o.fal.length ? listaFalhas(o.fal) : o.nota && o.situacao !== 'ok' ? `<span class="doc-fraco">${esc(k07(o, v) || o.nota)}</span>` : '<span class="doc-fraco">—</span>'}</td></tr>`).join('')}</tbody></table>
+<h2 class="doc-secao-titulo">PCI DSS 4.0</h2>
+<table class="doc-tabela doc-tabela--normas"><thead><tr><th scope="col">Requisito</th><th scope="col">Situação</th><th scope="col">Falhas abertas</th></tr></thead>
+<tbody>${m.pci.map(r => `<tr><th scope="row"><span class="doc-codigo">${r.k}</span> ${esc(r.nome)}</th><td><span class="doc-situacao doc-situacao--${r.fal.length ? 'falha' : 'ok'}">${r.fal.length ? `${gravidade(piorDe(r.fal))}${plural(r.fal.length, 'falha', 'falhas')}` : SITUACAO_NORMA.ok}</span></td><td>${r.fal.length ? listaFalhas(r.fal) : '<span class="doc-fraco">—</span>'}</td></tr>`).join('')}</tbody></table>
+<p class="doc-nota">O PCI DSS tem muitos requisitos que não aparecem numa varredura web (rede, processos, registros, pessoas). Aqui estão só os que uma falha de aplicação web pode ferir.</p>
+<h2 class="doc-secao-titulo">LGPD</h2>
+${m.dados.length ? `<p class="doc-risco"><strong>${plural(m.dados.length, 'falha aberta pode', 'falhas abertas podem')} expor dados pessoais.</strong> ${esc(LGPD.art46)}. Se alguma for explorada, vale o ${esc(LGPD.art48.charAt(0).toLowerCase() + LGPD.art48.slice(1))}.</p>
+<ul class="doc-desconsideradas">${m.dados.map(g => `<li>${listaFalhas([g])}</li>`).join('')}</ul>` : `<p class="doc-risco doc-risco--ok"><strong>Nenhuma falha aberta que exponha dados pessoais</strong> no que a varredura alcançou. ${esc(LGPD.art46)}.</p>`}
+${m.semClasse.length ? `<p class="doc-nota"><strong>Sem classificação:</strong> ${listaFalhas(m.semClasse)}. Vieram de templates do Nuclei sem etiqueta conhecida.</p>` : ''}
+${fora.length ? `<p class="doc-nota"><strong>Fora do mapa:</strong> ${plural(fora.length, 'falha marcada', 'falhas marcadas')} como falso positivo ou risco aceito (${fora.map(g => esc(g.info.titulo)).join('; ')}).</p>` : ''}
+<h2 class="doc-secao-titulo">Como ler</h2>
+<p class="doc-nota">“Nada encontrado” quer dizer que a varredura não achou falha daquele tipo no que ela alcançou, não que o sistema está certificado. O mapa ajuda a mostrar onde agir e serve de apoio para auditorias, mas não substitui a avaliação de um auditor (QSA no caso do PCI DSS) nem a análise do encarregado de dados (LGPD).</p>
+</td></tr></tbody></table>
+<div class="folha-tela-rodape"><span>Sonda · Mapa de conformidade</span><span></span></div>
+</section>
+</div>
+</body>
+</html>`;
+}
+// Nota do A07 sem login: explica por que a cobertura é parcial.
+const k07 = (o, v) => o.k === 'A07' && !loginOk(v) ? 'Sem login automático: a sessão e o limite de tentativas não foram testados.' : '';
 
 // ---------- 09 Sistemas ----------
 export function telaSistemas(c, sistemas, nomes, lista) {
