@@ -187,6 +187,18 @@ function resumoSemanal(agora) {
   }).catch(e => console.error('Aviso:', e.message));
 }
 
+// Resumo executivo: dia 1 de cada mês às 8h, com os últimos 30 dias.
+const MENSAL = { freq: 'mensal', dia: 1, hora: '08:00' };
+function resumoMensal(agora) {
+  const av = db.preferencias.avisos;
+  if (!A || !av?.executivo || !av.desde) return;
+  if (P.proximaExecucao(MENSAL, new Date(av.ultimoExecutivo || av.desde)) > agora) return;
+  av.ultimoExecutivo = agora.toISOString(); db.salvarPreferencias();
+  const r = P.resumoExecutivo(db.sistemas, lista(), 30);
+  if (!r.com.length) return;
+  avisar({ ...P.textoExecutivo(r), link: av.endereco ? `${av.endereco}/executivo` : '' }).catch(e => console.error('Aviso:', e.message));
+}
+
 // ---------- Agenda ----------
 // Confere a cada meio minuto. Se a Sonda estava desligada na hora, roda assim que voltar (uma vez só).
 function verificarAgenda() {
@@ -207,6 +219,7 @@ function verificarAgenda() {
     if (typeof r === 'string') avisar({ titulo: `${sis.nome}: a varredura agendada não começou`, linhas: [r] }).catch(() => {});
   }
   resumoSemanal(agora);
+  resumoMensal(agora);
 }
 
 function iniciarVarredura(c, f, ip, agendada = false) {
@@ -336,6 +349,16 @@ async function rotear(req, res) {
 
   // --- Varreduras (qualquer usuário logado) ---
   if (caminho === '/' && !f) return responder(res, 200, P.telaVisaoGeral(c, { sistemas: db.sistemas, lista: lista(), nomes: nomes() }));
+  if (caminho === '/executivo' && !f) {
+    const dias = Number(url.searchParams.get('dias'));
+    return responder(res, 200, P.telaExecutivo(c, P.resumoExecutivo(db.sistemas, lista(), P.PERIODOS.includes(dias) ? dias : 30)));
+  }
+  const me = /^\/evolucao\/([0-9a-f-]{36})$/.exec(caminho);
+  if (me && !f) {
+    const sis = db.sistemas.find(x => x.id === me[1]);
+    if (!sis) return responder(res, 404, P.telaErro(c, 404, 'Sistema não encontrado.', 'Ele pode ter sido removido. Volte para a visão geral.'));
+    return responder(res, 200, P.telaEvolucao(c, sis, lista()));
+  }
   if (caminho === '/varreduras' && !f) {
     const situacao = url.searchParams.get('situacao');
     const filtro = { sistema: uuidOuVazio(url.searchParams.get('sistema')), situacao: ['rodando', 'concluída', 'cancelada', 'falhou', 'interrompida'].includes(situacao) ? situacao : '' };
@@ -634,7 +657,7 @@ async function rotear(req, res) {
     const tela = (extra = {}, status = 200) => responder(res, status, P.telaAvisos({ ...c, ...extra }, { av: db.preferencias.avisos || {}, sugestao }));
     if (!f) return tela(A ? {} : { erro: 'Falta um arquivo desta versão (avisos.js). A Sonda está buscando no GitHub e reinicia sozinha; recarregue em um minuto.' });
     if (!A) return tela({ erro: 'Falta um arquivo desta versão (avisos.js). Recarregue em um minuto.' }, 409);
-    const CAMPOS = ['minimo', 'manuais', 'atrasadas', 'endereco', 'emailAtivo', 'smtpServidor', 'smtpPorta', 'smtpSeguranca', 'smtpUsuario', 'smtpDe', 'smtpPara', 'smtpInseguro', 'teamsAtivo', 'telegramAtivo', 'telegramChat'];
+    const CAMPOS = ['minimo', 'manuais', 'atrasadas', 'executivo', 'endereco', 'emailAtivo', 'smtpServidor', 'smtpPorta', 'smtpSeguranca', 'smtpUsuario', 'smtpDe', 'smtpPara', 'smtpInseguro', 'teamsAtivo', 'telegramAtivo', 'telegramChat'];
     const form = Object.fromEntries(CAMPOS.map(k => [k, umaLinha(f.get(k), 1000)]));
     const erro = m => tela({ erro: m, form }, 400);
     const testar = Object.hasOwn(NOME_CANAL, f.get('testar') || '') ? f.get('testar') : null;
@@ -679,7 +702,7 @@ async function rotear(req, res) {
       if (!telegram.token) return erro('Informe o token do bot do Telegram.');
       if (!A.chatTelegramValido(telegram.chat)) return erro('Chat do Telegram inválido. Use o número (grupo começa com -) ou @nome_do_canal.');
     }
-    db.preferencias.avisos = { ...ant, minimo, manuais: form.manuais === '1', atrasadas: form.atrasadas === '1', endereco, email, teams, telegram, desde: ant.desde || new Date().toISOString(), estado: ant.estado || {} };
+    db.preferencias.avisos = { ...ant, minimo, manuais: form.manuais === '1', atrasadas: form.atrasadas === '1', executivo: form.executivo === '1', endereco, email, teams, telegram, desde: ant.desde || new Date().toISOString(), estado: ant.estado || {} };
     await db.salvarPreferencias();
     const ligados = Object.keys(NOME_CANAL).filter(k => db.preferencias.avisos[k].ativo).map(k => NOME_CANAL[k]);
     db.auditar(s.u.login, 'avisos_configurados', `Canais: ${ligados.join(', ') || 'nenhum'}; falhas novas a partir de ${minimo}`, ip);

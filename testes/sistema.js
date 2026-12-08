@@ -168,6 +168,17 @@ try {
   await admin(`/sistemas/${idSis}`, sisBase);
   assert.ok(!(await admin('/sistemas')).html.includes('não testa das'), 'apagar o horário libera o dia todo');
   console.log('ok: testar de novo só uma falha e horário proibido');
+  // Evolução do sistema e relatório executivo (qualquer usuário vê)
+  assert.ok((await ana('/')).html.includes(`/evolucao/${idSis}`), 'visão geral leva para a evolução');
+  const evo = (await ana(`/evolucao/${idSis}`)).html;
+  assert.ok(evo.includes('Varredura por varredura') && evo.includes('Abertas agora') && evo.includes('class="grafico"'), 'tela de evolução com gráfico e tabela');
+  assert.equal((await ana('/evolucao/00000000-0000-4000-8000-000000000000')).status, 404);
+  const exe = (await ana('/executivo')).html;
+  assert.ok(exe.includes('Situação dos sistemas') && exe.includes('App de teste') && exe.includes('Últimos 30 dias'), 'relatório executivo');
+  assert.ok(!exe.includes('<script'), 'relatório executivo sem script');
+  assert.ok((await ana('/executivo?dias=365')).html.includes('Últimos 12 meses'));
+  assert.ok((await ana('/executivo?dias=7')).html.includes('Últimos 30 dias'), 'período fora da lista volta para 30 dias');
+  console.log('ok: evolução do sistema e relatório executivo');
   assert.ok(!(await ana('/')).html.includes('Nova versão'), 'analista não vê aviso de atualização');
 
   const idAna = /action="\/usuarios\/([0-9a-f-]{36})\/ativo"/.exec((await admin('/usuarios')).html)[1];

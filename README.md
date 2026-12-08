@@ -73,7 +73,11 @@ Abra o endereço, informe o código do primeiro acesso e crie o administrador.
    ligue e-mail (SMTP), Microsoft Teams e/ou Telegram: a Sonda avisa falha nova, varredura agendada que não conseguiu testar e,
    toda segunda, as falhas atrasadas. No cadastro também dá para definir um **horário proibido** (ex.: das 08:00 às 18:00):
    nele ninguém inicia varredura, a agendada espera e a que estiver rodando para sozinha.
-8. **Auditoria**: quem entrou, quem testou o quê, tentativas fora do escopo, alterações de sistemas e usuários.
+8. **Evolução e relatório executivo**: na visão geral, o minigráfico de cada sistema abre a **evolução** dele: falhas abertas
+   por gravidade a cada varredura, novas, corrigidas, fora do prazo e o tempo médio de correção. O botão **Relatório executivo**
+   monta uma página para imprimir ou salvar em PDF com a situação de todos os sistemas nos últimos 30 dias, 90 dias ou 12 meses.
+   Em **Avisos**, dá para receber esse resumo todo dia 1º, com o link do relatório.
+9. **Auditoria**: quem entrou, quem testou o quê, tentativas fora do escopo, alterações de sistemas e usuários.
 
 ## Atualizações (com um clique)
 

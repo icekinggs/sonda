@@ -2616,3 +2616,29 @@ html.tema-escuro .novidades-fundo { background: rgba(0, 0, 0, 0.6); }
 .reteste--continua { color: var(--aviso-texto); }
 .reteste--erro { color: var(--texto-2); }
 .horario-proibido { max-width: 24rem; }
+
+/* Evolução do sistema: números de cabeçalho */
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); border: var(--linha); border-radius: var(--r-3); background: var(--superficie); margin-bottom: var(--e-6); }
+.kpi { padding: var(--e-4) var(--e-5); display: grid; gap: var(--e-1); align-content: start; }
+.kpi + .kpi { border-left: var(--linha); }
+.kpi dt { font-size: var(--t-12); color: var(--texto-2); font-weight: var(--peso-medio); }
+.kpi dd { display: grid; gap: 2px; }
+.kpi-valor { font-size: var(--t-28); line-height: 1.1; font-weight: var(--peso-forte); letter-spacing: -0.02em; font-variant-numeric: tabular-nums; color: var(--texto); }
+.kpi-sub { font-size: var(--t-12); color: var(--texto-3); }
+.texto-erro { color: var(--erro-texto); font-weight: var(--peso-forte); }
+@media (max-width: 640px) { .kpi + .kpi { border-left: 0; border-top: var(--linha); } }
+.link-evolucao { display: inline-block; color: inherit; border-radius: var(--r-1); }
+.link-evolucao:hover .linha-tendencia { stroke: var(--marca); }
+
+/* Relatório executivo */
+.periodos a { color: var(--marca-texto); }
+.doc-contagens--4 { grid-template-columns: repeat(4, 1fr); }
+.doc-risco--ok { border-color: #A9D7B8; background: #F1FAF4; }
+.doc-risco--ok strong { color: #1E6B3A; }
+.doc-fraco { color: #8A93A3; font-weight: 400; }
+.doc-tabela { width: 100%; border-collapse: collapse; font-size: 8.5pt; font-variant-numeric: tabular-nums; }
+.doc-tabela th, .doc-tabela td { padding: 5pt 6pt; border-bottom: 0.75pt solid #D7DCE3; text-align: left; vertical-align: baseline; }
+.doc-tabela thead th { font-size: 7.5pt; font-weight: 600; color: #566175; border-bottom-color: #BAC2CE; }
+.doc-tabela tbody th { font-weight: 600; }
+.doc-tabela .num { text-align: right; white-space: nowrap; }
+.doc-tabela tr { break-inside: avoid; }
