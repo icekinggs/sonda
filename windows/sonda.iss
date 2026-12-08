@@ -40,6 +40,7 @@ Source: "..\banco.js"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\paginas.js"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\atualizacao.js"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\dominio.js"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\avisos.js"; DestDir: "{app}"; Flags: ignoreversion
 Source: "build\versao.json"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\estilo.css"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\fontes\*.woff2"; DestDir: "{app}\fontes"; Flags: ignoreversion

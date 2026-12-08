@@ -16,6 +16,9 @@ import net, { isIPv4 } from 'node:net';
 // o sistema sobe mesmo assim, busca o que falta no GitHub e reinicia.
 let D = null;
 try { D = await import('./dominio.js'); } catch (e) { if (e.code !== 'ERR_MODULE_NOT_FOUND') throw e; }
+// Avisos por e-mail, Teams e Telegram (avisos.js), pelo mesmo motivo.
+let A = null;
+try { A = await import('./avisos.js'); } catch (e) { if (e.code !== 'ERR_MODULE_NOT_FOUND') throw e; }
 
 // Nuclei que o instalador baixa para ./bin (ou o do PATH)
 const nucleiLocal = join(import.meta.dirname, 'bin', process.platform === 'win32' ? 'nuclei.exe' : 'nuclei');
@@ -45,7 +48,8 @@ const AVISOS = {
 const sessoes = new Map();
 const tentativas = new Map();
 const emAndamento = new Map(); // id da varredura → AbortController
-const nomes = () => Object.fromEntries(db.usuarios.map(u => [u.id, u.nome]));
+const AGENDA = { u: { id: 'agenda', login: 'agenda', nome: 'Agenda automática' } };
+const nomes = () => ({ agenda: AGENDA.u.nome, ...Object.fromEntries(db.usuarios.map(u => [u.id, u.nome])) });
 // IP de quem acessa. Atrás do proxy da Cloudflare, a conexão vem dela e o IP real chega no cabeçalho
 // CF-Connecting-IP. Só confia nesse cabeçalho se a conexão vier mesmo dos endereços da Cloudflare:
 // de qualquer outro lugar ele poderia ser forjado para escapar do bloqueio de login.
@@ -120,7 +124,82 @@ const dentroDoSistema = (url, base) => {
 };
 const loginDe = s => s.login && { url: s.login.url, usuario: s.login.usuario, senha: db.decifrar(s.login.senha) };
 
-function iniciarVarredura(c, f, ip) {
+// ---------- Avisos ----------
+const NOME_CANAL = { email: 'E-mail', teams: 'Teams', telegram: 'Telegram' };
+const dataHora = iso => new Date(iso).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).replace(',', '');
+// Manda a mensagem pelos canais ligados (ou só pelo canal "so", no teste). Guarda o resultado de cada canal.
+async function avisar(msg, so = null) {
+  const av = db.preferencias.avisos;
+  if (!A || !av) return;
+  const envios = {
+    email: () => A.enviarEmail({ ...av.email, senha: av.email.senha ? db.decifrar(av.email.senha) : '' }, msg),
+    teams: () => A.enviarTeams(db.decifrar(av.teams.url), msg),
+    telegram: () => A.enviarTelegram({ token: db.decifrar(av.telegram.token), chat: av.telegram.chat }, msg),
+  };
+  av.estado ||= {};
+  for (const canal of Object.keys(envios)) {
+    if (so ? so !== canal : !av[canal]?.ativo) continue;
+    const em = new Date().toISOString();
+    try { await envios[canal](); av.estado[canal] = { em, ok: true }; } catch (e) {
+      const detalhe = (e instanceof TypeError ? 'Canal sem configuração completa.' : e.message).slice(0, 300);
+      av.estado[canal] = { em, ok: false, detalhe };
+      if (!so) db.auditar('sonda', 'aviso_falhou', `${NOME_CANAL[canal]}: ${detalhe}`);
+    }
+  }
+  await db.salvarPreferencias();
+}
+// Fim de uma varredura: falhas novas (agendadas, ou todas se o admin quis) e agendada que não deu certo.
+function avisarFim(v) {
+  const av = db.preferencias.avisos;
+  if (!A || !av) return;
+  const link = av.endereco ? `${av.endereco}/varreduras/${v.id}` : '';
+  const quando = `Varredura ${v.agendada ? 'agendada' : 'manual'} de ${dataHora(v.inicio)}.`;
+  let msg = null;
+  if (v.agendada && (v.situacao === 'falhou' || (v.situacao === 'concluída' && v.paginas === 0))) {
+    msg = { titulo: `${v.sistema}: a varredura agendada não conseguiu testar`, linhas: [v.erro ? `Motivo: ${v.erro}` : 'Nenhuma página respondeu. O sistema pode estar fora do ar ou bloqueando a Sonda.', quando], link };
+  } else if (v.situacao === 'concluída' && (v.agendada || av.manuais)) {
+    const novas = P.novasDaVarredura(v, av.minimo || 'alta');
+    if (novas.length) msg = {
+      titulo: `${v.sistema}: ${novas.length === 1 ? '1 falha nova' : `${novas.length} falhas novas`}`,
+      linhas: [...novas.slice(0, 15).map(n => `• [${n.sev}] ${n.titulo}${n.paginas > 1 ? ` (${n.paginas} páginas)` : ''}`), ...(novas.length > 15 ? [`… e mais ${novas.length - 15}.`] : []), quando], link,
+    };
+  }
+  if (msg) avisar(msg).catch(e => console.error('Aviso:', e.message));
+}
+// Resumo das falhas atrasadas: toda segunda às 8h.
+const RESUMO = { freq: 'semanal', dia: 1, hora: '08:00' };
+function resumoSemanal(agora) {
+  const av = db.preferencias.avisos;
+  if (!A || !av?.atrasadas || !av.desde) return;
+  if (P.proximaExecucao(RESUMO, new Date(av.ultimoResumo || av.desde)) > agora) return;
+  av.ultimoResumo = agora.toISOString();
+  const lista = P.atrasadasPorSistema(db.sistemas);
+  if (!lista.length) { db.salvarPreferencias(); return; }
+  const total = lista.reduce((t, s) => t + s.itens.length, 0);
+  avisar({
+    titulo: `Falhas atrasadas: ${total} em ${lista.length === 1 ? '1 sistema' : `${lista.length} sistemas`}`,
+    linhas: lista.flatMap(s => [`${s.sistema}:`, ...s.itens.slice(0, 10).map(i => `• [${i.sev}] ${i.titulo} (atrasada há ${i.dias} ${i.dias === 1 ? 'dia' : 'dias'})`)]),
+    link: av.endereco ? `${av.endereco}/` : '',
+  }).catch(e => console.error('Aviso:', e.message));
+}
+
+// ---------- Agenda ----------
+// Confere a cada meio minuto. Se a Sonda estava desligada na hora, roda assim que voltar (uma vez só).
+function verificarAgenda() {
+  const agora = new Date();
+  for (const sis of db.sistemas) {
+    const a = sis.agenda;
+    if (!a || P.proximaDoSistema(sis) > agora) continue;
+    if ([...db.varreduras.values()].some(v => v.sistemaId === sis.id && v.situacao === 'rodando')) continue; // espera a que está rodando
+    if (emAndamento.size >= db.config.maxSimultaneas) break; // tenta de novo na próxima volta
+    a.ultima = agora.toISOString(); db.salvarSistemas();
+    const r = iniciarVarredura(AGENDA, new URLSearchParams({ sistema: sis.id, caminho: '', max: String(a.max || 80), post: a.post ? '1' : '' }), '', true);
+    if (typeof r === 'string') avisar({ titulo: `${sis.nome}: a varredura agendada não começou`, linhas: [r] }).catch(() => {});
+  }
+  resumoSemanal(agora);
+}
+
+function iniciarVarredura(c, f, ip, agendada = false) {
   const sis = db.sistemas.find(s => s.id === f.get('sistema'));
   if (!sis) return 'Escolha um sistema cadastrado.';
   const caminho = (f.get('caminho') || '').trim();
@@ -136,7 +215,7 @@ function iniciarVarredura(c, f, ip) {
   if (emAndamento.size >= db.config.maxSimultaneas) return `Já há ${emAndamento.size} varreduras rodando (limite ${db.config.maxSimultaneas}). Espere uma terminar.`;
 
   const usarLogin = !Object.keys(cabecalhos).length && sis.login;
-  const v = { id: randomUUID(), sistema: sis.nome, sistemaId: sis.id, alvo, usuarioId: c.u.id, inicio: new Date().toISOString(), situacao: 'rodando', fase: 'Começando', achados: [], logado: !!usarLogin || Object.keys(cabecalhos).length > 0 };
+  const v = { id: randomUUID(), sistema: sis.nome, sistemaId: sis.id, alvo, usuarioId: c.u.id, inicio: new Date().toISOString(), situacao: 'rodando', fase: 'Começando', achados: [], logado: !!usarLogin || Object.keys(cabecalhos).length > 0, ...(agendada ? { agendada: true } : {}) };
   const controle = new AbortController();
   db.varreduras.set(v.id, v); emAndamento.set(v.id, controle); db.salvarVarredura(v);
   db.auditar(c.u.login, 'varredura_iniciada', `${sis.nome}: ${alvo}${v.logado ? ' (com login)' : ''}`, ip);
@@ -147,7 +226,7 @@ function iniciarVarredura(c, f, ip) {
     aoProgredir: (fase, achados) => { v.fase = fase; v.achados = achados; },
   }).then(r => Object.assign(v, r, { situacao: 'concluída' }),
     e => Object.assign(v, controle.signal.aborted ? { situacao: 'cancelada' } : { situacao: 'falhou', erro: e.message }))
-    .finally(() => { emAndamento.delete(v.id); v.fim = new Date().toISOString(); delete v.fase; db.salvarVarredura(v); });
+    .finally(() => { emAndamento.delete(v.id); v.fim = new Date().toISOString(); delete v.fase; db.salvarVarredura(v); avisarFim(v); });
   return v;
 }
 
@@ -301,7 +380,7 @@ async function rotear(req, res) {
   }
 
   // --- Daqui para baixo, só administrador ---
-  const admin = ['/sistemas', '/usuarios', '/auditoria', '/atualizacoes', '/configuracoes', '/endereco'].some(p => caminho === p || caminho.startsWith(p + '/'));
+  const admin = ['/sistemas', '/usuarios', '/auditoria', '/atualizacoes', '/configuracoes', '/endereco', '/avisos'].some(p => caminho === p || caminho.startsWith(p + '/'));
   if (admin && s.u.papel !== 'admin') return responder(res, 403, P.telaErro(c, 403, 'Só administradores acessam esta página.', 'Sua conta é de analista. Se você precisa deste acesso, fale com um administrador da Sonda.'));
 
   // --- Sistemas: o escopo do que pode ser testado ---
@@ -326,11 +405,27 @@ async function rotear(req, res) {
     // criar ou salvar
     const url = urlSistema(f.get('url')); const nome = (f.get('nome') || '').trim().slice(0, 80);
     const loginUrl = (f.get('loginUrl') || '').trim();
-    const rascunho = { ...atual, nome, url: f.get('url'), obs: f.get('obs'), inseguro: f.get('inseguro') === '1', login: loginUrl ? { url: loginUrl, usuario: f.get('loginUsuario') } : null };
+    const freq = f.get('agendaFreq') || '';
+    const diaAgenda = freq === 'semanal' ? Number(f.get('agendaDiaSemana')) : freq === 'mensal' ? Number(f.get('agendaDiaMes')) : undefined;
+    const agendaForm = freq ? { freq, hora: f.get('agendaHora') || '', dia: diaAgenda, max: Number(f.get('agendaMax') || 80), post: f.get('agendaPost') === '1' } : null;
+    const rascunho = { ...atual, nome, url: f.get('url'), obs: f.get('obs'), inseguro: f.get('inseguro') === '1', login: loginUrl ? { url: loginUrl, usuario: f.get('loginUsuario') } : null, agenda: agendaForm };
     const erro = m => responder(res, 400, P.telaSistemaForm({ ...c, erro: m }, rascunho));
     if (!nome) return erro('Dê um nome ao sistema.');
     if (!url) return erro('Endereço inválido. Use algo como https://homologacao.empresa.com.br/portal');
     if (db.sistemas.some(x => x.url === url && x.id !== atual?.id)) return erro('Já existe um sistema com esse endereço.');
+    let agenda = null;
+    if (agendaForm) {
+      if (!['diaria', 'semanal', 'mensal'].includes(freq)) return erro('Escolha de quanto em quanto tempo a varredura se repete.');
+      if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(agendaForm.hora)) return erro('Informe o horário da varredura agendada, como 02:00.');
+      if (freq === 'semanal' && !(Number.isInteger(diaAgenda) && diaAgenda >= 0 && diaAgenda <= 6)) return erro('Escolha o dia da semana.');
+      if (freq === 'mensal' && !(Number.isInteger(diaAgenda) && diaAgenda >= 1 && diaAgenda <= 28)) return erro('O dia do mês precisa ser de 1 a 28.');
+      if (!Number.isInteger(agendaForm.max) || agendaForm.max < 1 || agendaForm.max > 500) return erro('Páginas da varredura agendada: de 1 a 500.');
+      agenda = { freq, hora: agendaForm.hora, ...(diaAgenda !== undefined ? { dia: diaAgenda } : {}), max: agendaForm.max, post: agendaForm.post };
+      // Mesmo horário: continua de onde estava. Horário novo: conta a partir de agora (não dispara na hora de salvar).
+      const ant = atual?.agenda;
+      const mesma = ant && ant.freq === agenda.freq && ant.hora === agenda.hora && ant.dia === agenda.dia;
+      Object.assign(agenda, mesma ? { desde: ant.desde, ...(ant.ultima ? { ultima: ant.ultima } : {}) } : { desde: new Date().toISOString() });
+    }
     let login = null;
     if (loginUrl) {
       const lu = urlSistema(loginUrl); const usuario = (f.get('loginUsuario') || '').trim().slice(0, 120);
@@ -340,11 +435,11 @@ async function rotear(req, res) {
       if (!senha && !atual?.login) return erro('Informe a senha do usuário de teste.');
       login = { url: lu, usuario, senha: senha ? db.cifrar(senha) : atual.login.senha };
     }
-    const dados = { nome, url, obs: (f.get('obs') || '').trim().slice(0, 120), inseguro: f.get('inseguro') === '1', login };
+    const dados = { nome, url, obs: (f.get('obs') || '').trim().slice(0, 120), inseguro: f.get('inseguro') === '1', login, agenda };
     if (atual) Object.assign(atual, dados);
     else db.sistemas.push({ id: randomUUID(), ...dados, criadoPor: s.u.id, criadoEm: new Date().toISOString() });
     await db.salvarSistemas();
-    db.auditar(s.u.login, atual ? 'sistema_alterado' : 'sistema_add', `${nome} (${url})${login ? ' com login automático' : ''}`, ip);
+    db.auditar(s.u.login, atual ? 'sistema_alterado' : 'sistema_add', `${nome} (${url})${login ? ' com login automático' : ''}${agenda ? `, agendada ${P.descricaoAgenda(agenda)}` : ''}`, ip);
     return ir(res, '/sistemas?ok=sistema');
   }
 
@@ -456,6 +551,70 @@ async function rotear(req, res) {
     } catch (e) { return tela({ erro: e.message }, 409); }
   }
 
+  if (caminho === '/avisos') {
+    const h = req.headers.host || '';
+    const sugestao = /^[a-z0-9.-]{1,253}(:\d{1,5})?$/i.test(h) ? `${servidor.setSecureContext ? 'https' : 'http'}://${h}` : '';
+    const tela = (extra = {}, status = 200) => responder(res, status, P.telaAvisos({ ...c, ...extra }, { av: db.preferencias.avisos || {}, sugestao }));
+    if (!f) return tela(A ? {} : { erro: 'Falta um arquivo desta versão (avisos.js). A Sonda está buscando no GitHub e reinicia sozinha; recarregue em um minuto.' });
+    if (!A) return tela({ erro: 'Falta um arquivo desta versão (avisos.js). Recarregue em um minuto.' }, 409);
+    const CAMPOS = ['minimo', 'manuais', 'atrasadas', 'endereco', 'emailAtivo', 'smtpServidor', 'smtpPorta', 'smtpSeguranca', 'smtpUsuario', 'smtpDe', 'smtpPara', 'smtpInseguro', 'teamsAtivo', 'telegramAtivo', 'telegramChat'];
+    const form = Object.fromEntries(CAMPOS.map(k => [k, umaLinha(f.get(k), 1000)]));
+    const erro = m => tela({ erro: m, form }, 400);
+    const testar = Object.hasOwn(NOME_CANAL, f.get('testar') || '') ? f.get('testar') : null;
+    const ant = db.preferencias.avisos || {};
+    const minimo = f.get('minimo');
+    if (!['crítica', 'alta', 'média', 'baixa'].includes(minimo)) return erro('Escolha a gravidade mínima das falhas novas.');
+    let endereco = '';
+    if (form.endereco) {
+      let u = null; try { u = new URL(form.endereco); } catch { /* inválido */ }
+      if (!u || !/^https?:$/.test(u.protocol) || u.username || u.password || u.pathname !== '/' || u.search || u.hash) return erro('Endereço da Sonda inválido. Use só o começo, como https://sonda.empresa.com.br');
+      endereco = u.origin;
+    }
+    // E-mail
+    const email = {
+      ativo: form.emailAtivo === '1', servidor: form.smtpServidor.slice(0, 200), porta: Number(form.smtpPorta || 587), seguranca: form.smtpSeguranca,
+      usuario: form.smtpUsuario.slice(0, 200), de: form.smtpDe.slice(0, 200), para: form.smtpPara.split(/[,;\s]+/).filter(Boolean).join(', '), inseguro: form.smtpInseguro === '1',
+    };
+    const senhaEmail = f.get('smtpSenha') || '';
+    if (senhaEmail.length > 200) return erro('Senha do e-mail grande demais.');
+    email.senha = !email.usuario ? undefined : senhaEmail ? db.cifrar(senhaEmail) : ant.email?.senha;
+    if (email.ativo || testar === 'email') {
+      if (!/^[a-z0-9.-]{1,253}$/i.test(email.servidor)) return erro('Informe o servidor SMTP, como smtp.office365.com.');
+      if (!Number.isInteger(email.porta) || email.porta < 1 || email.porta > 65535) return erro('Porta do e-mail inválida.');
+      if (!['starttls', 'tls', 'nenhuma'].includes(email.seguranca)) return erro('Escolha a criptografia do e-mail.');
+      if (email.usuario && email.seguranca === 'nenhuma') return erro('Com usuário e senha, use STARTTLS ou TLS: sem criptografia a senha iria aberta pela rede.');
+      if (email.usuario && !email.senha) return erro('Informe a senha do e-mail.');
+      if (!A.emailValido(email.de)) return erro('Remetente inválido.');
+      const para = email.para.split(', ').filter(Boolean);
+      if (!para.length || para.length > 20) return erro('Informe de 1 a 20 destinatários.');
+      const ruim = para.find(p => !A.emailValido(p)); if (ruim) return erro(`Destinatário inválido: ${ruim}`);
+    }
+    // Teams
+    const urlTeams = (f.get('teamsUrl') || '').trim();
+    if (urlTeams && !A.urlTeamsValida(urlTeams)) return erro('Endereço do webhook do Teams inválido. Ele começa com https:// e é da Microsoft (logic.azure.com ou powerplatform.com).');
+    const teams = { ativo: form.teamsAtivo === '1', url: urlTeams ? db.cifrar(urlTeams) : ant.teams?.url };
+    if ((teams.ativo || testar === 'teams') && !teams.url) return erro('Cole o endereço do webhook do Teams.');
+    // Telegram
+    const tokenTg = (f.get('telegramToken') || '').trim();
+    if (tokenTg && !A.tokenTelegramValido(tokenTg)) return erro('Token do bot do Telegram inválido. Ele tem o formato 123456789:AAH...');
+    const telegram = { ativo: form.telegramAtivo === '1', token: tokenTg ? db.cifrar(tokenTg) : ant.telegram?.token, chat: form.telegramChat.slice(0, 40) };
+    if (telegram.ativo || testar === 'telegram') {
+      if (!telegram.token) return erro('Informe o token do bot do Telegram.');
+      if (!A.chatTelegramValido(telegram.chat)) return erro('Chat do Telegram inválido. Use o número (grupo começa com -) ou @nome_do_canal.');
+    }
+    db.preferencias.avisos = { ...ant, minimo, manuais: form.manuais === '1', atrasadas: form.atrasadas === '1', endereco, email, teams, telegram, desde: ant.desde || new Date().toISOString(), estado: ant.estado || {} };
+    await db.salvarPreferencias();
+    const ligados = Object.keys(NOME_CANAL).filter(k => db.preferencias.avisos[k].ativo).map(k => NOME_CANAL[k]);
+    db.auditar(s.u.login, 'avisos_configurados', `Canais: ${ligados.join(', ') || 'nenhum'}; falhas novas a partir de ${minimo}`, ip);
+    if (testar) {
+      await avisar({ titulo: 'Sonda: aviso de teste', linhas: ['Se esta mensagem chegou, os avisos da Sonda estão funcionando por aqui.', `Enviado por ${s.u.nome}.`], link: endereco ? `${endereco}/avisos` : '' }, testar);
+      const r = db.preferencias.avisos.estado[testar];
+      db.auditar(s.u.login, 'aviso_teste', `${NOME_CANAL[testar]}: ${r.ok ? 'enviado' : r.detalhe}`, ip);
+      return r.ok ? tela({ aviso: `Aviso de teste enviado por ${NOME_CANAL[testar]}. Confira se chegou.` }) : tela({ erro: `${NOME_CANAL[testar]}: ${r.detalhe}` }, 502);
+    }
+    return tela({ aviso: 'Avisos salvos.' });
+  }
+
   if (caminho === '/configuracoes') {
     if (!f) return responder(res, 200, P.telaConfiguracoes(c));
     const antes = db.preferencias.empresa;
@@ -549,10 +708,13 @@ if (D) {
   });
   setTimeout(() => D.rotina().catch(e => console.error('Rotina de endereço:', e.message)), 60e3).unref();
   setInterval(() => D.rotina().catch(e => console.error('Rotina de endereço:', e.message)), 6 * 3600e3).unref();
-} else {
-  // Falta o dominio.js: a versão veio de um atualizador antigo. Completa e reinicia.
-  atu.completarArquivos().then(ok => { if (ok && atu.rodandoComInicializador()) process.exit(REINICIAR); }, e => console.error('Não consegui completar a atualização:', e.message));
 }
+if (!D || !A) {
+  // Falta um arquivo novo (dominio.js, avisos.js): a versão veio de um atualizador antigo. Completa e reinicia.
+  atu.completarArquivos().then(ok => { if (ok && atu.rodandoComInicializador() && !emAndamento.size) process.exit(REINICIAR); }, e => console.error('Não consegui completar a atualização:', e.message));
+}
+// Agenda das varreduras: o intervalo só muda nos testes.
+setInterval(() => { try { verificarAgenda(); } catch (e) { console.error('Agenda:', e.message); } }, Number(process.env.SONDA_AGENDA_INTERVALO) || 30e3).unref();
 atu.carregarNotas();
 setTimeout(atu.verificar, 5000); setInterval(atu.verificar, 30 * 60e3).unref();
 atualizarIpsCloudflare(); setInterval(atualizarIpsCloudflare, 24 * 3600e3).unref();

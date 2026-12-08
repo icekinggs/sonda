@@ -142,6 +142,18 @@ Depois, libere a porta nova no firewall: `sudo ufw allow 443/tcp`, ou `sudo fire
 
 > **Instalado antes da versão 1.6.0?** Portas abaixo de 1024 precisam de uma permissão que os instaladores antigos só davam se a porta já era baixa. Na pasta do repositório, rode uma vez `git pull && sudo ./instalar-linux.sh`. Usuários, sistemas e histórico ficam.
 
+## Varredura agendada e avisos
+
+**Agendar:** em **Sistemas → Editar**, na parte **Varredura agendada**, escolha todo dia, toda semana ou todo mês e o horário (hora do servidor). A varredura usa o login automático do sistema, se houver. A lista de sistemas mostra a próxima. Se a Sonda estiver desligada na hora marcada, ela roda assim que voltar.
+
+**Avisos:** em **Avisos**, ligue um ou mais canais e clique em **Salvar e enviar teste** para conferir:
+
+- **E-mail:** servidor SMTP, porta e criptografia (no Microsoft 365: `smtp.office365.com`, porta 587, STARTTLS, e a conta precisa ter o "SMTP autenticado" ligado). Servidor interno sem senha também funciona.
+- **Teams:** no canal, **··· → Fluxos de trabalho → "Enviar alertas de webhook para um canal"**, e cole o endereço gerado.
+- **Telegram:** crie um bot com o `@BotFather`, coloque-o no grupo e informe o token e o número do chat.
+
+A Sonda avisa quando uma varredura encontra **falha nova** (a partir da gravidade escolhida), quando uma **varredura agendada não consegue testar** (sistema fora do ar, por exemplo) e, toda segunda às 8h, as **falhas atrasadas**. Senhas e tokens ficam cifrados.
+
 ## Usar o certificado da empresa
 
 Para um certificado emitido pela CA da própria empresa (o que a tela Endereço e HTTPS não gera):

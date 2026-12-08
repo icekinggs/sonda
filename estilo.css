@@ -2593,3 +2593,17 @@ html.tema-escuro .novidades-fundo { background: rgba(0, 0, 0, 0.6); }
 .lista-corrigidas .icone--neutro { color: var(--texto-3); }
 .lista-corrigidas .icone--alerta { color: var(--aviso-texto); }
 .formulario-linha--porta { grid-template-columns: minmax(0, 12rem) auto; justify-content: start; }
+
+/* Agenda (cadastro do sistema) e avisos */
+@supports selector(:has(a)) {
+  .form-sistema .so-agenda { display: none; }
+  .form-sistema:has(#agenda-freq option[value="diaria"]:checked) .so-agenda:not(.so-semanal, .so-mensal),
+  .form-sistema:has(#agenda-freq option[value="semanal"]:checked) .so-agenda:not(.so-mensal),
+  .form-sistema:has(#agenda-freq option[value="mensal"]:checked) .so-agenda:not(.so-semanal) { display: grid; gap: var(--e-4); }
+}
+.so-semanal, .so-mensal { max-width: 16rem; }
+.agenda-proxima { display: inline-flex; align-items: flex-start; gap: var(--e-1); font-size: var(--t-12); color: var(--texto-2); }
+.agenda-proxima .icone { margin-top: 0.15em; flex: none; }
+.canal-aviso + .canal-aviso, .form-avisos > .canal-aviso:not(:first-of-type) { padding-top: var(--e-6); border-top: 1px solid var(--borda); }
+.canal-aviso .formulario-acoes { margin-top: 0; }
+.estado-aviso { display: flex; align-items: center; gap: var(--e-1); }

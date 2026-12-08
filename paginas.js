@@ -21,6 +21,7 @@ const ACOES = {
   usuario_criado: 'Criou usuário', usuario_alterado: 'Alterou usuário', senha_redefinida: 'Redefiniu senha', senha_trocada: 'Trocou a própria senha',
   falha_tratada: 'Tratou falha', atualizacao_config: 'Configurou atualização', atualizacao_aplicada: 'Atualizou o sistema', config_alterada: 'Alterou configurações',
   endereco_configurado: 'Configurou endereço e HTTPS', dns_apontado: 'Apontou o nome no DNS', certificado_instalado: 'Instalou certificado HTTPS', certificado_falhou: 'Certificado HTTPS falhou', porta_alterada: 'Mudou a porta',
+  avisos_configurados: 'Configurou avisos', aviso_falhou: 'Aviso não enviado', aviso_teste: 'Enviou aviso de teste',
 };
 const GRUPOS_AUDITORIA = {
   acessos: ['Acessos', ['login', 'login_falhou', 'sair', 'senha_trocada', 'instalar']],
@@ -29,9 +30,10 @@ const GRUPOS_AUDITORIA = {
   usuarios: ['Usuários', ['usuario_criado', 'usuario_alterado', 'senha_redefinida']],
   atualizacoes: ['Atualizações', ['atualizacao_config', 'atualizacao_aplicada']],
   configuracoes: ['Configurações', ['config_alterada']],
+  avisos: ['Avisos', ['avisos_configurados', 'aviso_teste', 'aviso_falhou']],
   endereco: ['Endereço e HTTPS', ['endereco_configurado', 'dns_apontado', 'certificado_instalado', 'certificado_falhou', 'porta_alterada']],
 };
-const RISCO = ['login_falhou', 'varredura_recusada', 'certificado_falhou'];
+const RISCO = ['login_falhou', 'varredura_recusada', 'certificado_falhou', 'aviso_falhou'];
 const curto = sha => sha ? sha.slice(0, 7) : 'desenvolvimento';
 const plural = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
 const semProtocolo = u => String(u || '').replace(/^https?:\/\//, '');
@@ -78,6 +80,7 @@ const P = {
   entrar: '<path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><path d="m10 17 5-5-5-5"/><path d="M15 12H3"/>',
   relogio: '<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>',
   ajustes: '<path d="M20 7h-9"/><path d="M14 17H5"/><circle cx="17" cy="17" r="3"/><circle cx="7" cy="7" r="3"/>',
+  sino: '<path d="M10.268 21a2 2 0 0 0 3.464 0"/><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"/>',
   baixar: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/>',
 };
 const ic = (nome, extra = '') => `<svg class="icone${extra ? ' ' + extra : ''}" viewBox="0 0 24 24" aria-hidden="true" focusable="false">${P[nome]}</svg>`;
@@ -168,7 +171,41 @@ function foraDoPrazo(v) {
   const hist = historicoAte(v);
   return agrupar(abertos(v)).filter(g => { const p = prazoDe(g.info.sev, abertaDesde(hist, v, g.id)); return p && p.dias < 0; }).length;
 }
-const textoPrazo = p => p.dias < 0 ? `atrasada há ${plural(-p.dias, 'dia', 'dias')}` : p.dias === 0 ? 'vence hoje' : `faltam ${plural(p.dias, 'dia', 'dias')}`;
+// ---------- Agenda e avisos ----------
+export const DIAS_SEMANA = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
+// Próxima execução depois de "depois", na hora local do servidor. agenda: { freq: diaria|semanal|mensal, hora: 'HH:MM', dia }
+export function proximaExecucao(a, depois) {
+  const [h, m] = a.hora.split(':').map(Number);
+  const d = new Date(depois); d.setHours(h, m, 0, 0);
+  if (a.freq === 'semanal') { d.setDate(d.getDate() + ((a.dia - d.getDay() + 7) % 7)); if (d <= depois) d.setDate(d.getDate() + 7); }
+  else if (a.freq === 'mensal') { d.setDate(a.dia); if (d <= depois) { d.setDate(1); d.setMonth(d.getMonth() + 1); d.setDate(a.dia); } }
+  else if (d <= depois) d.setDate(d.getDate() + 1);
+  return d;
+}
+export const proximaDoSistema = s => s.agenda ? proximaExecucao(s.agenda, new Date(s.agenda.ultima || s.agenda.desde)) : null;
+export const descricaoAgenda = a => `${a.freq === 'diaria' ? 'todo dia' : a.freq === 'semanal' ? (a.dia === 0 || a.dia === 6 ? 'todo ' : 'toda ') + DIAS_SEMANA[a.dia] : `todo dia ${a.dia}`}, ${a.hora}`;
+const rotuloSev = sev => ROTULO[sev] || sev;
+// Falhas novas da varredura em relação à concluída anterior do mesmo sistema (sem as desconsideradas).
+export function novasDaVarredura(v, minimo = 'baixa') {
+  const anterior = historicoAte(v).find(x => x.id !== v.id);
+  const antes = new Set((anterior?.achados || []).map(a => a.id));
+  return agrupar(abertos(v)).filter(g => !antes.has(g.id) && NIVEL[g.info.sev] >= NIVEL[minimo])
+    .map(g => ({ sev: rotuloSev(g.info.sev), titulo: g.info.titulo, paginas: new Set(g.itens.map(i => i.url)).size }));
+}
+// Falhas atrasadas na varredura mais recente de cada sistema.
+export function atrasadasPorSistema(sistemas) {
+  const r = [];
+  for (const s of sistemas) {
+    const v = [...todasVarreduras.values()].filter(x => x.sistemaId === s.id && x.situacao === 'concluída').sort((a, b) => b.inicio.localeCompare(a.inicio))[0];
+    if (!v) continue;
+    const hist = historicoAte(v);
+    const itens = agrupar(abertos(v)).map(g => ({ g, p: prazoDe(g.info.sev, abertaDesde(hist, v, g.id)) })).filter(x => x.p && x.p.dias < 0)
+      .map(({ g, p }) => ({ sev: rotuloSev(g.info.sev), titulo: g.info.titulo, dias: -p.dias }));
+    if (itens.length) r.push({ sistema: s.nome, varredura: v.id, itens });
+  }
+  return r;
+}
+const textoPrazo = p =>p.dias < 0 ? `atrasada há ${plural(-p.dias, 'dia', 'dias')}` : p.dias === 0 ? 'vence hoje' : `faltam ${plural(p.dias, 'dia', 'dias')}`;
 
 const soma4 = n => SEV4.reduce((t, k) => t + n[k], 0);
 const piorSev = n => SEVERIDADES.find(k => n[k] > 0);
@@ -211,7 +248,7 @@ function navegacao(u, ativo, rodando, sufixo) {
   const item = (href, icone, texto, chave, extra = '') => `<li><a class="nav-item" href="${href}"${chave === ativo ? ' aria-current="page"' : ''}>${ic(icone)}<span>${texto}</span>${extra}</a></li>`;
   const contador = rodando ? `<span class="nav-contador" title="Varreduras rodando agora"><span class="pulso" aria-hidden="true"></span>${rodando}<span class="visualmente-oculto"> rodando</span></span>` : '';
   return `<nav class="nav-principal" aria-label="Principal${sufixo ? ' (celular)' : ''}"><div class="nav-grupo"><ul class="nav-grupo">${item('/', 'painel', 'Visão geral', 'visao')}${item('/varreduras', 'varredura', 'Varreduras', 'varreduras', contador)}</ul></div>${u.papel === 'admin'
-    ? `<div class="nav-grupo"><p class="nav-grupo-titulo" id="nav-admin${sufixo}">Administração</p><ul class="nav-grupo" aria-labelledby="nav-admin${sufixo}">${item('/sistemas', 'sistemas', 'Sistemas', 'sistemas')}${item('/usuarios', 'usuarios', 'Usuários', 'usuarios')}${item('/auditoria', 'auditoria', 'Auditoria', 'auditoria')}${item('/atualizacoes', 'atualizar', 'Atualizações', 'atualizacoes')}${item('/endereco', 'globo', 'Endereço e HTTPS', 'endereco')}${item('/configuracoes', 'ajustes', 'Configurações', 'configuracoes')}</ul></div>` : ''}</nav>`;
+    ? `<div class="nav-grupo"><p class="nav-grupo-titulo" id="nav-admin${sufixo}">Administração</p><ul class="nav-grupo" aria-labelledby="nav-admin${sufixo}">${item('/sistemas', 'sistemas', 'Sistemas', 'sistemas')}${item('/usuarios', 'usuarios', 'Usuários', 'usuarios')}${item('/auditoria', 'auditoria', 'Auditoria', 'auditoria')}${item('/atualizacoes', 'atualizar', 'Atualizações', 'atualizacoes')}${item('/avisos', 'sino', 'Avisos', 'avisos')}${item('/endereco', 'globo', 'Endereço e HTTPS', 'endereco')}${item('/configuracoes', 'ajustes', 'Configurações', 'configuracoes')}</ul></div>` : ''}</nav>`;
 }
 
 export function layout(titulo, corpo, c = {}, { ativo = '', refresh = 0 } = {}) {
@@ -786,7 +823,7 @@ export function telaSistemas(c, sistemas, nomes, lista) {
   <td class="celula-topo"><div class="celula-principal"><span class="nome">${esc(s.nome)}</span><span class="endereco">${esc(semProtocolo(s.url))}</span>${s.obs ? `<span class="minimo texto-3">${esc(s.obs)}</span>` : ''}</div></td>
   <td data-rotulo="Login">${s.login ? `<div class="celula-principal"><span>automático</span><span class="endereco">${esc(s.login.usuario)}</span>${formBotao(c, `/sistemas/${s.id}/testar`, `${ic('entrar')}Testar login`, 'botao botao--link pequeno')}</div>` : '<span class="texto-3">—</span>'}</td>
   <td data-rotulo="Certificado" class="sem-quebra">${s.inseguro ? '<span class="selo selo--contorno">interno aceito</span>' : 'exige válido'}</td>
-  <td data-rotulo="Última varredura">${!ultima ? '<span class="texto-3">nunca</span>' : ultima.situacao === 'concluída' ? quando(ultima.inicio) : `<span>${selo(ultima.situacao)}<span class="situacao-detalhe">${ultima.situacao === 'rodando' ? relativa(ultima.inicio) : `${diaMes(ultima.inicio)} ${hora(ultima.inicio)}`}</span></span>`}</td>
+  <td data-rotulo="Última varredura"><div class="celula-principal">${!ultima ? '<span class="texto-3">nunca</span>' : ultima.situacao === 'concluída' ? quando(ultima.inicio) : `<span>${selo(ultima.situacao)}<span class="situacao-detalhe">${ultima.situacao === 'rodando' ? relativa(ultima.inicio) : `${diaMes(ultima.inicio)} ${hora(ultima.inicio)}`}</span></span>`}${s.agenda ? (p => `<span class="agenda-proxima">${ic('relogio', 'icone--14')}<span>${descricaoAgenda(s.agenda)}<span class="texto-3"> · próxima ${diaMes(p)} ${hora(p)}</span></span></span>`)(proximaDoSistema(s).toISOString()) : ''}</div></td>
   <td data-rotulo="Risco atual">${pior ? gravidade(pior) : `<span class="texto-3 pequeno">${conc ? 'nenhuma falha' : '—'}</span>`}</td>
   <td class="coluna-opcional" data-rotulo="Cadastrado"><div class="data"><span class="sem-quebra">${esc(nomes[s.criadoPor] || '—')}</span><span class="data-completa">${s.criadoEm ? fmt(s.criadoEm, { day: '2-digit', month: '2-digit', year: 'numeric' }) : ''}</span></div></td>
   <td class="acoes-linha"><div class="acoes"><a class="botao botao--secundario botao--pequeno" href="/sistemas/${s.id}">${ic('lapis')}Editar</a>${confirmar(c, `/sistemas/${s.id}/remover`, `${ic('lixo')}<span class="so-movel">Remover</span>`, `<strong>Remover ${esc(s.nome)}?</strong> Ninguém mais poderá iniciar varreduras nele. Os relatórios antigos continuam no histórico.`, 'Remover sistema', 'botao botao--fantasma botao--pequeno', `Remover ${s.nome}`)}</div></td>
@@ -801,11 +838,30 @@ ${sistemas.length ? `<div class="tabela-envoltorio"><table class="tabela tabela-
 </table></div>` : `<div class="vazio"><span class="vazio-icone">${ic('sistemas')}</span><h2 class="vazio-titulo">Nenhum sistema cadastrado</h2><p class="vazio-texto">Cadastre o endereço de cada sistema da empresa, por exemplo https://homologacao.empresa.com.br/portal. A varredura fica presa a esse caminho.</p><div class="acoes">${novo}</div></div>`}`, c, { ativo: 'sistemas' });
 }
 
+function campoAgenda(a) {
+  const sel = (id, nome, rotulo, opcoes, atual) => `<div class="campo"><label class="campo-rotulo" for="${id}">${rotulo}</label><span class="selecao"><select class="entrada" id="${id}" name="${nome}">${opcoes.map(([v, t]) => `<option value="${v}"${String(atual) === String(v) ? ' selected' : ''}>${t}</option>`).join('')}</select>${ic('baixo')}</span></div>`;
+  return `<fieldset class="formulario-grupo" aria-describedby="agenda-nota">
+    <legend class="visualmente-oculto">Varredura agendada</legend>
+    <p class="formulario-grupo-titulo" aria-hidden="true">Varredura agendada ${opcional}</p>
+    <div class="duas-colunas">
+      ${sel('agenda-freq', 'agendaFreq', 'Repetir', [['', 'Não agendar'], ['diaria', 'Todo dia'], ['semanal', 'Toda semana'], ['mensal', 'Todo mês']], a.freq || '')}
+      <div class="so-agenda">${campo('agenda-hora', 'Horário', `<input class="entrada num" name="agendaHora" type="time" value="${esc(a.hora || '02:00')}">`)}</div>
+    </div>
+    <div class="so-agenda so-semanal">${sel('agenda-dia-semana', 'agendaDiaSemana', 'Dia da semana', DIAS_SEMANA.map((d, i) => [i, d[0].toUpperCase() + d.slice(1)]), a.freq === 'semanal' ? a.dia : 1)}</div>
+    <div class="so-agenda so-mensal">${campo('agenda-dia-mes', 'Dia do mês', `<input class="entrada num" name="agendaDiaMes" type="number" min="1" max="28" value="${esc(a.freq === 'mensal' ? a.dia : 1)}">`, { dica: 'De 1 a 28, para existir em todos os meses.' })}</div>
+    <div class="so-agenda"><div class="duas-colunas">
+      ${campo('agenda-max', 'Páginas, no máximo', `<input class="entrada num" name="agendaMax" type="number" min="1" max="500" value="${esc(a.max || 80)}">`)}
+      <label class="caixa-selecao"><input type="checkbox" name="agendaPost" value="1"${a.post ? ' checked' : ''}><span class="caixa-selecao-texto">Testar formulários (POST)</span><span class="campo-dica">Pode gravar dados de teste no sistema.</span></label>
+    </div></div>
+    <p class="campo-dica" id="agenda-nota">Na hora do servidor da Sonda (agora são ${hora(new Date().toISOString())}). Usa o login automático, se houver. Falhas novas e erros são avisados pelos canais da tela Avisos.</p>
+  </fieldset>`;
+}
+
 export function telaSistemaForm(c, s = {}) {
   const editar = !!s.id;
   return layout(editar ? 'Editar sistema' : 'Cadastrar sistema', `${cabecalho(editar ? esc(s.nome) : 'Cadastrar sistema', { sobre: migalha('/sistemas', 'Sistemas', editar ? 'Editar' : 'Novo') })}${avisos(c)}
 <div class="grade-lateral grade-lateral--larga">
-<form class="formulario" method="post" action="${editar ? `/sistemas/${s.id}` : '/sistemas'}">${campoCsrf(c)}
+<form class="formulario form-sistema" method="post" action="${editar ? `/sistemas/${s.id}` : '/sistemas'}">${campoCsrf(c)}
   ${campo('campo-nome', 'Nome', `<input class="entrada" name="nome" type="text" maxlength="80" placeholder="Ex.: Portal do Cliente (homologação)" required value="${esc(s.nome)}">`)}
   ${campo('campo-url', 'Endereço do sistema', `<input class="entrada entrada--mono" name="url" type="url" maxlength="300" placeholder="https://homologacao.empresa.com.br/sistema" required spellcheck="false" autocapitalize="none" inputmode="url" value="${esc(s.url)}">`, { dica: 'A varredura não sai deste caminho.' })}
   <label class="caixa-selecao"><input type="checkbox" name="inseguro" value="1" aria-describedby="cert-dica"${s.inseguro ? ' checked' : ''}><span class="caixa-selecao-texto">Aceitar certificado interno</span><span class="campo-dica" id="cert-dica">Marque se o sistema usa certificado emitido pela CA da própria empresa ou autoassinado. Sem isso, a varredura para em erro de certificado.</span></label>
@@ -820,6 +876,7 @@ export function telaSistemaForm(c, s = {}) {
     </div>
     <p class="alerta alerta--info alerta--sem-margem" id="login-nota">${ic('info')}<span>Use um usuário criado só para testes. A senha fica cifrada no servidor e nunca volta para a tela.</span></p>
   </fieldset>
+  ${campoAgenda(s.agenda || {})}
   <div class="formulario-acoes">
     <button class="botao botao--primario" type="submit">${editar ? 'Salvar alterações' : 'Cadastrar sistema'}</button>
     <a class="botao botao--fantasma" href="/sistemas">Cancelar</a>
@@ -945,6 +1002,76 @@ export const telaConfiguracoes = c => layout('Configurações', `${cabecalho('Co
   </form>
   <aside class="prosa pequeno"><h2 class="lado-titulo">Onde aparece</h2><p>No menu lateral, abaixo de "sonda"; no rodapé das telas de entrada; e no topo do relatório impresso ou salvo em PDF.</p><h2 class="lado-titulo mt-4">Prazos</h2><p>Falha em correção continua contando no prazo. Falso positivo e risco aceito não têm prazo.</p><p>As mudanças ficam registradas na auditoria.</p></aside>
 </div>`, c, { ativo: 'configuracoes' });
+
+// ---------- Avisos ----------
+export function telaAvisos(c, { av = {}, sugestao = '' }) {
+  const f = c.form || null;
+  const val = (campoForm, salvo) => esc(f ? f[campoForm] ?? '' : salvo ?? '');
+  const marcado = (campoForm, salvo) => (f ? f[campoForm] === '1' : !!salvo) ? ' checked' : '';
+  const e = av.email || {}; const t = av.teams || {}; const g = av.telegram || {};
+  const sel = (id, nome, rotulo, opcoes, atual) => `<div class="campo"><label class="campo-rotulo" for="${id}">${rotulo}</label><span class="selecao"><select class="entrada" id="${id}" name="${nome}">${opcoes.map(([v, x]) => `<option value="${v}"${atual === v ? ' selected' : ''}>${x}</option>`).join('')}</select>${ic('baixo')}</span></div>`;
+  const estado = canal => {
+    const x = av.estado?.[canal]; if (!x) return '';
+    return x.ok ? `<p class="pequeno texto-sucesso estado-aviso">${ic('check', 'icone--14')}Último envio deu certo ${relativa(x.em)}.</p>`
+      : alerta('erro', `<strong>O último envio falhou</strong> (${relativa(x.em)}): ${esc(x.detalhe)}`);
+  };
+  const testar = canal => `<div class="formulario-acoes"><button class="botao botao--secundario botao--pequeno" type="submit" name="testar" value="${canal}">${ic('sino')}Salvar e enviar teste</button></div>`;
+  const salvo = '••••••••  (salvo)';
+  const grupo = (id, titulo, corpo) => `<fieldset class="formulario-grupo canal-aviso" aria-labelledby="${id}"><legend class="visualmente-oculto">${titulo}</legend><h2 class="secao-titulo" id="${id}" aria-hidden="true">${titulo}</h2>${corpo}</fieldset>`;
+  return layout('Avisos', `${cabecalho('Avisos', { sub: 'Quem fica sabendo quando a Sonda encontra falha nova, quando uma varredura agendada falha e quando um prazo vence.' })}${avisos(c)}
+<div class="grade-lateral grade-lateral--larga">
+<form class="formulario form-avisos" method="post" action="/avisos">${campoCsrf(c)}
+  <button class="visualmente-oculto" type="submit" tabindex="-1" aria-hidden="true">Salvar</button>
+  ${grupo('t-quando', 'Quando avisar', `
+  ${sel('avisos-minimo', 'minimo', 'Avisar falhas novas a partir de', SEV4.map(k => [k, `${ROTULO[k]}${k === 'baixa' ? ' (todas)' : ' ou mais grave'}`]), f ? f.minimo : av.minimo || 'alta')}
+  <label class="caixa-selecao"><input type="checkbox" name="manuais" value="1"${marcado('manuais', av.manuais)}><span class="caixa-selecao-texto">Avisar também nas varreduras iniciadas à mão</span><span class="campo-dica">Sem isso, só as agendadas avisam.</span></label>
+  <label class="caixa-selecao"><input type="checkbox" name="atrasadas" value="1"${marcado('atrasadas', av.atrasadas ?? true)}><span class="caixa-selecao-texto">Resumo semanal das falhas atrasadas</span><span class="campo-dica">Toda segunda às 8h (hora do servidor), se alguma falha passou do prazo.</span></label>
+  ${campo('avisos-endereco', 'Endereço da Sonda nos links', `<input class="entrada entrada--mono" name="endereco" type="url" maxlength="200" spellcheck="false" autocapitalize="none" value="${val('endereco', av.endereco || sugestao)}">`, { dica: 'Cada aviso traz o link do relatório. Varredura agendada que falha sempre avisa.' })}`)}
+
+  ${grupo('t-email', 'E-mail', `
+  <label class="caixa-selecao"><input type="checkbox" name="emailAtivo" value="1"${marcado('emailAtivo', e.ativo)}><span class="caixa-selecao-texto">Enviar por e-mail</span></label>
+  <div class="duas-colunas">
+    ${campo('smtp-servidor', 'Servidor SMTP', `<input class="entrada entrada--mono" name="smtpServidor" type="text" maxlength="200" spellcheck="false" autocapitalize="none" placeholder="smtp.office365.com" value="${val('smtpServidor', e.servidor)}">`)}
+    ${campo('smtp-porta', 'Porta', `<input class="entrada num" name="smtpPorta" type="number" min="1" max="65535" value="${val('smtpPorta', e.porta || 587)}">`)}
+  </div>
+  ${sel('smtp-seguranca', 'smtpSeguranca', 'Criptografia', [['starttls', 'STARTTLS (normalmente porta 587)'], ['tls', 'TLS direto (normalmente porta 465)'], ['nenhuma', 'Nenhuma (só servidor interno, sem senha)']], f ? f.smtpSeguranca : e.seguranca || 'starttls')}
+  <div class="duas-colunas">
+    ${campo('smtp-usuario', 'Usuário', `<input class="entrada" name="smtpUsuario" type="text" maxlength="200" autocomplete="off" autocapitalize="none" spellcheck="false" value="${val('smtpUsuario', e.usuario)}">`, { opc: true })}
+    ${campo('smtp-senha', 'Senha', `<input class="entrada" name="smtpSenha" type="password" maxlength="200" autocomplete="new-password"${e.senha ? ` placeholder="${salvo}"` : ''}>`, { opc: true })}
+  </div>
+  ${campo('smtp-de', 'Remetente', `<input class="entrada" name="smtpDe" type="email" maxlength="200" placeholder="sonda@empresa.com.br" value="${val('smtpDe', e.de)}">`)}
+  ${campo('smtp-para', 'Destinatários', `<input class="entrada" name="smtpPara" type="text" maxlength="1000" placeholder="ti@empresa.com.br, seguranca@empresa.com.br" value="${val('smtpPara', e.para)}">`, { dica: 'Separados por vírgula. Até 20.' })}
+  <label class="caixa-selecao"><input type="checkbox" name="smtpInseguro" value="1"${marcado('smtpInseguro', e.inseguro)}><span class="caixa-selecao-texto">Aceitar certificado interno</span><span class="campo-dica">Se o servidor de e-mail usa certificado da própria empresa.</span></label>
+  ${estado('email')}${testar('email')}`)}
+
+  ${grupo('t-teams', 'Microsoft Teams', `
+  <label class="caixa-selecao"><input type="checkbox" name="teamsAtivo" value="1"${marcado('teamsAtivo', t.ativo)}><span class="caixa-selecao-texto">Enviar para um canal do Teams</span></label>
+  ${campo('teams-url', 'Endereço do webhook', `<input class="entrada entrada--mono" name="teamsUrl" type="password" maxlength="1000" autocomplete="off"${t.url ? ` placeholder="${salvo}"` : ''}>`, { dica: 'No canal: ··· → Fluxos de trabalho → "Enviar alertas de webhook para um canal". Copie o endereço que o fluxo gera.' })}
+  ${estado('teams')}${testar('teams')}`)}
+
+  ${grupo('t-telegram', 'Telegram', `
+  <label class="caixa-selecao"><input type="checkbox" name="telegramAtivo" value="1"${marcado('telegramAtivo', g.ativo)}><span class="caixa-selecao-texto">Enviar pelo Telegram</span></label>
+  <div class="duas-colunas">
+    ${campo('telegram-token', 'Token do bot', `<input class="entrada entrada--mono" name="telegramToken" type="password" maxlength="100" autocomplete="off"${g.token ? ` placeholder="${salvo}"` : ''}>`)}
+    ${campo('telegram-chat', 'Chat', `<input class="entrada entrada--mono" name="telegramChat" type="text" maxlength="40" spellcheck="false" placeholder="-1001234567890" value="${val('telegramChat', g.chat)}">`)}
+  </div>
+  <p class="campo-dica">Crie o bot com o <span class="mono">@BotFather</span>, coloque-o no grupo e mande uma mensagem lá. O número do chat aparece em <span class="mono">api.telegram.org/bot&lt;token&gt;/getUpdates</span> (o de grupo começa com <span class="mono">-</span>). Em canal, use <span class="mono">@nome_do_canal</span> e deixe o bot como administrador.</p>
+  ${estado('telegram')}${testar('telegram')}`)}
+
+  <div class="formulario-acoes"><button class="botao botao--primario" type="submit">Salvar</button></div>
+</form>
+<aside class="prosa pequeno">
+  <h2 class="lado-titulo">O que chega</h2>
+  <p><strong>Falha nova:</strong> o sistema, as falhas que não estavam na varredura anterior e o link do relatório. Falso positivo e risco aceito não avisam.</p>
+  <p><strong>Varredura agendada que falhou:</strong> o motivo, por exemplo o sistema fora do ar.</p>
+  <p><strong>Resumo semanal:</strong> as falhas fora do prazo de cada sistema.</p>
+  <h2 class="lado-titulo mt-4">Agendar</h2>
+  <p>A agenda fica no cadastro de cada sistema, em <a href="/sistemas">Sistemas</a>.</p>
+  <h2 class="lado-titulo mt-4">Segurança</h2>
+  <p>Senha do e-mail, endereço do webhook e token do bot ficam cifrados no servidor e nunca voltam para a tela. Com "(salvo)" no campo, deixe em branco para manter. Os avisos não levam detalhes técnicos das falhas, só o título.</p>
+</aside>
+</div>`, c, { ativo: 'avisos' });
+}
 
 // ---------- 12 Atualizações · 13 Atualizando ----------
 export function telaAtualizacoes(c, { estado, config: cfg, rodando, inicializador }) {

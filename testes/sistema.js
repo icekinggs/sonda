@@ -30,7 +30,7 @@ function tar(arquivos, pasta) {
   }
   return gzipSync(Buffer.concat([...partes, Buffer.alloc(1024)]));
 }
-const ARQS = ['server.js', 'scanner.js', 'banco.js', 'paginas.js', 'atualizacao.js', 'dominio.js', 'estilo.css', 'package.json', 'fontes/ibm-plex-sans-var.woff2'];
+const ARQS = ['server.js', 'scanner.js', 'banco.js', 'paginas.js', 'atualizacao.js', 'dominio.js', 'avisos.js', 'estilo.css', 'package.json', 'fontes/ibm-plex-sans-var.woff2'];
 const codigo = Object.fromEntries(await Promise.all(ARQS.map(async f => [f, await readFile(join(RAIZ, f))])));
 const SHA_BOM = 'a'.repeat(40); const SHA_QUEBRADO = 'b'.repeat(40);
 let publicado = { sha: SHA_BOM, mensagem: 'Versão nova de teste', arquivos: codigo };
@@ -43,11 +43,19 @@ const github = http.createServer((req, res) => {
   res.writeHead(404); res.end();
 });
 await new Promise(r => github.listen(0, '127.0.0.1', r));
+// --- Telegram de mentira: guarda as mensagens ---
+const telegram = [];
+const apiTelegram = http.createServer(async (req, res) => {
+  let b = ''; for await (const p of req) b += p;
+  telegram.push({ url: req.url, ...JSON.parse(b || '{}') });
+  res.writeHead(200, { 'content-type': 'application/json' }); res.end('{"ok":true}');
+});
+await new Promise(r => apiTelegram.listen(0, '127.0.0.1', r));
 
 let saida = '';
 const subir = () => {
   const p = spawn(process.execPath, [join(RAIZ, 'iniciar.js'), '--dados', dados], {
-    stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, SONDA_API_GITHUB: `http://127.0.0.1:${github.address().port}` },
+    stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, SONDA_API_GITHUB: `http://127.0.0.1:${github.address().port}`, SONDA_API_TELEGRAM: `http://127.0.0.1:${apiTelegram.address().port}`, SONDA_AGENDA_INTERVALO: '500' },
   });
   p.stdout.on('data', d => saida += d); p.stderr.on('data', d => saida += d);
   return p;
@@ -158,6 +166,34 @@ try {
   assert.ok(linhaCf && !linhaCf.includes('203.0.113.9') && linhaCf.includes('127.0.0.1'), 'não confia em CF-Connecting-IP forjado');
   console.log('ok: IP real atrás da Cloudflare (cabeçalho forjado é ignorado)');
 
+  // --- Avisos e varredura agendada ---
+  assert.match((await admin('/avisos', { csrf, minimo: 'alta', telegramAtivo: '1', telegramToken: 'ruim', telegramChat: '1' })).html, /Token do bot do Telegram inválido/);
+  assert.match((await admin('/avisos', { csrf, minimo: 'alta', emailAtivo: '1', smtpServidor: 'smtp.empresa.com.br', smtpPorta: '25', smtpSeguranca: 'nenhuma', smtpUsuario: 'x', smtpSenha: 'y', smtpDe: 'a@empresa.com.br', smtpPara: 'b@empresa.com.br' })).html, /senha iria aberta/, 'recusa senha de e-mail sem criptografia');
+  const TOKEN_TG = '123456789:' + 'B'.repeat(35);
+  const teste = await admin('/avisos', { csrf, minimo: 'baixa', endereco: 'https://sonda.empresa.com.br', atrasadas: '1', telegramAtivo: '1', telegramToken: TOKEN_TG, telegramChat: '-1001234', testar: 'telegram' });
+  assert.match(teste.html, /Aviso de teste enviado por Telegram/);
+  assert.ok(telegram.at(-1).url === `/bot${TOKEN_TG}/sendMessage` && telegram.at(-1).text.includes('aviso de teste') && telegram.at(-1).chat_id === '-1001234', 'o teste chega no Telegram');
+  assert.ok(!(await readFile(join(dados, 'preferencias.json'), 'utf8')).includes(TOKEN_TG), 'token do bot fica cifrado');
+  const telaAv = (await admin('/avisos')).html;
+  assert.ok(!telaAv.includes(TOKEN_TG) && telaAv.includes('Último envio deu certo'), 'token não volta para a tela; mostra o último envio');
+  await admin('/sistemas', { csrf, nome: 'Busca agendada', url: site.url + 'busca' });
+  const idAg = /id="s-([0-9a-f-]{36})"/g; let m, idBusca; const telaS = (await admin('/sistemas')).html;
+  while ((m = idAg.exec(telaS))) if (telaS.slice(m.index, m.index + 400).includes('Busca agendada')) idBusca = m[1];
+  assert.match((await admin(`/sistemas/${idBusca}`, { csrf, nome: 'Busca agendada', url: site.url + 'busca', agendaFreq: 'mensal', agendaHora: '02:00', agendaDiaMes: '31', agendaMax: '10' })).html, /dia do mês precisa ser de 1 a 28/);
+  const daqui = new Date(Date.now() + 60e3); const hh = `${String(daqui.getHours()).padStart(2, '0')}:${String(daqui.getMinutes()).padStart(2, '0')}`;
+  await admin(`/sistemas/${idBusca}`, { csrf, nome: 'Busca agendada', url: site.url + 'busca', agendaFreq: 'diaria', agendaHora: hh, agendaMax: '10' });
+  assert.ok((await admin('/sistemas')).html.includes(`todo dia, ${hh}`), 'lista mostra a agenda e a próxima');
+  const agendada = async () => { for (const a of await readdir(join(dados, 'varreduras'))) { const v = JSON.parse(await readFile(join(dados, 'varreduras', a), 'utf8').catch(() => '{}')); if (v.agendada && v.sistemaId === idBusca && v.situacao === 'concluída') return v; } };
+  assert.ok(await esperar(agendada, 100000), 'a varredura agendada roda sozinha na hora marcada');
+  const vAg = await agendada();
+  assert.equal(vAg.usuarioId, 'agenda');
+  assert.ok(await esperar(() => telegram.some(t => t.text.startsWith('Busca agendada: ') && t.text.includes(`https://sonda.empresa.com.br/varreduras/${vAg.id}`)), 10000), 'avisa as falhas novas com o link do relatório');
+  assert.match((await admin(`/varreduras/${vAg.id}`)).html, /Agenda automática/, 'relatório mostra que foi a agenda');
+  await new Promise(r => setTimeout(r, 1500));
+  let rodadas = 0; for (const a of await readdir(join(dados, 'varreduras'))) if (JSON.parse(await readFile(join(dados, 'varreduras', a), 'utf8')).sistemaId === idBusca) rodadas++;
+  assert.equal(rodadas, 1, 'roda uma vez só por horário');
+  console.log('ok: avisos (Telegram) e varredura agendada');
+
   // --- Atualização com um clique ---
   const telaAtu = (await admin('/atualizacoes/verificar', { csrf })).html;
   assert.ok(telaAtu.includes('Versão nova de teste') && telaAtu.includes('Atualizar agora'), 'mostra a versão nova');
@@ -251,7 +287,7 @@ try {
 } catch (e) {
   console.error(saida.slice(-3000)); throw e;
 } finally {
-  proc.kill(); site.fechar(); github.close();
+  proc.kill(); site.fechar(); github.close(); apiTelegram.close();
   await new Promise(r => setTimeout(r, 500));
   await rm(dados, { recursive: true, force: true });
 }
