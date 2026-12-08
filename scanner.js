@@ -1,6 +1,7 @@
 // Motor de varredura: rastreia a aplicação e testa as falhas web mais comuns (OWASP Top 10).
 // Só envia payloads inofensivos: nada de DoS, nada que apague dados. Formulários POST só se pedido.
 import tls from 'node:tls';
+import net from 'node:net';
 import http from 'node:http';
 import https from 'node:https';
 import { spawn } from 'node:child_process';
@@ -106,7 +107,7 @@ function pedir(url, { method = 'GET', headers = {}, body, inseguro = false, sina
     const dados = body == null ? null : Buffer.from(String(body));
     const r = (u.protocol === 'https:' ? https : http).request(u, {
       method, rejectUnauthorized: !inseguro, timeout: 15000, signal: sinal,
-      headers: { 'user-agent': UA, ...(dados && { 'content-type': 'application/x-www-form-urlencoded', 'content-length': dados.length }), ...headers },
+      headers: { 'user-agent': UA, accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8', 'accept-language': 'pt-BR,pt;q=0.9,en;q=0.8', ...(dados && { 'content-type': 'application/x-www-form-urlencoded', 'content-length': dados.length }), ...headers },
     }, resp => {
       const partes = []; let n = 0;
       const fim = () => {
@@ -160,7 +161,8 @@ function formularios(html, base) {
 
 function conectarTls(host, port, extra = {}) {
   return new Promise(res => {
-    const s = tls.connect({ host, port, rejectUnauthorized: false, ...extra }, () => {
+    // servername = SNI: sem ele muitos servidores (IIS, CDNs) derrubam a conexão
+    const s = tls.connect({ host, port, rejectUnauthorized: false, ...(!net.isIP(host) && { servername: host }), ...extra }, () => {
       res({ autorizado: s.authorized, erro: String(s.authorizationError || ''), cert: s.getPeerCertificate() }); s.end();
     });
     s.on('error', () => res(null));
@@ -241,22 +243,26 @@ export async function varrer({ alvo, base = alvo, login = null, cabecalhos = {},
     return r;
   }
 
-  let sessao = null; let acaoLogin = null; let relogins = 0;
+  let sessao = null; let relogins = 0;
   async function entrar() {
     const pg = await seguir(login.url);
     if (!pg) return { ok: false, detalhe: 'A página de login não respondeu.' };
     const f = formularios(pg.corpo, pg.url).find(x => x.temSenha);
     if (!f) return { ok: false, detalhe: `Não achei formulário com campo de senha em ${pg.url}.` };
     if (!f.usuario) return { ok: false, detalhe: 'Achei o campo de senha, mas não o campo de usuário.' };
-    acaoLogin = f.acao;
+    const antes = new Map(pote);
     const dados = new URLSearchParams({ ...f.campos, [f.usuario]: login.usuario, [f.senha]: login.senha });
     const r = f.metodo === 'GET'
       ? await seguir(Object.assign(new URL(f.acao), { search: dados }).href)
       : await seguir(f.acao, { method: 'POST', body: dados });
     if (!r) return { ok: false, detalhe: 'O envio do login não teve resposta.' };
     if (formularios(r.corpo, r.url).some(x => x.temSenha)) return { ok: false, detalhe: 'O sistema voltou para a tela de login: usuário ou senha recusados (ou o login exige captcha/2 fatores).' };
-    if (r.status >= 400) return { ok: false, detalhe: `O login respondeu HTTP ${r.status}.` };
-    return { ok: true, detalhe: `Entrou como ${login.usuario} (campos "${f.usuario}" e "${f.senha}").` };
+    const ok = { ok: true, detalhe: `Entrou como ${login.usuario} (campos "${f.usuario}" e "${f.senha}").` };
+    if (r.status < 400) return ok;
+    // Entrou (o servidor criou/trocou cookie de sessão), mas a página seguinte quebrou: segue logado e avisa.
+    const sessaoNova = [...pote].some(([k, v]) => antes.get(k) !== v);
+    if (sessaoNova) return { ...ok, detalhe: `${ok.detalhe} Atenção: a página aberta depois do login (${new URL(r.url).pathname}) respondeu HTTP ${r.status}, um erro do próprio sistema.` };
+    return { ok: false, detalhe: `O login respondeu HTTP ${r.status} e nenhuma sessão foi criada.` };
   }
   // Se a sessão cair no meio (redireciona para o login ou 401), entra de novo e repete a requisição.
   const caiu = r => {

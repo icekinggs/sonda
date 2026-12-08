@@ -38,3 +38,10 @@ const r3 = await varrer({ alvo: s3.url + 'app/painel', base: s3.url + 'app', log
 s3.fechar();
 assert.ok(!r3.sessao.ok && /recusados/.test(r3.sessao.detalhe), 'avisa quando a senha está errada');
 console.log('ok: sistema em caminho com login automático');
+
+// Login certo, mas a página seguinte dá HTTP 500: considera logado e avisa.
+const s4 = await criarSite();
+const r4 = await varrer({ alvo: s4.url + 'app/painel', base: s4.url + 'app', login: { url: s4.url + 'app/login', usuario: 'teste500', senha: 'segredo123' }, soLogin: true });
+s4.fechar();
+assert.ok(r4.sessao.ok && /HTTP 500/.test(r4.sessao.detalhe), 'entrou mesmo com erro 500 depois do login: ' + r4.sessao.detalhe);
+console.log('ok: login com erro 500 na página seguinte');

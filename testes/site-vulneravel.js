@@ -18,12 +18,14 @@ const srv = http.createServer(async (req, res) => {
     if (req.method !== 'POST') return formLogin();
     let corpo = ''; for await (const p of req) corpo += p;
     const f = new URLSearchParams(corpo);
-    if (f.get('csrf') !== 'tok123' || f.get('usuario') !== 'teste' || f.get('senha') !== 'segredo123') { logins.errado++; return formLogin(true); }
+    if (f.get('csrf') !== 'tok123' || !['teste', 'teste500'].includes(f.get('usuario')) || f.get('senha') !== 'segredo123') { logins.errado++; return formLogin(true); }
     const t = Math.random().toString(36).slice(2); sessoes.add(t); logins.ok++;
-    res.writeHead(302, { location: '/app/painel', 'set-cookie': `sid=${t}; Path=/app; HttpOnly` }); return res.end();
+    // "teste500": entra, mas a página depois do login quebra (aconteceu num sistema real em IIS)
+    res.writeHead(302, { location: f.get('usuario') === 'teste500' ? '/app/quebrada' : '/app/painel', 'set-cookie': `sid=${t}; Path=/app; HttpOnly` }); return res.end();
   }
   if (u.pathname.startsWith('/app')) {
     if (!sessoes.has(sid)) { res.writeHead(302, { location: '/app/login' }); return res.end(); }
+    if (u.pathname === '/app/quebrada') { res.writeHead(500, { 'content-type': 'text/html' }); return res.end('Erro interno'); }
     if (u.pathname === '/app/painel') return html('<a href="/app/relatorio?mes=1">r</a><a href="/fora">fora</a><a href="/app/sair">sair</a>');
     if (u.pathname === '/app/relatorio') {
       if (!expirou) { expirou = true; sessoes.clear(); res.writeHead(302, { location: '/app/login' }); return res.end(); } // sessão expira uma vez
