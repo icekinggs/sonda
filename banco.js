@@ -29,6 +29,9 @@ export const config = {
   host: '0.0.0.0', porta: 8095, https: null, maxSimultaneas: 2,
   ...await lerJson(join(DIR, 'config.json'), {}),
 };
+// O que o administrador muda pela tela (Configurações). Separado do config.json, que é do instalador.
+export const preferencias = { empresa: '', ...await lerJson(join(DIR, 'preferencias.json'), {}) };
+export const salvarPreferencias = () => gravar(join(DIR, 'preferencias.json'), preferencias);
 
 export const usuarios = await lerJson(join(DIR, 'usuarios.json'), []);
 export const sistemas = await lerJson(join(DIR, 'sistemas.json'), []);

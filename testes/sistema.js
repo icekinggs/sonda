@@ -110,13 +110,18 @@ try {
   assert.equal((await ana('/')).local, '/conta', 'senha provisória obriga a trocar');
   const csrfAna = /name="csrf" value="([a-f0-9]+)"/.exec((await ana('/conta')).html)[1];
   assert.equal((await ana('/conta', { csrf: csrfAna, atual: senhaAna, senha: 'nova-senha-da-ana', senha2: 'nova-senha-da-ana' })).local, '/?ok=senha');
-  for (const p of ['/usuarios', '/sistemas', '/atualizacoes']) assert.equal((await ana(p)).status, 403, 'analista não acessa ' + p);
+  for (const p of ['/usuarios', '/sistemas', '/atualizacoes', '/configuracoes']) assert.equal((await ana(p)).status, 403, 'analista não acessa ' + p);
   assert.ok(!(await ana(r.local)).html.includes('/excluir'), 'analista não exclui varredura');
   assert.ok(!(await ana('/')).html.includes('Nova versão'), 'analista não vê aviso de atualização');
 
   const idAna = /action="\/usuarios\/([0-9a-f-]{36})\/ativo"/.exec((await admin('/usuarios')).html)[1];
   await admin(`/usuarios/${idAna}/ativo`, { csrf });
   assert.equal((await ana('/')).local, '/login', 'desativar derruba a sessão na hora');
+
+  // Empresa configurável pela tela
+  await admin('/configuracoes', { csrf, empresa: 'ACME <Teste>\nLtda' });
+  assert.ok((await admin('/')).html.includes('<span class="marca-empresa">ACME &#60;Teste&#62; Ltda</span>'), 'nome da empresa aparece no menu, escapado');
+  assert.ok((await readFile(join(dados, 'preferencias.json'), 'utf8')).includes('ACME'), 'empresa fica salva');
 
   const aud = (await admin('/auditoria')).html;
   for (const t of ['Instalou o sistema', 'Iniciou varredura', 'Login recusado', 'Criou usuário', 'Cadastrou sistema', 'Testou login de sistema']) assert.ok(aud.includes(t), 'auditoria registra ' + t);

@@ -2,7 +2,7 @@
 // O visual segue o projeto em sonda-interface/ (sonda.css + classes de lá).
 import { CATALOGO, SEVERIDADES } from './scanner.js';
 import { versaoAtual, temNovidade, estado as estadoAtualizacao } from './atualizacao.js';
-import { varreduras as todasVarreduras, config } from './banco.js';
+import { varreduras as todasVarreduras, config, preferencias } from './banco.js';
 
 export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const CL = { 'crítica': 'critica', 'alta': 'alta', 'média': 'media', 'baixa': 'baixa', 'info': 'info' };
@@ -17,7 +17,7 @@ const ACOES = {
   varredura_cancelada: 'Cancelou varredura', varredura_excluida: 'Excluiu varredura', varredura_recusada: 'Tentou alvo fora do escopo',
   sistema_add: 'Cadastrou sistema', sistema_alterado: 'Alterou sistema', sistema_remove: 'Removeu sistema', login_testado: 'Testou login de sistema',
   usuario_criado: 'Criou usuário', usuario_alterado: 'Alterou usuário', senha_redefinida: 'Redefiniu senha', senha_trocada: 'Trocou a própria senha',
-  atualizacao_config: 'Configurou atualização', atualizacao_aplicada: 'Atualizou o sistema',
+  atualizacao_config: 'Configurou atualização', atualizacao_aplicada: 'Atualizou o sistema', config_alterada: 'Alterou configurações',
 };
 const GRUPOS_AUDITORIA = {
   acessos: ['Acessos', ['login', 'login_falhou', 'sair', 'senha_trocada', 'instalar']],
@@ -25,6 +25,7 @@ const GRUPOS_AUDITORIA = {
   sistemas: ['Sistemas', ['sistema_add', 'sistema_alterado', 'sistema_remove', 'login_testado']],
   usuarios: ['Usuários', ['usuario_criado', 'usuario_alterado', 'senha_redefinida']],
   atualizacoes: ['Atualizações', ['atualizacao_config', 'atualizacao_aplicada']],
+  configuracoes: ['Configurações', ['config_alterada']],
 };
 const RISCO = ['login_falhou', 'varredura_recusada'];
 const curto = sha => sha ? sha.slice(0, 7) : 'desenvolvimento';
@@ -72,6 +73,7 @@ const P = {
   lapis: '<path d="M21.17 6.81a1 1 0 0 0-3.99-3.99L3.84 16.17a2 2 0 0 0-.5.83l-1.32 4.35a.5.5 0 0 0 .62.62l4.35-1.32a2 2 0 0 0 .83-.5z"/>',
   entrar: '<path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><path d="m10 17 5-5-5-5"/><path d="M15 12H3"/>',
   relogio: '<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>',
+  ajustes: '<path d="M20 7h-9"/><path d="M14 17H5"/><circle cx="17" cy="17" r="3"/><circle cx="7" cy="7" r="3"/>',
   baixar: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/>',
 };
 const ic = (nome, extra = '') => `<svg class="icone${extra ? ' ' + extra : ''}" viewBox="0 0 24 24" aria-hidden="true" focusable="false">${P[nome]}</svg>`;
@@ -174,7 +176,7 @@ function navegacao(u, ativo, rodando, sufixo) {
   const item = (href, icone, texto, chave, extra = '') => `<li><a class="nav-item" href="${href}"${chave === ativo ? ' aria-current="page"' : ''}>${ic(icone)}<span>${texto}</span>${extra}</a></li>`;
   const contador = rodando ? `<span class="nav-contador" title="Varreduras rodando agora"><span class="pulso" aria-hidden="true"></span>${rodando}<span class="visualmente-oculto"> rodando</span></span>` : '';
   return `<nav class="nav-principal" aria-label="Principal${sufixo ? ' (celular)' : ''}"><div class="nav-grupo"><ul class="nav-grupo">${item('/', 'painel', 'Visão geral', 'visao')}${item('/varreduras', 'varredura', 'Varreduras', 'varreduras', contador)}</ul></div>${u.papel === 'admin'
-    ? `<div class="nav-grupo"><p class="nav-grupo-titulo" id="nav-admin${sufixo}">Administração</p><ul class="nav-grupo" aria-labelledby="nav-admin${sufixo}">${item('/sistemas', 'sistemas', 'Sistemas', 'sistemas')}${item('/usuarios', 'usuarios', 'Usuários', 'usuarios')}${item('/auditoria', 'auditoria', 'Auditoria', 'auditoria')}${item('/atualizacoes', 'atualizar', 'Atualizações', 'atualizacoes')}</ul></div>` : ''}</nav>`;
+    ? `<div class="nav-grupo"><p class="nav-grupo-titulo" id="nav-admin${sufixo}">Administração</p><ul class="nav-grupo" aria-labelledby="nav-admin${sufixo}">${item('/sistemas', 'sistemas', 'Sistemas', 'sistemas')}${item('/usuarios', 'usuarios', 'Usuários', 'usuarios')}${item('/auditoria', 'auditoria', 'Auditoria', 'auditoria')}${item('/atualizacoes', 'atualizar', 'Atualizações', 'atualizacoes')}${item('/configuracoes', 'ajustes', 'Configurações', 'configuracoes')}</ul></div>` : ''}</nav>`;
 }
 
 export function layout(titulo, corpo, c = {}, { ativo = '', refresh = 0 } = {}) {
@@ -183,7 +185,7 @@ export function layout(titulo, corpo, c = {}, { ativo = '', refresh = 0 } = {}) 
   const rodando = [...todasVarreduras.values()].filter(v => v.situacao === 'rodando').length;
   const sairForm = `<form method="post" action="/sair">${campoCsrf(c)}<button type="submit">${ic('sair')}Sair</button></form>`;
   const pessoa = `<span class="avatar" aria-hidden="true">${esc(iniciais(u.nome))}</span><span><span class="usuario-nome">${esc(u.nome)}</span><span class="usuario-papel">${PAPEIS[u.papel]}</span></span>`;
-  const marca = empresa => `<a class="marca" href="/" aria-label="Sonda, ir para a visão geral">${MARCA}<span><span class="marca-nome">sonda</span>${empresa ? '<span class="marca-empresa">Empresa</span>' : ''}</span></a>`;
+  const marca = empresa => `<a class="marca" href="/" aria-label="Sonda, ir para a visão geral">${MARCA}<span><span class="marca-nome">sonda</span>${empresa && preferencias.empresa ? `<span class="marca-empresa">${esc(preferencias.empresa)}</span>` : ''}</span></a>`;
   const faixa = u.papel === 'admin' && ativo !== 'atualizacoes' && temNovidade()
     ? `<div class="faixa-versao" role="region" aria-label="Atualização disponível">${ic('commit')}<span class="faixa-versao-msg"><strong>Nova versão disponível:</strong> ${esc(estadoAtualizacao.ultimo.mensagem)}</span><a href="/atualizacoes">Ver e atualizar</a></div>` : '';
   return `${cabecaHtml(titulo, refresh)}
@@ -225,7 +227,7 @@ function acesso(titulo, corpo, { refresh = 0 } = {}) {
     <span class="acesso-fio" aria-hidden="true"></span>
     ${corpo}
   </main>
-  <footer class="acesso-rodape"><span>Empresa</span><span>${rodapeVersao}</span></footer>
+  <footer class="acesso-rodape"><span>${esc(preferencias.empresa)}</span><span>${rodapeVersao}</span></footer>
 </div>
 </body>
 </html>`;
@@ -257,6 +259,7 @@ export const telaInstalar = (c, arquivoToken) => acesso('Primeiro acesso', `${ma
   </ol>
   <form class="formulario formulario--compacto" method="post" action="/instalar">
     ${campo('campo-codigo', 'Código de instalação', '<input class="entrada entrada--mono" name="token" type="text" autocomplete="off" required spellcheck="false">')}
+    ${campo('campo-empresa', 'Nome da empresa', `<input class="entrada" name="empresa" type="text" autocomplete="organization" maxlength="60" placeholder="Ex.: Minha Empresa Ltda" value="${esc(c.empresa)}">`, { opc: true, dica: 'Aparece no menu, na tela de entrada e nos relatórios. Dá para mudar depois em Configurações.' })}
     ${campo('campo-nome', 'Seu nome', `<input class="entrada" name="nome" type="text" autocomplete="name" required maxlength="80" value="${esc(c.nome)}">`)}
     ${campo('campo-usuario', 'Usuário', `<input class="entrada" name="login" type="text" autocomplete="username" required pattern="[a-zA-Z0-9._-]{3,40}" autocapitalize="none" spellcheck="false" value="${esc(c.login)}">`, { dica: 'É com ele que você vai entrar. Ex.: gustavo.alves' })}
     ${campo('campo-senha', 'Senha', '<input class="entrada" name="senha" type="password" autocomplete="new-password" required minlength="12">', { dica: 'Mínimo de 12 caracteres. Uma frase curta é mais fácil de lembrar.' })}
@@ -641,7 +644,7 @@ export function telaImpressao(c, v, quem, { anterior = null, sistema = null } = 
   <div class="documento-barra"><a class="botao botao--fantasma botao--pequeno" href="/varreduras/${v.id}">${ic('esquerda')}Voltar ao relatório</a><span>Use Ctrl+P (ou ⌘P) e escolha “Salvar como PDF”. Papel A4, margens padrão.</span></div>
   <section class="folha">
 <table class="folha-moldura" role="presentation"><thead><tr><td>${doc}</td></tr></thead><tbody><tr><td>
-<p class="doc-rotulo">Relatório de varredura de segurança · Empresa</p>
+<p class="doc-rotulo">Relatório de varredura de segurança${preferencias.empresa ? ` · ${esc(preferencias.empresa)}` : ''}</p>
 <h1 class="doc-titulo">${nome}</h1>
 <p class="doc-endereco">${esc(v.alvo)}</p>
 <dl class="doc-meta">
@@ -698,7 +701,7 @@ export function telaSistemaForm(c, s = {}) {
   return layout(editar ? 'Editar sistema' : 'Cadastrar sistema', `${cabecalho(editar ? esc(s.nome) : 'Cadastrar sistema', { sobre: migalha('/sistemas', 'Sistemas', editar ? 'Editar' : 'Novo') })}${avisos(c)}
 <div class="grade-lateral grade-lateral--larga">
 <form class="formulario" method="post" action="${editar ? `/sistemas/${s.id}` : '/sistemas'}">${campoCsrf(c)}
-  ${campo('campo-nome', 'Nome', `<input class="entrada" name="nome" type="text" maxlength="80" placeholder="Ex.: Motociclo (homologação)" required value="${esc(s.nome)}">`)}
+  ${campo('campo-nome', 'Nome', `<input class="entrada" name="nome" type="text" maxlength="80" placeholder="Ex.: Portal do Cliente (homologação)" required value="${esc(s.nome)}">`)}
   ${campo('campo-url', 'Endereço do sistema', `<input class="entrada entrada--mono" name="url" type="url" maxlength="300" placeholder="https://homologacao.empresa.com.br/sistema" required spellcheck="false" autocapitalize="none" inputmode="url" value="${esc(s.url)}">`, { dica: 'A varredura não sai deste caminho.' })}
   <label class="caixa-selecao"><input type="checkbox" name="inseguro" value="1" aria-describedby="cert-dica"${s.inseguro ? ' checked' : ''}><span class="caixa-selecao-texto">Aceitar certificado interno</span><span class="campo-dica" id="cert-dica">Marque se o sistema usa certificado emitido pela CA da própria empresa ou autoassinado. Sem isso, a varredura para em erro de certificado.</span></label>
   ${campo('obs', 'Observação', `<textarea class="entrada" name="obs" rows="2" maxlength="120" placeholder="Ex.: Evitar entre 18h e 20h">${esc(s.obs)}</textarea>`, { opc: true })}
@@ -719,7 +722,7 @@ export function telaSistemaForm(c, s = {}) {
 </form>
 <aside class="prosa pequeno">
   <h2 class="lado-titulo">Como o endereço limita a varredura</h2>
-  <p>Com <span class="mono">…/motociclo</span> cadastrado, a Sonda visita <span class="mono">…/motociclo/busca</span> e <span class="mono">…/motociclo/cadastro/clientes</span>, mas nunca <span class="mono">…/portal</span> nem outro domínio, mesmo que haja links para eles.</p>
+  <p>Com <span class="mono">…/portal</span> cadastrado, a Sonda visita <span class="mono">…/portal/busca</span> e <span class="mono">…/portal/cadastro/clientes</span>, mas nunca <span class="mono">…/financeiro</span> nem outro domínio, mesmo que haja links para eles.</p>
   <p>Tentativas de começar fora desse caminho são recusadas e ficam registradas na auditoria.</p>
 </aside>
 </div>`, c, { ativo: 'sistemas' });
@@ -821,6 +824,17 @@ ${mostrados.length ? `<div class="tabela-envoltorio" tabindex="0" role="region" 
 </table></div>
 <div class="paginacao"><span>Mostrando ${Math.min(LIMITE, mostrados.length)} de ${mostrados.length} registros. O arquivo completo fica em <span class="mono">auditoria.jsonl</span>, na pasta de dados.</span><span></span></div>` : '<p class="pequeno texto-3">Nenhum registro com esse filtro.</p>'}`, c, { ativo: 'auditoria' });
 }
+
+// ---------- Configurações ----------
+export const telaConfiguracoes = c => layout('Configurações', `${cabecalho('Configurações', { sub: 'Ajustes que valem para todos que usam esta Sonda.' })}${avisos(c)}
+<div class="grade-lateral grade-lateral--larga">
+  <form class="formulario" method="post" action="/configuracoes">${campoCsrf(c)}
+    <h2 class="secao-titulo">Empresa</h2>
+    ${campo('campo-empresa', 'Nome da empresa', `<input class="entrada" name="empresa" type="text" maxlength="60" autocomplete="organization" placeholder="Ex.: Minha Empresa Ltda" value="${esc(c.empresa ?? preferencias.empresa)}">`, { opc: true, dica: 'Deixe em branco para não mostrar nome nenhum.' })}
+    <div class="formulario-acoes"><button class="botao botao--primario" type="submit">Salvar</button></div>
+  </form>
+  <aside class="prosa pequeno"><h2 class="lado-titulo">Onde aparece</h2><p>No menu lateral, abaixo de "sonda"; no rodapé das telas de entrada; e no topo do relatório impresso ou salvo em PDF.</p><p>A mudança fica registrada na auditoria.</p></aside>
+</div>`, c, { ativo: 'configuracoes' });
 
 // ---------- 12 Atualizações · 13 Atualizando ----------
 export function telaAtualizacoes(c, { estado, config: cfg, rodando, inicializador }) {

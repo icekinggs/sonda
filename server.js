@@ -70,6 +70,8 @@ async function lerForm(req) {
 }
 const senhaProvisoria = () => randomBytes(12).toString('base64url');
 const LOGIN_OK = /^[a-zA-Z0-9._-]{3,40}$/;
+// Nome da empresa: texto livre, sem quebras de linha nem caracteres de controle.
+const nomeEmpresa = t => String(t || '').replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60);
 // Endereço de sistema: http(s), sem usuário/senha, sem ?query nem #; sem barra no fim (https://host/motociclo).
 function urlSistema(texto) {
   let u; try { u = new URL((texto || '').trim()); } catch { return null; }
@@ -140,7 +142,7 @@ async function rotear(req, res) {
     if (caminho !== '/instalar') return ir(res, '/instalar');
     if (req.method !== 'POST') return responder(res, 200, P.telaInstalar({}, ARQ_TOKEN));
     const f = await lerForm(req);
-    const erro = c => responder(res, 400, P.telaInstalar({ erro: c, nome: f.get('nome'), login: f.get('login') }, ARQ_TOKEN));
+    const erro = c => responder(res, 400, P.telaInstalar({ erro: c, nome: f.get('nome'), login: f.get('login'), empresa: f.get('empresa') }, ARQ_TOKEN));
     if (bloqueado(ip)) return erro('Muitas tentativas. Espere 15 minutos.');
     const t = Buffer.from(f.get('token')?.trim() || ''); const certo = Buffer.from(tokenInstalacao);
     if (t.length !== certo.length || !timingSafeEqual(t, certo)) { errou(ip); return erro('Código de instalação incorreto.'); }
@@ -150,6 +152,7 @@ async function rotear(req, res) {
     if (f.get('senha') !== f.get('senha2')) return erro('As senhas não conferem.');
     db.usuarios.push({ id: randomUUID(), nome, login, papel: 'admin', ativo: true, trocarSenha: false, criadoEm: new Date().toISOString(), ...await db.hashSenha(f.get('senha')) });
     await db.salvarUsuarios();
+    db.preferencias.empresa = nomeEmpresa(f.get('empresa')); await db.salvarPreferencias();
     tokenInstalacao = null; await unlink(ARQ_TOKEN).catch(() => {});
     db.auditar(login, 'instalar', '', ip);
     return ir(res, '/login?ok=instalado');
@@ -238,7 +241,7 @@ async function rotear(req, res) {
   }
 
   // --- Daqui para baixo, só administrador ---
-  const admin = ['/sistemas', '/usuarios', '/auditoria', '/atualizacoes'].some(p => caminho === p || caminho.startsWith(p + '/'));
+  const admin = ['/sistemas', '/usuarios', '/auditoria', '/atualizacoes', '/configuracoes'].some(p => caminho === p || caminho.startsWith(p + '/'));
   if (admin && s.u.papel !== 'admin') return responder(res, 403, P.telaErro(c, 403, 'Só administradores acessam esta página.', 'Sua conta é de analista. Se você precisa deste acesso, fale com um administrador da Sonda.'));
 
   // --- Sistemas: o escopo do que pode ser testado ---
@@ -346,6 +349,14 @@ async function rotear(req, res) {
     }
     await db.salvarUsuarios(); db.auditar(s.u.login, 'usuario_alterado', `${alvo.login}: ${mu[2] === 'papel' ? 'papel ' + alvo.papel : alvo.ativo ? 'reativado' : 'desativado'}`, ip);
     return ir(res, '/usuarios?ok=alterado');
+  }
+
+  if (caminho === '/configuracoes') {
+    if (!f) return responder(res, 200, P.telaConfiguracoes(c));
+    const antes = db.preferencias.empresa;
+    db.preferencias.empresa = nomeEmpresa(f.get('empresa')); await db.salvarPreferencias();
+    if (antes !== db.preferencias.empresa) db.auditar(s.u.login, 'config_alterada', `Empresa: "${antes}" → "${db.preferencias.empresa}"`, ip);
+    return responder(res, 200, P.telaConfiguracoes({ ...c, aviso: 'Configurações salvas.' }));
   }
 
   if (caminho === '/auditoria' && !f) {
