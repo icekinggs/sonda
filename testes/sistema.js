@@ -65,7 +65,7 @@ await new Promise(r => apiJira.listen(0, '127.0.0.1', r));
 let saida = '';
 const subir = () => {
   const p = spawn(process.execPath, [join(RAIZ, 'iniciar.js'), '--dados', dados], {
-    stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, SONDA_API_GITHUB: `http://127.0.0.1:${github.address().port}`, SONDA_API_TELEGRAM: `http://127.0.0.1:${apiTelegram.address().port}`, SONDA_AGENDA_INTERVALO: '500', SONDA_CHAMADOS_LIVRE: '1' },
+    stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, SONDA_API_GITHUB: `http://127.0.0.1:${github.address().port}`, SONDA_API_TELEGRAM: `http://127.0.0.1:${apiTelegram.address().port}`, SONDA_AGENDA_INTERVALO: '500', SONDA_CHAMADOS_LIVRE: '1', TZ: 'UTC' },
   });
   p.stdout.on('data', d => saida += d); p.stderr.on('data', d => saida += d);
   return p;
@@ -149,6 +149,16 @@ try {
   assert.match((await admin('/configuracoes', { csrf, empresa: '', 'prazo-critica': '0', 'prazo-alta': '30', 'prazo-media': '90', 'prazo-baixa': '180' })).html, /entre 1 e 3650/, 'prazo inválido é recusado');
   await admin('/configuracoes', { csrf, empresa: '', 'prazo-critica': '3', 'prazo-alta': '30', 'prazo-media': '90', 'prazo-baixa': '180' });
   assert.equal(JSON.parse(await readFile(join(dados, 'preferencias.json'), 'utf8')).prazos['crítica'], 3, 'prazo fica salvo');
+  // Fuso: servidor em UTC (como Linux de nuvem) mostra a hora de Brasília
+  const horaBr = new Date().toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit' });
+  const telaCfg = (await admin('/configuracoes')).html;
+  assert.ok(telaCfg.includes('Automático: Brasília') && telaCfg.includes(horaBr), 'servidor em UTC usa Brasília por padrão');
+  const prazosOk = { 'prazo-critica': '3', 'prazo-alta': '30', 'prazo-media': '90', 'prazo-baixa': '180' };
+  assert.match((await admin('/configuracoes', { csrf, empresa: '', fuso: 'Europe/Paris', ...prazosOk })).html, /fuso horário da lista/, 'fuso fora da lista é recusado');
+  await admin('/configuracoes', { csrf, empresa: '', fuso: 'America/Manaus', ...prazosOk });
+  assert.ok((await admin('/configuracoes')).html.includes(new Date().toLocaleString('pt-BR', { timeZone: 'America/Manaus', hour: '2-digit', minute: '2-digit' })), 'troca o fuso na hora');
+  await admin('/configuracoes', { csrf, empresa: '', fuso: '', ...prazosOk });
+  assert.ok(!JSON.parse(await readFile(join(dados, 'preferencias.json'), 'utf8')).fuso, 'automático não grava fuso');
 
   const ana = navegador();
   await ana('/login', { login: 'ana', senha: senhaAna });

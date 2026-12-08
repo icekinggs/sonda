@@ -35,6 +35,17 @@ export const PRAZOS_PADRAO = { 'crítica': 7, 'alta': 30, 'média': 90, 'baixa':
 const prefLidas = await lerJson(join(DIR, 'preferencias.json'), {});
 export const preferencias = { empresa: '', ...prefLidas, prazos: { ...PRAZOS_PADRAO, ...prefLidas.prazos } };
 export const salvarPreferencias = () => gravar(join(DIR, 'preferencias.json'), preferencias);
+// Fuso horário das telas, dos relatórios e da agenda. Servidor em UTC (comum em Linux de nuvem): Brasília por padrão.
+export const FUSO_SERVIDOR = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+export const FUSOS = {
+  'America/Sao_Paulo': 'Brasília (UTC−3)', 'America/Noronha': 'Fernando de Noronha (UTC−2)', 'America/Manaus': 'Amazonas e Roraima (UTC−4)',
+  'America/Cuiaba': 'Mato Grosso e Mato Grosso do Sul (UTC−4)', 'America/Porto_Velho': 'Rondônia (UTC−4)', 'America/Rio_Branco': 'Acre (UTC−5)', UTC: 'UTC',
+};
+const SEM_FUSO = ['utc', 'etc/utc', 'etc/gmt', 'gmt', 'etc/universal', 'universal', 'zulu', 'etc/zulu'];
+export const fusoPadrao = () => SEM_FUSO.includes(FUSO_SERVIDOR.toLowerCase()) ? 'America/Sao_Paulo' : FUSO_SERVIDOR;
+export const fusoAtual = () => preferencias.fuso || fusoPadrao();
+export function aplicarFuso() { process.env.TZ = fusoAtual(); }
+aplicarFuso();
 
 export const usuarios = await lerJson(join(DIR, 'usuarios.json'), []);
 export const sistemas = await lerJson(join(DIR, 'sistemas.json'), []);

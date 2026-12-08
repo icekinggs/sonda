@@ -803,6 +803,12 @@ async function rotear(req, res) {
       prazos[k] = Number(f.get('prazo-' + nomeCampo));
       if (!Number.isInteger(prazos[k]) || prazos[k] < 1 || prazos[k] > 3650) return responder(res, 400, P.telaConfiguracoes({ ...c, erro: 'Cada prazo precisa ser um número inteiro de dias, entre 1 e 3650.', empresa: f.get('empresa') }));
     }
+    const fuso = f.get('fuso') || '';
+    if (fuso && !Object.hasOwn(db.FUSOS, fuso) && fuso !== db.FUSO_SERVIDOR) return responder(res, 400, P.telaConfiguracoes({ ...c, erro: 'Escolha um fuso horário da lista.', empresa: f.get('empresa') }));
+    if (fuso !== (db.preferencias.fuso || '')) {
+      if (fuso) db.preferencias.fuso = fuso; else delete db.preferencias.fuso;
+      db.aplicarFuso(); db.auditar(s.u.login, 'config_alterada', `Fuso horário: ${db.fusoAtual()}`, ip);
+    }
     Object.assign(db.preferencias.prazos, prazos);
     db.preferencias.empresa = nomeEmpresa(f.get('empresa')); await db.salvarPreferencias();
     if (prazosAntes !== JSON.stringify(db.preferencias.prazos)) db.auditar(s.u.login, 'config_alterada', `Prazos (dias): ${Object.entries(db.preferencias.prazos).map(([k, d]) => `${k} ${d}`).join(', ')}`, ip);

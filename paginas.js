@@ -2,7 +2,7 @@
 // O visual segue o projeto em sonda-interface/ (sonda.css + classes de lá).
 import { CATALOGO, SEVERIDADES } from './scanner.js';
 import { versaoAtual, temNovidade, notas as notasAtualizacao, estado as estadoAtualizacao } from './atualizacao.js';
-import { varreduras as todasVarreduras, config, preferencias, tratamentos } from './banco.js';
+import { varreduras as todasVarreduras, config, preferencias, tratamentos, FUSOS, FUSO_SERVIDOR, fusoPadrao } from './banco.js';
 // Muda a cada versão: o navegador baixa o CSS novo logo depois de atualizar (sem versão, a cada reinício).
 const INICIO = Date.now();
 
@@ -1193,6 +1193,11 @@ export const telaConfiguracoes = c => layout('Configurações', `${cabecalho('Co
   <form class="formulario" method="post" action="/configuracoes">${campoCsrf(c)}
     <h2 class="secao-titulo">Empresa</h2>
     ${campo('campo-empresa', 'Nome da empresa', `<input class="entrada" name="empresa" type="text" maxlength="60" autocomplete="organization" placeholder="Ex.: Minha Empresa Ltda" value="${esc(c.empresa ?? preferencias.empresa)}">`, { opc: true, dica: 'Deixe em branco para não mostrar nome nenhum.' })}
+    ${(() => {
+      const opcoes = [['', `Automático: ${FUSOS[fusoPadrao()] || fusoPadrao()}`], ...Object.entries(FUSOS), ...(FUSOS[FUSO_SERVIDOR] ? [] : [[FUSO_SERVIDOR, `O do servidor (${FUSO_SERVIDOR})`]])];
+      const atual = c.fuso ?? preferencias.fuso ?? '';
+      return campo('campo-fuso', 'Fuso horário', `<span class="selecao"><select class="entrada" id="campo-fuso" name="fuso">${opcoes.map(([v, t]) => `<option value="${esc(v)}"${v === atual ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select>${ic('baixo')}</span>`, { dica: `Vale para as horas das telas, dos relatórios e da agenda das varreduras. Agora: ${new Date().toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).replace(',', '')}.` });
+    })()}
     <fieldset class="formulario-grupo" aria-describedby="prazos-dica">
       <legend class="visualmente-oculto">Prazo para corrigir</legend><h2 class="secao-titulo" aria-hidden="true">Prazo para corrigir</h2>
       <div class="prazos-linha">${SEV4.map(k => campo(`prazo-${CL[k]}`, `${gravidade(k)}`, `<input class="entrada num" name="prazo-${CL[k]}" type="number" min="1" max="3650" required value="${preferencias.prazos[k]}">`)).join('')}</div>
