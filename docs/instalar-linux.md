@@ -1,0 +1,180 @@
+# Instalar a Sonda no Linux
+
+Passo a passo para instalar a Sonda num servidor Linux e deixar a equipe acessando pelo navegador.
+
+**Leva uns 10 minutos.** Os comandos abaixo são para copiar e colar no terminal do servidor.
+
+## O que você precisa
+
+- **Um Linux com systemd**: Ubuntu 20.04+, Debian 11+, RHEL/Rocky/AlmaLinux 8+ ou parecido. Pode ser x86_64 ou ARM64.
+- **Acesso com `sudo`**.
+- **Acesso à internet durante a instalação**, para baixar o Node.js, o código da Sonda e o Nuclei.
+- **Acesso do servidor aos sistemas que vão ser testados.** Se o servidor não alcança o endereço, a varredura não
+  alcança também.
+- **Uma porta livre**, por exemplo `8443`. É por ela que a equipe vai entrar.
+
+## 1. Instalar o que a Sonda usa
+
+Você precisa do **Node.js 20.11 ou mais novo**, mais `git`, `curl`, `unzip` e `openssl`.
+
+**Ubuntu e Debian:**
+
+```bash
+sudo apt-get update
+sudo apt-get install -y git curl unzip openssl
+curl -fsSL https://deb.nodesource.com/setup_22.x | sudo bash -
+sudo apt-get install -y nodejs
+```
+
+**RHEL, Rocky e AlmaLinux:**
+
+```bash
+sudo dnf install -y git curl unzip openssl
+curl -fsSL https://rpm.nodesource.com/setup_22.x | sudo bash -
+sudo dnf install -y nodejs
+```
+
+Confira a versão. Tem que aparecer `v20.11` ou um número maior:
+
+```bash
+node --version
+```
+
+## 2. Baixar e instalar a Sonda
+
+```bash
+git clone https://github.com/icekinggs/sonda.git
+cd sonda
+sudo ./instalar-linux.sh
+```
+
+A porta padrão é `8443`. Para usar outra, informe a porta no fim do comando, por exemplo `sudo ./instalar-linux.sh 9443`.
+
+O instalador:
+
+- cria o usuário de sistema `sonda`, sem login e sem privilégios;
+- copia o programa para `/opt/sonda` e cria a pasta de dados `/var/lib/sonda`, que só esse usuário acessa;
+- gera um certificado HTTPS próprio;
+- baixa o Nuclei;
+- cria o serviço `sonda`, que sobe junto com o servidor;
+- libera a porta no `ufw`, se o `ufw` estiver ativo.
+
+No fim aparecem duas informações. Anote as duas:
+
+```
+Pronto. Acesse: https://192.168.0.50:8443
+Código do primeiro acesso: xxxxxxxxxxxx
+```
+
+> **Perdeu o código?** Rode `sudo cat /var/lib/sonda/codigo-instalacao.txt`. Ele só vale até o administrador ser criado.
+
+## 3. Liberar a porta no firewall
+
+O instalador só libera a porta no `ufw`, que é o firewall comum do Ubuntu. No RHEL, Rocky e AlmaLinux, que usam o
+`firewalld`, libere a porta você mesmo:
+
+```bash
+sudo firewall-cmd --permanent --add-port=8443/tcp
+sudo firewall-cmd --reload
+```
+
+Se existe um firewall da empresa entre os computadores e o servidor, peça a liberação da mesma porta em TCP.
+
+## 4. Primeiro acesso
+
+1. No navegador, abra o endereço que o instalador mostrou.
+2. O navegador vai avisar que **a conexão não é particular** ou que **o certificado não é confiável**. Isso é esperado:
+   a Sonda gera um certificado próprio na instalação. Clique em **Avançado** e depois em **Continuar para o site**.
+   Para tirar esse aviso, veja [Usar o certificado da empresa](#usar-o-certificado-da-empresa).
+3. Informe o **código do primeiro acesso**, o nome da empresa (opcional), o seu nome, o usuário e uma senha de pelo
+   menos 12 caracteres.
+4. Clique em **Criar administrador** e entre com o usuário e a senha que você escolheu.
+
+## 5. Deixar pronto para a equipe
+
+1. **Sistemas:** cadastre cada sistema pelo endereço completo, por exemplo `https://homologacao.empresa.com.br/portal`.
+   A Sonda só testa o que estiver cadastrado aqui.
+2. **Usuários:** crie a conta de cada pessoa. A senha provisória aparece uma vez só, então passe para a pessoa na hora.
+   Ela troca a senha no primeiro acesso.
+3. **Configurações:** ajuste os prazos de correção de cada gravidade, se os padrões não servirem para a empresa.
+
+Pronto. Mande o endereço para a equipe.
+
+## Usar o certificado da empresa
+
+1. Peça à equipe de infraestrutura o certificado (`.pem` ou `.crt`) e a chave privada, com o nome ou o IP do servidor.
+2. Copie os dois arquivos para o servidor e deixe-os legíveis só para a Sonda:
+
+   ```bash
+   sudo cp cert-empresa.pem chave-empresa.pem /var/lib/sonda/tls/
+   sudo chown sonda:sonda /var/lib/sonda/tls/*.pem
+   sudo chmod 600 /var/lib/sonda/tls/*.pem
+   ```
+3. Edite a configuração com `sudo nano /var/lib/sonda/config.json`:
+
+   ```json
+   { "host": "0.0.0.0", "porta": 8443, "maxSimultaneas": 2,
+     "https": { "cert": "/var/lib/sonda/tls/cert-empresa.pem", "key": "/var/lib/sonda/tls/chave-empresa.pem" } }
+   ```
+4. Reinicie: `sudo systemctl restart sonda`
+
+Se o certificado tem certificados intermediários, coloque o do servidor e os intermediários no mesmo arquivo `cert`,
+nessa ordem.
+
+## Ligar, desligar e ver o que está acontecendo
+
+```bash
+sudo systemctl status sonda      # está rodando?
+sudo systemctl restart sonda     # reiniciar
+sudo systemctl stop sonda        # desligar
+journalctl -u sonda -f           # acompanhar o registro ao vivo (Ctrl+C para sair)
+```
+
+## Onde ficam as coisas
+
+| O quê | Onde |
+|---|---|
+| Programa | `/opt/sonda` |
+| Dados: usuários, sistemas, histórico, tratamento das falhas, auditoria e certificado | `/var/lib/sonda` |
+| Configuração (porta e HTTPS) | `/var/lib/sonda/config.json` |
+| Serviço | `/etc/systemd/system/sonda.service` |
+
+**Backup:** copie a pasta `/var/lib/sonda` inteira, por exemplo com `sudo tar czf sonda-backup.tar.gz -C /var/lib sonda`.
+A pasta precisa ir completa: as senhas dos logins automáticos ficam cifradas com a chave `chave.bin`, que está nela.
+
+## Atualizar
+
+- **Pela tela (o jeito normal):** quando sai versão nova, o administrador vê um aviso no topo de todas as páginas.
+  Abra **Atualizações** e clique em **Atualizar agora**. A Sonda reinicia sozinha em poucos segundos. Se a versão nova
+  não subir, ela volta sozinha para a anterior.
+- **Pelo terminal:** na pasta onde você clonou o repositório, rode:
+
+  ```bash
+  git pull
+  sudo ./instalar-linux.sh
+  ```
+
+  Usuários, sistemas, histórico e certificado ficam.
+
+## Desinstalar
+
+```bash
+sudo systemctl disable --now sonda
+sudo rm /etc/systemd/system/sonda.service
+sudo systemctl daemon-reload
+sudo rm -rf /opt/sonda
+sudo userdel sonda
+```
+
+Os dados continuam em `/var/lib/sonda`. Se não for reinstalar, apague a pasta também com `sudo rm -rf /var/lib/sonda`.
+
+## Problemas comuns
+
+| O que acontece | O que fazer |
+|---|---|
+| `Precisa do Node.js 20.11 ou mais novo` | Instale o Node.js como no [passo 1](#1-instalar-o-que-a-sonda-usa) e rode o instalador de novo. |
+| `Este instalador precisa de systemd` | A Sonda precisa de um Linux com systemd. Contêineres sem systemd não servem. |
+| A página não abre | Rode `sudo systemctl status sonda`. Se o serviço tiver parado, veja o motivo com `journalctl -u sonda -n 50`. |
+| Abre no servidor, mas não abre nos outros computadores | Veja o [passo 3](#3-liberar-a-porta-no-firewall). |
+| `Não consegui ler o certificado HTTPS` no registro | Confira os caminhos em `config.json` e se os arquivos pertencem ao usuário `sonda`. |
+| A varredura falha com erro de certificado | No cadastro do sistema, marque **Aceitar certificado interno**. |

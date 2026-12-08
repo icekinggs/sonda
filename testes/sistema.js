@@ -105,6 +105,20 @@ try {
   assert.match((await admin(r.local + '/imprimir')).html, /class="folha-moldura"/);
   assert.equal(JSON.parse((await admin(r.local + '.json')).html).situacao, 'concluída');
 
+  // Gestão de falhas
+  assert.match(rel, /prazo para corrigir/, 'mostra o prazo de correção');
+  assert.match((await admin(r.local + '/tratar', { csrf, falha: 'sqli', estado: 'falso_positivo', nota: '' })).html, /escreva o motivo/, 'falso positivo pede o motivo');
+  assert.equal((await admin(r.local + '/tratar', { csrf, falha: 'sqli', estado: 'falso_positivo', nota: 'Parâmetro <b>validado</b>' })).local, r.local + '?ok=tratada#f-sqli');
+  const relTratado = (await admin(r.local)).html;
+  assert.ok(relTratado.includes('Desconsideradas') && relTratado.includes('Parâmetro &#60;b&#62;validado&#60;/b&#62;'), 'falha desconsiderada aparece separada, com o motivo escapado');
+  assert.equal(JSON.parse(await readFile(join(dados, 'tratamentos.json'), 'utf8'))[idSis].sqli.estado, 'falso_positivo', 'tratamento fica salvo');
+  assert.ok((await admin(r.local + '/imprimir')).html.includes('doc-desconsideradas'), 'impressão lista as desconsideradas');
+  await admin(r.local + '/tratar', { csrf, falha: 'sqli', estado: 'aberta' });
+  assert.ok(!(await admin(r.local)).html.includes('id="grupo-desconsideradas"'), 'voltar para aberta tira das desconsideradas');
+  assert.match((await admin('/configuracoes', { csrf, empresa: '', 'prazo-critica': '0', 'prazo-alta': '30', 'prazo-media': '90', 'prazo-baixa': '180' })).html, /entre 1 e 3650/, 'prazo inválido é recusado');
+  await admin('/configuracoes', { csrf, empresa: '', 'prazo-critica': '3', 'prazo-alta': '30', 'prazo-media': '90', 'prazo-baixa': '180' });
+  assert.equal(JSON.parse(await readFile(join(dados, 'preferencias.json'), 'utf8')).prazos['crítica'], 3, 'prazo fica salvo');
+
   const ana = navegador();
   await ana('/login', { login: 'ana', senha: senhaAna });
   assert.equal((await ana('/')).local, '/conta', 'senha provisória obriga a trocar');
@@ -112,6 +126,9 @@ try {
   assert.equal((await ana('/conta', { csrf: csrfAna, atual: senhaAna, senha: 'nova-senha-da-ana', senha2: 'nova-senha-da-ana' })).local, '/?ok=senha');
   for (const p of ['/usuarios', '/sistemas', '/atualizacoes', '/configuracoes']) assert.equal((await ana(p)).status, 403, 'analista não acessa ' + p);
   assert.ok(!(await ana(r.local)).html.includes('/excluir'), 'analista não exclui varredura');
+  assert.equal((await ana(r.local + '/tratar', { csrf: csrfAna, falha: 'sqli', estado: 'risco_aceito', nota: 'x' })).status, 403, 'analista não aceita risco');
+  assert.equal((await ana(r.local + '/tratar', { csrf: csrfAna, falha: 'sqli', estado: 'em_correcao', nota: 'CHG-1' })).status, 303, 'analista marca em correção');
+  assert.ok((await ana(r.local)).html.includes('Em correção'), 'relatório mostra em correção');
   assert.ok(!(await ana('/')).html.includes('Nova versão'), 'analista não vê aviso de atualização');
 
   const idAna = /action="\/usuarios\/([0-9a-f-]{36})\/ativo"/.exec((await admin('/usuarios')).html)[1];
@@ -119,12 +136,12 @@ try {
   assert.equal((await ana('/')).local, '/login', 'desativar derruba a sessão na hora');
 
   // Empresa configurável pela tela
-  await admin('/configuracoes', { csrf, empresa: 'ACME <Teste>\nLtda' });
+  await admin('/configuracoes', { csrf, empresa: 'ACME <Teste>\nLtda', 'prazo-critica': '3', 'prazo-alta': '30', 'prazo-media': '90', 'prazo-baixa': '180' });
   assert.ok((await admin('/')).html.includes('<span class="marca-empresa">ACME &#60;Teste&#62; Ltda</span>'), 'nome da empresa aparece no menu, escapado');
   assert.ok((await readFile(join(dados, 'preferencias.json'), 'utf8')).includes('ACME'), 'empresa fica salva');
 
   const aud = (await admin('/auditoria')).html;
-  for (const t of ['Instalou o sistema', 'Iniciou varredura', 'Login recusado', 'Criou usuário', 'Cadastrou sistema', 'Testou login de sistema']) assert.ok(aud.includes(t), 'auditoria registra ' + t);
+  for (const t of ['Instalou o sistema', 'Iniciou varredura', 'Login recusado', 'Criou usuário', 'Cadastrou sistema', 'Testou login de sistema', 'Tratou falha']) assert.ok(aud.includes(t), 'auditoria registra ' + t);
   await admin(r.local + '/excluir', { csrf });
   assert.equal((await admin(r.local)).status, 404, 'admin exclui varredura');
 

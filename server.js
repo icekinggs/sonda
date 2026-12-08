@@ -5,7 +5,7 @@ import { readFile, writeFile, unlink } from 'node:fs/promises';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
-import { varrer } from './scanner.js';
+import { varrer, CATALOGO } from './scanner.js';
 import * as atu from './atualizacao.js';
 
 const REINICIAR = 75; // combinado com o iniciar.js: "reinicie com a versão nova"
@@ -34,7 +34,7 @@ const responder = (res, status, corpo, h = {}) => { res.writeHead(status, { 'con
 const ir = (res, para, h = {}) => responder(res, 303, '', { location: para, ...h });
 const AVISOS = {
   senha: 'Senha alterada.', sistema: 'Sistema salvo.', removido: 'Sistema removido.', cancelada: 'Varredura cancelada.',
-  excluida: 'Varredura excluída.', alterado: 'Usuário alterado.', instalado: 'Administrador criado. Entre com o usuário e a senha que você escolheu.',
+  excluida: 'Varredura excluída.', tratada: 'Tratamento da falha salvo.', alterado: 'Usuário alterado.', instalado: 'Administrador criado. Entre com o usuário e a senha que você escolheu.',
 };
 
 const sessoes = new Map();
@@ -69,6 +69,10 @@ async function lerForm(req) {
   return new URLSearchParams(corpo);
 }
 const senhaProvisoria = () => randomBytes(12).toString('base64url');
+// Texto de uma linha só, sem caracteres de controle (nota do tratamento de falha).
+const umaLinha = (t, max) => String(t || '').replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
+const ESTADOS_FALHA = ['aberta', 'em_correcao', 'risco_aceito', 'falso_positivo'];
+const NOME_ESTADO = { aberta: 'aberta', em_correcao: 'em correção', risco_aceito: 'risco aceito', falso_positivo: 'falso positivo' };
 const LOGIN_OK = /^[a-zA-Z0-9._-]{3,40}$/;
 // Nome da empresa: texto livre, sem quebras de linha nem caracteres de controle.
 const nomeEmpresa = t => String(t || '').replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60);
@@ -220,7 +224,7 @@ async function rotear(req, res) {
     if (typeof v !== 'string') return ir(res, '/varreduras/' + v.id);
     return responder(res, 400, P.telaVarreduras({ ...c, erro: v }, { lista: lista(), sistemas: db.sistemas, nomes: nomes(), form: { sistema: f.get('sistema'), caminho: f.get('caminho') } }));
   }
-  const mv = /^\/varreduras\/([0-9a-f-]{36})(\.json|\/imprimir|\/cancelar|\/excluir)?$/.exec(caminho);
+  const mv = /^\/varreduras\/([0-9a-f-]{36})(\.json|\/imprimir|\/cancelar|\/excluir|\/tratar)?$/.exec(caminho);
   const v = mv && db.varreduras.get(mv[1]);
   if (mv && !v) return responder(res, 404, P.telaErro(c, 404, 'Varredura não encontrada.', 'O endereço pode ter sido digitado errado, ou o relatório foi excluído. Exclusões aparecem na auditoria.'));
   if (v) {
@@ -239,6 +243,24 @@ async function rotear(req, res) {
       const ctl = emAndamento.get(v.id);
       if (ctl && (v.usuarioId === s.u.id || s.u.papel === 'admin')) { ctl.abort(); db.auditar(s.u.login, 'varredura_cancelada', v.alvo, ip); }
       return ir(res, `/varreduras/${v.id}?ok=cancelada`);
+    }
+    // Gestão de falhas: situação de um tipo de falha neste sistema (vale para as próximas varreduras).
+    if (mv[2] === '/tratar' && f) {
+      const fid = f.get('falha') || ''; const estado = f.get('estado'); const nota = umaLinha(f.get('nota'), 300);
+      const achado = v.achados.find(a => a.id === fid);
+      if (!v.sistemaId || !achado || !ESTADOS_FALHA.includes(estado) || v.situacao === 'rodando') return ir(res, `/varreduras/${v.id}`);
+      const mapa = db.tratamentos[v.sistemaId] ||= {};
+      const antes = mapa[fid]?.estado || 'aberta';
+      if (estado === 'risco_aceito' && s.u.papel !== 'admin' && antes !== 'risco_aceito') return responder(res, 403, P.telaErro(c, 403, 'Só administradores aceitam risco.', 'Aceitar um risco é uma decisão da gestão. Marque como Em correção ou peça a um administrador.'));
+      if (['risco_aceito', 'falso_positivo'].includes(estado) && !nota) {
+        return responder(res, 400, P.telaRelatorio({ ...c, erro: `Para marcar como ${NOME_ESTADO[estado]}, escreva o motivo no campo ao lado.` }, v, nomes()[v.usuarioId] || '—', extra()));
+      }
+      if (estado === 'aberta') delete mapa[fid]; else mapa[fid] = { estado, nota, por: s.u.login, nome: s.u.nome, em: new Date().toISOString() };
+      if (!Object.keys(mapa).length) delete db.tratamentos[v.sistemaId];
+      await db.salvarTratamentos();
+      const titulo = achado.info?.titulo || CATALOGO[fid]?.titulo || fid;
+      db.auditar(s.u.login, 'falha_tratada', `${v.sistema}: ${titulo} (${NOME_ESTADO[antes]} → ${NOME_ESTADO[estado]})${nota ? ': ' + nota : ''}`, ip);
+      return ir(res, `/varreduras/${v.id}?ok=tratada#f-${String(fid).toLowerCase().replace(/[^a-z0-9_-]+/g, '-')}`);
     }
     if (mv[2] === '/excluir' && f && s.u.papel === 'admin' && !emAndamento.has(v.id)) {
       await db.excluirVarredura(v.id); db.auditar(s.u.login, 'varredura_excluida', v.alvo, ip);
@@ -360,7 +382,15 @@ async function rotear(req, res) {
   if (caminho === '/configuracoes') {
     if (!f) return responder(res, 200, P.telaConfiguracoes(c));
     const antes = db.preferencias.empresa;
+    const prazosAntes = JSON.stringify(db.preferencias.prazos);
+    const prazos = {};
+    for (const [k, nomeCampo] of [['crítica', 'critica'], ['alta', 'alta'], ['média', 'media'], ['baixa', 'baixa']]) {
+      prazos[k] = Number(f.get('prazo-' + nomeCampo));
+      if (!Number.isInteger(prazos[k]) || prazos[k] < 1 || prazos[k] > 3650) return responder(res, 400, P.telaConfiguracoes({ ...c, erro: 'Cada prazo precisa ser um número inteiro de dias, entre 1 e 3650.', empresa: f.get('empresa') }));
+    }
+    Object.assign(db.preferencias.prazos, prazos);
     db.preferencias.empresa = nomeEmpresa(f.get('empresa')); await db.salvarPreferencias();
+    if (prazosAntes !== JSON.stringify(db.preferencias.prazos)) db.auditar(s.u.login, 'config_alterada', `Prazos (dias): ${Object.entries(db.preferencias.prazos).map(([k, d]) => `${k} ${d}`).join(', ')}`, ip);
     if (antes !== db.preferencias.empresa) db.auditar(s.u.login, 'config_alterada', `Empresa: "${antes}" → "${db.preferencias.empresa}"`, ip);
     return responder(res, 200, P.telaConfiguracoes({ ...c, aviso: 'Configurações salvas.' }));
   }

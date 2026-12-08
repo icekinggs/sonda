@@ -30,13 +30,21 @@ export const config = {
   ...await lerJson(join(DIR, 'config.json'), {}),
 };
 // O que o administrador muda pela tela (Configurações). Separado do config.json, que é do instalador.
-export const preferencias = { empresa: '', ...await lerJson(join(DIR, 'preferencias.json'), {}) };
+// prazos: dias para corrigir cada gravidade, contados da primeira varredura que encontrou a falha.
+export const PRAZOS_PADRAO = { 'crítica': 7, 'alta': 30, 'média': 90, 'baixa': 180 };
+const prefLidas = await lerJson(join(DIR, 'preferencias.json'), {});
+export const preferencias = { empresa: '', ...prefLidas, prazos: { ...PRAZOS_PADRAO, ...prefLidas.prazos } };
 export const salvarPreferencias = () => gravar(join(DIR, 'preferencias.json'), preferencias);
 
 export const usuarios = await lerJson(join(DIR, 'usuarios.json'), []);
 export const sistemas = await lerJson(join(DIR, 'sistemas.json'), []);
 export const salvarUsuarios = () => gravar(join(DIR, 'usuarios.json'), usuarios);
 export const salvarSistemas = () => gravar(join(DIR, 'sistemas.json'), sistemas);
+
+// Tratamento das falhas, por sistema e por tipo de falha: vale também para as próximas varreduras.
+// { [sistemaId]: { [idDaFalha]: { estado: 'em_correcao' | 'risco_aceito' | 'falso_positivo', nota, por, nome, em } } }
+export const tratamentos = await lerJson(join(DIR, 'tratamentos.json'), {});
+export const salvarTratamentos = () => gravar(join(DIR, 'tratamentos.json'), tratamentos);
 
 export const varreduras = new Map();
 for (const f of await readdir(PASTA_VARREDURAS)) {

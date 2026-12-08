@@ -9,6 +9,13 @@ Roda em **Windows e Linux**. Só precisa do Node.js 20.11+. Não tem banco de da
 
 ## Instalar no servidor
 
+Tutoriais passo a passo, do download ao primeiro acesso, com certificado da empresa, backup e problemas comuns:
+
+- **[Instalar no Windows](docs/instalar-windows.md)**
+- **[Instalar no Linux](docs/instalar-linux.md)**
+
+Resumo:
+
 **Windows** (Server 2016+ ou Windows 10/11): rode o **`Sonda-Setup-<versão>.exe`**. Ele já traz o Node e o Nuclei
 embutidos, então não precisa instalar nada antes. O instalador pergunta a porta e, no fim, mostra o endereço e o código do
 primeiro acesso. A desinstalação fica em Configurações → Aplicativos e pergunta se apaga os dados.
@@ -22,7 +29,7 @@ sudo ./instalar-linux.sh          # porta padrão 8443; para outra: sudo ./insta
 Os dois instaladores:
 - criam o serviço que sobe junto com a máquina, numa conta sem privilégio;
 - geram um certificado HTTPS próprio;
-- liberam a porta no firewall;
+- liberam a porta no firewall (no Linux, só no `ufw`; com `firewalld`, veja o tutorial);
 - instalam o Nuclei.
 
 Abra o endereço, informe o código do primeiro acesso e crie o administrador.
@@ -47,7 +54,13 @@ Abra o endereço, informe o código do primeiro acesso e crie o administrador.
 3. **Varreduras**: escolha o sistema e, se quiser, um caminho inicial dentro dele (`/cadastro/clientes`).
    Em "Opções avançadas" dá para colar `Cookie:`/`Authorization:` em vez do login automático.
 4. **Relatório**: mostra se o login funcionou e abre com as falhas mais graves expandidas. Tem versão para imprimir/PDF e JSON.
-5. **Auditoria**: quem entrou, quem testou o quê, tentativas fora do escopo, alterações de sistemas e usuários.
+5. **Gestão de falhas** (no relatório): cada falha mostra se é **nova** em relação à varredura anterior, desde quando
+   está aberta e o **prazo para corrigir**. A lateral lista o que foi **corrigido** desde a anterior. Em **Tratamento**,
+   marque a falha como **Em correção**, **Falso positivo** ou **Risco aceito** (este, só administrador), com o motivo ou o
+   número do chamado. O tratamento vale para o sistema nas próximas varreduras. Falso positivo e risco aceito saem das
+   contas e ficam numa seção separada. Os prazos de cada gravidade ficam em **Configurações** (padrão: crítica 7 dias,
+   alta 30, média 90, baixa 180). Falhas atrasadas aparecem no relatório e na visão geral.
+6. **Auditoria**: quem entrou, quem testou o quê, tentativas fora do escopo, alterações de sistemas e usuários.
 
 ## Atualizações (com um clique)
 

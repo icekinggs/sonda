@@ -2544,3 +2544,31 @@ body:not(.estatica) .usuarios-lado { animation: surgir .5s var(--sai) .12s both;
 html.tema-escuro .novidades-fundo { background: rgba(0, 0, 0, 0.6); }
 @media (prefers-color-scheme: dark) { html.tema-auto .novidades-fundo { background: rgba(0, 0, 0, 0.6); } }
 @media print { .novidades-fundo { display: none; } }
+
+/* Gestão de falhas: tratamento, novas e corrigidas, prazo ------------------- */
+.atraso--erro { color: var(--erro-texto); }
+.texto-sucesso { color: var(--sucesso-texto); }
+.falha-selos { display: inline-flex; flex-wrap: wrap; gap: 6px; margin-left: 10px; vertical-align: 1px; }
+.falha-tratamento { padding-top: var(--e-4); border-top: 1px dashed var(--borda-forte); }
+.prazo { font-size: var(--t-13); color: var(--texto-2); }
+.prazo--vencido { color: var(--erro-texto); font-weight: var(--peso-forte); }
+.tratamento-atual { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: var(--t-13); color: var(--texto-2); }
+.tratamento-nota { color: var(--texto); overflow-wrap: anywhere; }
+.tratamento-form {
+  display: grid;
+  grid-template-columns: minmax(0, 11rem) minmax(0, 1fr) auto;
+  gap: var(--e-3);
+  align-items: center;
+  max-width: 72ch;
+}
+.lista-corrigidas { display: grid; gap: 6px; margin-top: var(--e-2); }
+.lista-corrigidas li { display: flex; align-items: flex-start; gap: 6px; font-size: var(--t-13); color: var(--texto-2); }
+.lista-corrigidas .icone { width: 14px; height: 14px; flex-shrink: 0; margin-top: 2px; color: var(--sucesso-texto); stroke-width: 2.2; }
+.prazos-linha { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--e-3); }
+.prazos-linha .campo-rotulo .gravidade { font-size: var(--t-13); }
+.doc-desconsideradas { font-size: 9pt; color: #566175; padding-left: 14pt; list-style: disc; }
+@media (max-width: 720px) {
+  .tratamento-form { grid-template-columns: 1fr; }
+  .prazos-linha { grid-template-columns: 1fr 1fr; }
+}
+@media print { .falha-tratamento .tratamento-form, .falha-tratamento .campo-dica { display: none; } }

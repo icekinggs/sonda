@@ -1,0 +1,128 @@
+# Instalar a Sonda no Windows
+
+Passo a passo para instalar a Sonda num servidor ou computador com Windows e deixar a equipe acessando pelo navegador.
+
+**Leva uns 10 minutos.** Você não precisa instalar nada antes: o instalador já traz o Node.js e baixa o Nuclei sozinho.
+
+## O que você precisa
+
+- **Windows Server 2016 ou mais novo**, ou **Windows 10/11**, de 64 bits.
+- **Uma conta de administrador** na máquina.
+- **Acesso à internet durante a instalação**, para baixar o Nuclei. Sem internet, a Sonda funciona do mesmo jeito, só não
+  roda os testes do Nuclei.
+- **Acesso da máquina aos sistemas que vão ser testados.** Se ela não alcança o endereço, a varredura não alcança também.
+- **Uma porta livre**, por exemplo `8443`. É por ela que a equipe vai entrar.
+
+## 1. Baixar o instalador
+
+1. Abra **https://github.com/icekinggs/sonda/releases/latest**.
+2. Em **Assets**, baixe o arquivo **`Sonda-Setup-<versão>.exe`** (por exemplo, `Sonda-Setup-1.4.0.exe`).
+
+## 2. Rodar o instalador
+
+1. Dê dois cliques no `Sonda-Setup-<versão>.exe`.
+2. Se aparecer **"O Windows protegeu o computador"**, clique em **Mais informações** e depois em **Executar assim mesmo**.
+   O aviso aparece porque o instalador não tem assinatura digital paga. Não é sinal de problema.
+3. Aceite o pedido de permissão de administrador.
+4. Na tela **Porta de acesso**, deixe `8443` ou informe outra porta livre e clique em **Avançar**.
+5. Clique em **Instalar** e espere terminar.
+
+Na última tela aparecem duas informações. Anote as duas:
+
+- **Endereço para a equipe**, por exemplo `https://192.168.0.50:8443`
+- **Código do primeiro acesso**, uma sequência de letras e números
+
+> **Perdeu o código?** Ele fica salvo em `C:\ProgramData\Sonda\codigo-instalacao.txt` e só vale até o administrador ser
+> criado. Esse arquivo só abre com uma conta de administrador.
+
+## 3. Primeiro acesso
+
+1. No navegador, abra o endereço que o instalador mostrou.
+2. O navegador vai avisar que **a conexão não é particular** ou que **o certificado não é confiável**. Isso é esperado:
+   a Sonda gera um certificado próprio na instalação. Clique em **Avançado** e depois em **Continuar para o site**.
+   Para tirar esse aviso, veja [Usar o certificado da empresa](#usar-o-certificado-da-empresa).
+3. Informe o **código do primeiro acesso**, o nome da empresa (opcional), o seu nome, o usuário e uma senha de pelo
+   menos 12 caracteres.
+4. Clique em **Criar administrador** e entre com o usuário e a senha que você escolheu.
+
+## 4. Deixar pronto para a equipe
+
+1. **Sistemas:** cadastre cada sistema pelo endereço completo, por exemplo `https://homologacao.empresa.com.br/portal`.
+   A Sonda só testa o que estiver cadastrado aqui.
+2. **Usuários:** crie a conta de cada pessoa. A senha provisória aparece uma vez só, então passe para a pessoa na hora.
+   Ela troca a senha no primeiro acesso.
+3. **Configurações:** ajuste os prazos de correção de cada gravidade, se os padrões não servirem para a empresa.
+
+Pronto. Mande o endereço para a equipe.
+
+## Liberar o acesso de outros computadores
+
+O instalador libera a porta no Firewall do Windows nas redes de **domínio** e **privadas**. Se outros computadores não
+conseguem abrir o endereço:
+
+- Veja se a rede da máquina está marcada como **Pública**. Em **Configurações → Rede e Internet**, mude para
+  **Privada**.
+- Se existe um firewall da empresa entre os computadores e o servidor, peça a liberação da porta, por exemplo `8443`
+  em TCP.
+
+## Usar o certificado da empresa
+
+1. Peça à equipe de infraestrutura um certificado `.pfx` com o nome ou o IP do servidor, e a senha dele.
+2. Copie o arquivo para `C:\ProgramData\Sonda\`.
+3. Abra o Bloco de Notas **como administrador** e edite `C:\ProgramData\Sonda\config.json`:
+
+   ```json
+   { "host": "0.0.0.0", "porta": 8443, "maxSimultaneas": 2,
+     "https": { "pfx": "C:\\ProgramData\\Sonda\\empresa.pfx", "senha": "SENHA-DO-PFX" } }
+   ```
+
+   No caminho, cada `\` precisa ser escrita duas vezes (`\\`).
+4. Reinicie a Sonda, como mostra a seção abaixo.
+
+## Ligar, desligar e reiniciar
+
+A Sonda roda como uma tarefa chamada **Sonda**, que sobe junto com o Windows numa conta sem privilégios
+(**Serviço Local**).
+
+- **Pelo Agendador de Tarefas:** abra o **Agendador de Tarefas**, clique em **Biblioteca do Agendador de Tarefas**,
+  selecione **Sonda** e use **Finalizar** e depois **Executar**.
+- **Pelo PowerShell como administrador:**
+
+  ```powershell
+  Stop-ScheduledTask -TaskName Sonda; Start-ScheduledTask -TaskName Sonda
+  ```
+
+## Onde ficam as coisas
+
+| O quê | Onde |
+|---|---|
+| Programa | `C:\Program Files\Sonda` |
+| Dados: usuários, sistemas, histórico, tratamento das falhas, auditoria e certificado | `C:\ProgramData\Sonda` |
+| Configuração (porta e HTTPS) | `C:\ProgramData\Sonda\config.json` |
+| Registro da instalação | `C:\ProgramData\Sonda\instalacao.log` |
+
+**Backup:** copie a pasta `C:\ProgramData\Sonda` inteira. A pasta precisa ir completa: as senhas dos logins automáticos
+ficam cifradas com a chave `chave.bin`, que está nela.
+
+## Atualizar
+
+- **Pela tela (o jeito normal):** quando sai versão nova, o administrador vê um aviso no topo de todas as páginas.
+  Abra **Atualizações** e clique em **Atualizar agora**. A Sonda reinicia sozinha em poucos segundos. Se a versão nova
+  não subir, ela volta sozinha para a anterior.
+- **Pelo instalador:** rode o `Sonda-Setup` da versão nova por cima da instalação atual. Usuários, sistemas e histórico
+  ficam.
+
+## Desinstalar
+
+Em **Configurações → Aplicativos**, procure **Sonda** e clique em **Desinstalar**. No fim, o desinstalador pergunta se
+apaga também os dados. Se você pretende reinstalar depois, responda **Não**.
+
+## Problemas comuns
+
+| O que acontece | O que fazer |
+|---|---|
+| A página não abre nem no próprio servidor | Veja se a tarefa **Sonda** está **Em execução** no Agendador de Tarefas. Se não estiver, clique em **Executar**. |
+| Abre no servidor, mas não abre nos outros computadores | Veja [Liberar o acesso de outros computadores](#liberar-o-acesso-de-outros-computadores). |
+| O instalador avisou que o serviço não foi configurado | A mensagem mostra o motivo. Corrija e rode o instalador de novo. Os detalhes ficam em `C:\ProgramData\Sonda\instalacao.log`. |
+| A porta já está em uso | Mude `"porta"` no `config.json` (Bloco de Notas como administrador), reinicie a Sonda e libere a porta nova no Firewall do Windows. |
+| A varredura falha com erro de certificado | No cadastro do sistema, marque **Aceitar certificado interno**. |
