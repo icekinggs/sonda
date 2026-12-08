@@ -24,6 +24,27 @@ assert.ok(!visitados.includes('/logo.png'), 'não precisa baixar imagens');
 assert.ok(visitados.includes('/secreto') && visitados.includes('/mapeado'), 'acha páginas sem link pelo robots.txt e sitemap');
 assert.ok(!tem('sqli_cego', '/bool') && !tem('cmd_injection', '/lento'), 'detecção por tempo não pode acusar página que não atrasa');
 
+// Reteste: refaz só a checagem de uma falha, nos locais onde ela apareceu.
+{
+  const s = await criarSite();
+  const mudar = a => ({ ...a, url: a.url.replace(site.url, s.url), ...(a.ponto && { ponto: { ...a.ponto, url: a.ponto.url.replace(site.url, s.url) } }) });
+  const itens = id => achados.filter(a => a.id === id).map(mudar);
+  assert.ok(itens('sqli')[0].ponto, 'a falha guarda onde o parâmetro foi testado');
+  for (const id of ['sqli', 'xss_refletido', 'sem_csp', 'arquivo_sensivel', 'cors_aberto', 'sourcemap_exposto']) {
+    const r = await varrer({ alvo: s.url, reteste: { id, itens: itens(id) } });
+    assert.ok(r.achados.length && r.achados.every(a => a.id === id), `reteste confirma ${id} que continua`);
+  }
+  // "Corrigida": o mesmo teste num ponto que escapa a saída não acha nada.
+  const xss = itens('xss_refletido').find(a => a.url.includes('/busca'));
+  const corrigida = { ...xss, url: xss.url.replace('/busca', '/seguro'), ponto: { ...xss.ponto, url: xss.ponto.url.replace('/busca', '/seguro') } };
+  assert.equal((await varrer({ alvo: s.url, reteste: { id: 'xss_refletido', itens: [corrigida] } })).achados.length, 0, 'reteste não acha falha corrigida');
+  // Relatório antigo, sem o ponto guardado: lê do texto do local.
+  const { ponto, ...semPonto } = itens('sqli').find(a => a.url.includes('/produto'));
+  assert.ok((await varrer({ alvo: s.url, reteste: { id: 'sqli', itens: [semPonto] } })).achados.length, 'reteste de relatório antigo');
+  assert.ok(!s.visitados.includes('/secreto'), 'reteste não rastreia o site de novo');
+  s.fechar();
+  console.log('ok: reteste de uma falha (continua, corrigida e relatório antigo)');
+}
 
 console.log(`ok: ${achados.length} achados em ${paginas} páginas`);
 for (const a of achados) console.log(' ', a.id.padEnd(22), a.url);

@@ -144,6 +144,24 @@ try {
   assert.equal((await ana(r.local + '/tratar', { csrf: csrfAna, falha: 'sqli', estado: 'risco_aceito', nota: 'x' })).status, 403, 'analista não aceita risco');
   assert.equal((await ana(r.local + '/tratar', { csrf: csrfAna, falha: 'sqli', estado: 'em_correcao', nota: 'CHG-1' })).status, 303, 'analista marca em correção');
   assert.ok((await ana(r.local)).html.includes('Em correção'), 'relatório mostra em correção');
+  // Testar de novo só uma falha
+  assert.ok((await admin(r.local)).html.includes('Testar de novo só esta falha'), 'botão de testar de novo');
+  assert.equal((await admin(r.local + '/retestar', { csrf, falha: 'sqli' })).local, r.local + '?ok=retestada#f-sqli');
+  assert.match((await admin(r.local)).html, /Testada de novo em [^<]+ por Admin Teste: <strong>continua<\/strong>/, 'reteste confirma que a falha continua');
+  assert.ok((await readFile(join(dados, 'auditoria.jsonl'), 'utf8')).includes('falha_retestada'), 'auditoria registra o reteste');
+  // Horário proibido: agora está dentro dele
+  const hm = d => `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+  const sisBase = { csrf, nome: 'App de teste', url: site.url + 'app', loginUrl: site.url + 'app/login', loginUsuario: 'teste', loginSenha: '' };
+  const deAgora = hm(new Date(Date.now() - 3600e3)); const ateAgora = hm(new Date(Date.now() + 3600e3));
+  assert.match((await admin(`/sistemas/${idSis}`, { ...sisBase, bloqueioDe: deAgora, bloqueioAte: '' })).html, /começo e o fim do horário proibido/);
+  assert.match((await admin(`/sistemas/${idSis}`, { ...sisBase, bloqueioDe: deAgora, bloqueioAte: ateAgora, agendaFreq: 'diaria', agendaHora: hm(new Date()), agendaMax: '10' })).html, /cai dentro do horário proibido/, 'agenda não pode cair no horário proibido');
+  await admin(`/sistemas/${idSis}`, { ...sisBase, bloqueioDe: deAgora, bloqueioAte: ateAgora });
+  assert.ok((await admin('/sistemas')).html.includes(`não testa das ${deAgora} às ${ateAgora}`), 'lista mostra o horário proibido');
+  assert.match((await admin('/varreduras', { csrf, sistema: idSis, caminho: '' })).html, /não pode ser testado agora/, 'não inicia varredura no horário proibido');
+  assert.match((await admin(r.local + '/retestar', { csrf, falha: 'sqli' })).html, /não pode ser testado agora/, 'nem reteste');
+  await admin(`/sistemas/${idSis}`, sisBase);
+  assert.ok(!(await admin('/sistemas')).html.includes('não testa das'), 'apagar o horário libera o dia todo');
+  console.log('ok: testar de novo só uma falha e horário proibido');
   assert.ok(!(await ana('/')).html.includes('Nova versão'), 'analista não vê aviso de atualização');
 
   const idAna = /action="\/usuarios\/([0-9a-f-]{36})\/ativo"/.exec((await admin('/usuarios')).html)[1];
@@ -165,6 +183,20 @@ try {
   const linhaCf = (await readFile(join(dados, 'auditoria.jsonl'), 'utf8')).split(String.fromCharCode(10)).find(l => l.includes('teste-cf'));
   assert.ok(linhaCf && !linhaCf.includes('203.0.113.9') && linhaCf.includes('127.0.0.1'), 'não confia em CF-Connecting-IP forjado');
   console.log('ok: IP real atrás da Cloudflare (cabeçalho forjado é ignorado)');
+
+  // --- Acesso só pela Cloudflare ---
+  assert.ok((await admin('/endereco')).html.includes('Acesso só pela Cloudflare'));
+  assert.match((await admin('/endereco/so-cloudflare', { csrf, ligar: '1' })).html, /só aceita conexões que venham da Cloudflare/);
+  assert.equal(JSON.parse(await readFile(join(dados, 'config.json'), 'utf8')).soCloudflare, true, 'fica salvo no config.json');
+  assert.ok((await fetch(BASE + '/login')).ok, 'o próprio servidor continua acessando');
+  const deOutroIp = await new Promise(ok => {
+    const q = http.get({ host: '127.0.0.1', port: PORTA, path: '/login', localAddress: '127.0.0.2' }, () => ok('respondeu'));
+    q.on('error', e => ok(e.code === 'EADDRNOTAVAIL' || e.code === 'EINVAL' ? 'sem-127.0.0.2' : 'cortada'));
+  });
+  assert.ok(deOutroIp !== 'respondeu', 'conexão que não vem da Cloudflare é cortada');
+  await admin('/endereco/so-cloudflare', { csrf, ligar: '0' });
+  assert.ok(!('soCloudflare' in JSON.parse(await readFile(join(dados, 'config.json'), 'utf8'))), 'desligar tira do config.json');
+  console.log(`ok: acesso só pela Cloudflare${deOutroIp === 'sem-127.0.0.2' ? ' (sem 127.0.0.2 nesta máquina: corte não testado)' : ''}`);
 
   // --- Avisos e varredura agendada ---
   assert.match((await admin('/avisos', { csrf, minimo: 'alta', telegramAtivo: '1', telegramToken: 'ruim', telegramChat: '1' })).html, /Token do bot do Telegram inválido/);

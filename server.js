@@ -42,12 +42,13 @@ const responder = (res, status, corpo, h = {}) => { res.writeHead(status, { 'con
 const ir = (res, para, h = {}) => responder(res, 303, '', { location: para, ...h });
 const AVISOS = {
   senha: 'Senha alterada.', sistema: 'Sistema salvo.', removido: 'Sistema removido.', cancelada: 'Varredura cancelada.',
-  excluida: 'Varredura excluída.', endereco: 'Configuração salva. Acompanhe abaixo.', continuando: 'Conferindo o TXT e pedindo o certificado.', tratada: 'Tratamento da falha salvo.', alterado: 'Usuário alterado.', instalado: 'Administrador criado. Entre com o usuário e a senha que você escolheu.',
+  excluida: 'Varredura excluída.', endereco: 'Configuração salva. Acompanhe abaixo.', continuando: 'Conferindo o TXT e pedindo o certificado.', tratada: 'Tratamento da falha salvo.', retestada: 'Teste de novo concluído. Veja o resultado na falha.', alterado: 'Usuário alterado.', instalado: 'Administrador criado. Entre com o usuário e a senha que você escolheu.',
 };
 
 const sessoes = new Map();
 const tentativas = new Map();
 const emAndamento = new Map(); // id da varredura → AbortController
+const retestando = new Set(); // varredura+falha sendo testadas de novo
 const AGENDA = { u: { id: 'agenda', login: 'agenda', nome: 'Agenda automática' } };
 const nomes = () => ({ agenda: AGENDA.u.nome, ...Object.fromEntries(db.usuarios.map(u => [u.id, u.nome])) });
 // IP de quem acessa. Atrás do proxy da Cloudflare, a conexão vem dela e o IP real chega no cabeçalho
@@ -72,8 +73,10 @@ async function atualizarIpsCloudflare() {
   } catch { /* sem internet agora: mantém a lista atual */ }
 }
 const daCloudflare = ip => !!ip && net.isIP(ip) > 0 && redesCloudflare.check(ip, net.isIP(ip) === 4 ? 'ipv4' : 'ipv6');
+const enderecoDireto = req => req.socket.remoteAddress?.replace(/^::ffff:/, '') || '';
+const LOCAL = ip => ip === '127.0.0.1' || ip === '::1';
 const ipDe = req => {
-  const direto = req.socket.remoteAddress?.replace(/^::ffff:/, '') || '';
+  const direto = enderecoDireto(req);
   const real = String(req.headers['cf-connecting-ip'] || '').trim();
   return real && net.isIP(real) && daCloudflare(direto) ? real : direto;
 };
@@ -187,9 +190,15 @@ function resumoSemanal(agora) {
 // Confere a cada meio minuto. Se a Sonda estava desligada na hora, roda assim que voltar (uma vez só).
 function verificarAgenda() {
   const agora = new Date();
+  // Varredura que entrou no horário proibido do sistema: para sozinha.
+  for (const [id, controle] of emAndamento) {
+    const v = db.varreduras.get(id); const sis = v && db.sistemas.find(s => s.id === v.sistemaId);
+    if (sis && P.bloqueadoEm(sis, agora) && !controle.signal.aborted) { v.motivo = 'horario'; controle.abort(); }
+  }
   for (const sis of db.sistemas) {
     const a = sis.agenda;
     if (!a || P.proximaDoSistema(sis) > agora) continue;
+    if (P.bloqueadoEm(sis, agora)) continue; // espera o horário proibido acabar
     if ([...db.varreduras.values()].some(v => v.sistemaId === sis.id && v.situacao === 'rodando')) continue; // espera a que está rodando
     if (emAndamento.size >= db.config.maxSimultaneas) break; // tenta de novo na próxima volta
     a.ultima = agora.toISOString(); db.salvarSistemas();
@@ -205,6 +214,7 @@ function iniciarVarredura(c, f, ip, agendada = false) {
   const caminho = (f.get('caminho') || '').trim();
   let alvo; try { alvo = new URL(caminho.replace(/^\/+/, ''), sis.url + '/').href; } catch { return 'Caminho inválido.'; }
   if (!dentroDoSistema(alvo, sis.url)) { db.auditar(c.u.login, 'varredura_recusada', alvo, ip); return 'O caminho precisa ficar dentro do endereço do sistema.'; }
+  if (P.bloqueadoEm(sis)) return `${sis.nome} não pode ser testado agora: o cadastro proíbe varreduras das ${sis.bloqueio.de} às ${sis.bloqueio.ate}.`;
   const cabecalhos = {};
   for (const linha of (f.get('cabecalhos') || '').split(/\r?\n/)) {
     if (!linha.trim()) continue;
@@ -335,7 +345,7 @@ async function rotear(req, res) {
     if (typeof v !== 'string') return ir(res, '/varreduras/' + v.id);
     return responder(res, 400, P.telaVarreduras({ ...c, erro: v }, { lista: lista(), sistemas: db.sistemas, nomes: nomes(), form: { sistema: f.get('sistema'), caminho: f.get('caminho') } }));
   }
-  const mv = /^\/varreduras\/([0-9a-f-]{36})(\.json|\/imprimir|\/cancelar|\/excluir|\/tratar)?$/.exec(caminho);
+  const mv = /^\/varreduras\/([0-9a-f-]{36})(\.json|\/imprimir|\/cancelar|\/excluir|\/tratar|\/retestar)?$/.exec(caminho);
   const v = mv && db.varreduras.get(mv[1]);
   if (mv && !v) return responder(res, 404, P.telaErro(c, 404, 'Varredura não encontrada.', 'O endereço pode ter sido digitado errado, ou o relatório foi excluído. Exclusões aparecem na auditoria.'));
   if (v) {
@@ -372,6 +382,32 @@ async function rotear(req, res) {
       const titulo = achado.info?.titulo || CATALOGO[fid]?.titulo || fid;
       db.auditar(s.u.login, 'falha_tratada', `${v.sistema}: ${titulo} (${NOME_ESTADO[antes]} → ${NOME_ESTADO[estado]})${nota ? ': ' + nota : ''}`, ip);
       return ir(res, `/varreduras/${v.id}?ok=tratada#f-${String(fid).toLowerCase().replace(/[^a-z0-9_-]+/g, '-')}`);
+    }
+    // Testar de novo só uma falha (depois de corrigir): refaz a checagem nos locais onde ela apareceu.
+    if (mv[2] === '/retestar' && f) {
+      const fid = f.get('falha') || ''; const itens = v.achados.filter(a => a.id === fid);
+      const sis = db.sistemas.find(x => x.id === v.sistemaId);
+      const voltar = (extraC, status) => responder(res, status, P.telaRelatorio({ ...c, ...extraC }, v, nomes()[v.usuarioId] || '—', extra()));
+      if (!itens.length || v.situacao !== 'concluída') return ir(res, `/varreduras/${v.id}`);
+      if (!sis) return voltar({ erro: 'O sistema desta varredura não está mais cadastrado.' }, 409);
+      if (P.bloqueadoEm(sis)) return voltar({ erro: `${sis.nome} não pode ser testado agora: o cadastro proíbe varreduras das ${sis.bloqueio.de} às ${sis.bloqueio.ate}.` }, 409);
+      if (retestando.has(v.id + fid)) return voltar({ erro: 'Esta falha já está sendo testada de novo. Aguarde um pouco e recarregue.' }, 409);
+      if (retestando.size >= 3) return voltar({ erro: 'Já há 3 testes de falha rodando. Aguarde um pouco.' }, 409);
+      retestando.add(v.id + fid);
+      const em = new Date().toISOString();
+      let resultado;
+      try {
+        const r = await varrer({ alvo: sis.url, base: sis.url, login: sis.login ? loginDe(sis) : null, inseguro: !!sis.inseguro, testarPost: true, reteste: { id: fid, itens }, sinal: AbortSignal.timeout(150000) });
+        resultado = r.sessao && !r.sessao.ok ? { em, por: s.u.login, nome: s.u.nome, erro: `não consegui entrar no sistema (${r.sessao.detalhe})` }
+          : { em, por: s.u.login, nome: s.u.nome, continua: r.achados.length > 0, locais: r.achados.length };
+      } catch (e) {
+        resultado = { em, por: s.u.login, nome: s.u.nome, erro: e.name === 'TimeoutError' ? 'passou de 2,5 minutos' : e.message.slice(0, 200) };
+      } finally { retestando.delete(v.id + fid); }
+      (v.retestes ||= {})[fid] = resultado;
+      await db.salvarVarredura(v);
+      const titulo = itens[0].info?.titulo || CATALOGO[fid]?.titulo || fid;
+      db.auditar(s.u.login, 'falha_retestada', `${v.sistema}: ${titulo}: ${resultado.erro ? 'erro: ' + resultado.erro : resultado.continua ? 'continua' : 'não apareceu mais'}`, ip);
+      return ir(res, `/varreduras/${v.id}?ok=retestada#f-${String(fid).toLowerCase().replace(/[^a-z0-9_-]+/g, '-')}`);
     }
     if (mv[2] === '/excluir' && f && s.u.papel === 'admin' && !emAndamento.has(v.id)) {
       await db.excluirVarredura(v.id); db.auditar(s.u.login, 'varredura_excluida', v.alvo, ip);
@@ -413,6 +449,15 @@ async function rotear(req, res) {
     if (!nome) return erro('Dê um nome ao sistema.');
     if (!url) return erro('Endereço inválido. Use algo como https://homologacao.empresa.com.br/portal');
     if (db.sistemas.some(x => x.url === url && x.id !== atual?.id)) return erro('Já existe um sistema com esse endereço.');
+    const HORA = /^([01]\d|2[0-3]):[0-5]\d$/;
+    const bDe = f.get('bloqueioDe') || ''; const bAte = f.get('bloqueioAte') || '';
+    let bloqueio = null;
+    rascunho.bloqueio = bDe || bAte ? { de: bDe, ate: bAte } : null;
+    if (bDe || bAte) {
+      if (!HORA.test(bDe) || !HORA.test(bAte)) return erro('Informe o começo e o fim do horário proibido, como 08:00 e 18:00, ou deixe os dois em branco.');
+      if (bDe === bAte) return erro('O horário proibido precisa terminar numa hora diferente da que começa.');
+      bloqueio = { de: bDe, ate: bAte };
+    }
     let agenda = null;
     if (agendaForm) {
       if (!['diaria', 'semanal', 'mensal'].includes(freq)) return erro('Escolha de quanto em quanto tempo a varredura se repete.');
@@ -421,6 +466,8 @@ async function rotear(req, res) {
       if (freq === 'mensal' && !(Number.isInteger(diaAgenda) && diaAgenda >= 1 && diaAgenda <= 28)) return erro('O dia do mês precisa ser de 1 a 28.');
       if (!Number.isInteger(agendaForm.max) || agendaForm.max < 1 || agendaForm.max > 500) return erro('Páginas da varredura agendada: de 1 a 500.');
       agenda = { freq, hora: agendaForm.hora, ...(diaAgenda !== undefined ? { dia: diaAgenda } : {}), max: agendaForm.max, post: agendaForm.post };
+      const [ah, am] = agenda.hora.split(':').map(Number);
+      if (bloqueio && P.bloqueadoEm({ bloqueio }, new Date(2000, 0, 1, ah, am))) return erro(`O horário da agenda (${agenda.hora}) cai dentro do horário proibido (${bloqueio.de} às ${bloqueio.ate}). Escolha outro.`);
       // Mesmo horário: continua de onde estava. Horário novo: conta a partir de agora (não dispara na hora de salvar).
       const ant = atual?.agenda;
       const mesma = ant && ant.freq === agenda.freq && ant.hora === agenda.hora && ant.dia === agenda.dia;
@@ -435,7 +482,7 @@ async function rotear(req, res) {
       if (!senha && !atual?.login) return erro('Informe a senha do usuário de teste.');
       login = { url: lu, usuario, senha: senha ? db.cifrar(senha) : atual.login.senha };
     }
-    const dados = { nome, url, obs: (f.get('obs') || '').trim().slice(0, 120), inseguro: f.get('inseguro') === '1', login, agenda };
+    const dados = { nome, url, obs: (f.get('obs') || '').trim().slice(0, 120), inseguro: f.get('inseguro') === '1', login, agenda, bloqueio };
     if (atual) Object.assign(atual, dados);
     else db.sistemas.push({ id: randomUUID(), ...dados, criadoPor: s.u.id, criadoEm: new Date().toISOString() });
     await db.salvarSistemas();
@@ -511,7 +558,16 @@ async function rotear(req, res) {
     const tela = (extra = {}, status = 200) => responder(res, status, P.telaEndereco({ ...c, ...extra }, {
       D, porta: db.config.porta, https: !!servidor.setSecureContext, ips: D ? D.ipsDaMaquina() : [], conferencia: extra.conferencia, linux: process.platform === 'linux',
       portaFalhou: (() => { try { return JSON.parse(readFileSync(join(db.DIR, 'porta-falhou.json'), 'utf8')); } catch { return null; } })(),
+      soCloudflare: !!db.config.soCloudflare, viaCloudflare: daCloudflare(enderecoDireto(req)) || LOCAL(enderecoDireto(req)),
     }));
+    if (caminho === '/endereco/so-cloudflare' && f) {
+      const ligar = f.get('ligar') === '1';
+      // Só liga quem está chegando pela Cloudflare (ou pelo próprio servidor): assim ninguém se tranca do lado de fora.
+      if (ligar && !daCloudflare(enderecoDireto(req)) && !LOCAL(enderecoDireto(req))) return tela({ erro: 'Abra a Sonda pelo nome que passa pela Cloudflare para ligar isto.' }, 409);
+      await gravarConfig({ soCloudflare: ligar || undefined });
+      db.auditar(s.u.login, 'so_cloudflare', ligar ? 'ligado' : 'desligado', ip);
+      return tela({ aviso: ligar ? 'Pronto: a Sonda agora só aceita conexões que venham da Cloudflare.' : 'Desligado: a Sonda volta a aceitar acesso direto.' });
+    }
     if (!D) return tela();
     if (caminho === '/endereco' && !f) return tela();
     try {
@@ -700,6 +756,12 @@ try {
   process.exit(1);
 }
 const servidor = opcoesTls ? https.createServer(opcoesTls, tratar) : http.createServer(tratar);
+// Acesso só pela Cloudflare: corta na hora a conexão que não vem dela (o próprio servidor sempre pode).
+servidor.on('connection', sock => {
+  if (!db.config.soCloudflare) return;
+  const ip = sock.remoteAddress?.replace(/^::ffff:/, '') || '';
+  if (!LOCAL(ip) && !daCloudflare(ip)) sock.destroy();
+});
 if (D) {
   // Certificado novo: troca na hora, sem derrubar ninguém. Rodando em HTTP, reinicia para subir em HTTPS.
   D.quandoTrocarCertificado(novo => {

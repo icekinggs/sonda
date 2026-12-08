@@ -59,11 +59,13 @@ Abra o endereço, informe o código do primeiro acesso e crie o administrador.
    marque a falha como **Em correção**, **Falso positivo** ou **Risco aceito** (este, só administrador), com o motivo ou o
    número do chamado. O tratamento vale para o sistema nas próximas varreduras. Falso positivo e risco aceito saem das
    contas e ficam numa seção separada. Os prazos de cada gravidade ficam em **Configurações** (padrão: crítica 7 dias,
-   alta 30, média 90, baixa 180). Falhas atrasadas aparecem no relatório e na visão geral.
-6. **Endereço e HTTPS** (admin): dá um nome à Sonda (ex.: `sonda.empresa.com.br`) e cria o registro no DNS sozinha: no servidor DNS da empresa pelo IP dele (atualização dinâmica, com chave TSIG opcional), na Cloudflare pela API, ou à mão, com conferência. O certificado pode ser **próprio**, **gratuito do Let's Encrypt** (validado pelo DNS, funciona com a máquina só na rede interna e renova sozinho) ou o **proxy da Cloudflare**. Troca o certificado sem reiniciar. Também muda a **porta** (por exemplo, para 443): testa antes, e se a porta nova não abrir, volta sozinha para a anterior. Passo a passo nos tutoriais de instalação.
+   alta 30, média 90, baixa 180). Falhas atrasadas aparecem no relatório e na visão geral. Depois de corrigir, o botão
+   **Testar de novo só esta falha** refaz só aquela checagem, nos locais onde ela apareceu, em segundos.
+6. **Endereço e HTTPS** (admin): dá um nome à Sonda (ex.: `sonda.empresa.com.br`) e cria o registro no DNS sozinha: no servidor DNS da empresa pelo IP dele (atualização dinâmica, com chave TSIG opcional), na Cloudflare pela API, ou à mão, com conferência. O certificado pode ser **próprio**, **gratuito do Let's Encrypt** (validado pelo DNS, funciona com a máquina só na rede interna e renova sozinho) ou o **proxy da Cloudflare**. Troca o certificado sem reiniciar. Também muda a **porta** (por exemplo, para 443): testa antes, e se a porta nova não abrir, volta sozinha para a anterior. Com o proxy da Cloudflare, a opção **Acesso só pela Cloudflare** recusa quem tenta entrar direto pelo IP do servidor. Passo a passo nos tutoriais de instalação.
 7. **Varredura agendada e avisos** (admin): no cadastro de cada sistema, agende todo dia, toda semana ou todo mês. Em **Avisos**,
    ligue e-mail (SMTP), Microsoft Teams e/ou Telegram: a Sonda avisa falha nova, varredura agendada que não conseguiu testar e,
-   toda segunda, as falhas atrasadas.
+   toda segunda, as falhas atrasadas. No cadastro também dá para definir um **horário proibido** (ex.: das 08:00 às 18:00):
+   nele ninguém inicia varredura, a agendada espera e a que estiver rodando para sozinha.
 8. **Auditoria**: quem entrou, quem testou o quê, tentativas fora do escopo, alterações de sistemas e usuários.
 
 ## Atualizações (com um clique)

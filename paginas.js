@@ -20,18 +20,18 @@ const ACOES = {
   sistema_add: 'Cadastrou sistema', sistema_alterado: 'Alterou sistema', sistema_remove: 'Removeu sistema', login_testado: 'Testou login de sistema',
   usuario_criado: 'Criou usuário', usuario_alterado: 'Alterou usuário', senha_redefinida: 'Redefiniu senha', senha_trocada: 'Trocou a própria senha',
   falha_tratada: 'Tratou falha', atualizacao_config: 'Configurou atualização', atualizacao_aplicada: 'Atualizou o sistema', config_alterada: 'Alterou configurações',
-  endereco_configurado: 'Configurou endereço e HTTPS', dns_apontado: 'Apontou o nome no DNS', certificado_instalado: 'Instalou certificado HTTPS', certificado_falhou: 'Certificado HTTPS falhou', porta_alterada: 'Mudou a porta',
+  endereco_configurado: 'Configurou endereço e HTTPS', dns_apontado: 'Apontou o nome no DNS', certificado_instalado: 'Instalou certificado HTTPS', certificado_falhou: 'Certificado HTTPS falhou', porta_alterada: 'Mudou a porta', so_cloudflare: 'Mudou o acesso só pela Cloudflare', falha_retestada: 'Testou falha de novo',
   avisos_configurados: 'Configurou avisos', aviso_falhou: 'Aviso não enviado', aviso_teste: 'Enviou aviso de teste',
 };
 const GRUPOS_AUDITORIA = {
   acessos: ['Acessos', ['login', 'login_falhou', 'sair', 'senha_trocada', 'instalar']],
-  varreduras: ['Varreduras', ['varredura_iniciada', 'varredura_cancelada', 'varredura_excluida', 'varredura_recusada', 'falha_tratada']],
+  varreduras: ['Varreduras', ['varredura_iniciada', 'varredura_cancelada', 'varredura_excluida', 'varredura_recusada', 'falha_tratada', 'falha_retestada']],
   sistemas: ['Sistemas', ['sistema_add', 'sistema_alterado', 'sistema_remove', 'login_testado']],
   usuarios: ['Usuários', ['usuario_criado', 'usuario_alterado', 'senha_redefinida']],
   atualizacoes: ['Atualizações', ['atualizacao_config', 'atualizacao_aplicada']],
   configuracoes: ['Configurações', ['config_alterada']],
   avisos: ['Avisos', ['avisos_configurados', 'aviso_teste', 'aviso_falhou']],
-  endereco: ['Endereço e HTTPS', ['endereco_configurado', 'dns_apontado', 'certificado_instalado', 'certificado_falhou', 'porta_alterada']],
+  endereco: ['Endereço e HTTPS', ['endereco_configurado', 'dns_apontado', 'certificado_instalado', 'certificado_falhou', 'porta_alterada', 'so_cloudflare']],
 };
 const RISCO = ['login_falhou', 'varredura_recusada', 'certificado_falhou', 'aviso_falhou'];
 const curto = sha => sha ? sha.slice(0, 7) : 'desenvolvimento';
@@ -182,6 +182,14 @@ export function proximaExecucao(a, depois) {
   else if (d <= depois) d.setDate(d.getDate() + 1);
   return d;
 }
+// Horário proibido do sistema ({ de, ate }, pode virar a meia-noite): nada de varredura nesse intervalo.
+const minutos = t => { const [h, m] = t.split(':').map(Number); return h * 60 + m; };
+export function bloqueadoEm(s, d = new Date()) {
+  const b = s?.bloqueio; if (!b) return false;
+  const m = d.getHours() * 60 + d.getMinutes(); const de = minutos(b.de); const ate = minutos(b.ate);
+  return de <= ate ? m >= de && m < ate : m >= de || m < ate;
+}
+export const textoBloqueio = b => `não testa das ${b.de} às ${b.ate}`;
 export const proximaDoSistema = s => s.agenda ? proximaExecucao(s.agenda, new Date(s.agenda.ultima || s.agenda.desde)) : null;
 export const descricaoAgenda = a => `${a.freq === 'diaria' ? 'todo dia' : a.freq === 'semanal' ? (a.dia === 0 || a.dia === 6 ? 'todo ' : 'toda ') + DIAS_SEMANA[a.dia] : `todo dia ${a.dia}`}, ${a.hora}`;
 const rotuloSev = sev => ROTULO[sev] || sev;
@@ -643,6 +651,15 @@ function localHtml(a, rotuloEvidencia = true) {
 }
 const MOSTRAR = 3;
 // x: { c, v, trat, nova, desde, prazo, aberta }: tudo da gestão de falhas (sem x, só o conteúdo).
+// Testar de novo só esta falha, depois de corrigir.
+function retesteHtml(g, x) {
+  const r = x.reteste;
+  const resultado = !r ? '' : r.erro ? `<p class="reteste reteste--erro">${ic('alerta', 'icone--14')}Teste de novo em ${dataCompleta(r.em)} não terminou: ${esc(r.erro)}</p>`
+    : r.continua ? `<p class="reteste reteste--continua">${ic('aviso', 'icone--14')}Testada de novo em ${dataCompleta(r.em)} por ${esc(r.nome)}: <strong>continua</strong> (${plural(r.locais, 'local', 'locais')}).</p>`
+    : `<p class="reteste reteste--ok">${ic('ok', 'icone--14')}Testada de novo em ${dataCompleta(r.em)} por ${esc(r.nome)}: <strong>não apareceu mais</strong>. A próxima varredura completa confirma.</p>`;
+  const botao = x.retestar && x.aberta ? `<form class="nao-imprimir" method="post" action="/varreduras/${x.v.id}/retestar">${campoCsrf(x.c)}<input type="hidden" name="falha" value="${esc(g.id)}"><button class="botao botao--secundario botao--pequeno" type="submit">${ic('atualizar')}Testar de novo só esta falha</button></form>` : '';
+  return resultado || botao ? `<div class="reteste-bloco">${resultado}${botao}</div>` : '';
+}
 function tratamentoHtml(g, x) {
   const { c, v, trat } = x; const admin = c.u.papel === 'admin';
   const atual = trat?.estado || 'aberta';
@@ -657,7 +674,7 @@ function tratamentoHtml(g, x) {
     <input class="entrada" name="nota" type="text" maxlength="300" placeholder="Motivo ou número do chamado" aria-label="Observação sobre ${esc(g.info.titulo)}" value="${esc(trat?.nota)}">
     <button class="botao botao--secundario botao--pequeno" type="submit">Salvar</button>
   </form>
-  <p class="campo-dica nao-imprimir">Vale para este sistema nas próximas varreduras também. Falso positivo e risco aceito pedem o motivo e saem da contagem${admin ? '' : '; risco aceito só um administrador marca'}.</p></div>`;
+  <p class="campo-dica nao-imprimir">Vale para este sistema nas próximas varreduras também. Falso positivo e risco aceito pedem o motivo e saem da contagem${admin ? '' : '; risco aceito só um administrador marca'}.</p>${retesteHtml(g, x)}</div>`;
 }
 function falhaHtml(g, x = null) {
   const locais = g.itens.map(a => `<li class="local">${localHtml(a)}</li>`);
@@ -699,7 +716,7 @@ export function telaRelatorio(c, v, quem, { anterior = null, sistema = null } = 
   const gestao = g => {
     const trat = v.sistemaId ? tratamentoDe(v.sistemaId, g.id) : null; const aberta = !desconsiderada(v.sistemaId, g.id);
     const desde = v.sistemaId ? abertaDesde(hist, v, g.id) : null;
-    return { c, v, trat, aberta, nova: !!idsAnt && !idsAnt.has(g.id), desde, prazo: maisRecente && desde ? prazoDe(g.info.sev, desde) : null };
+    return { c, v, trat, aberta, nova: !!idsAnt && !idsAnt.has(g.id), desde, prazo: maisRecente && desde ? prazoDe(g.info.sev, desde) : null, retestar: maisRecente && !!v.sistemaId, reteste: v.retestes?.[g.id] };
   };
   const ativos = grupos.filter(g => !desconsiderada(v.sistemaId, g.id));
   const fora = grupos.filter(g => desconsiderada(v.sistemaId, g.id));
@@ -711,7 +728,9 @@ export function telaRelatorio(c, v, quem, { anterior = null, sistema = null } = 
   const deNovo = `<a class="botao botao--secundario botao--pequeno" href="/varreduras${v.sistemaId ? '?sistema=' + encodeURIComponent(v.sistemaId) : ''}">${ic('atualizar')}Iniciar de novo</a>`;
   const iniciarDeNovo = `<span class="alerta-acao">${deNovo}</span>`;
   let estado = '';
-  if (v.situacao === 'cancelada') estado = alerta('info', `<strong>Varredura cancelada</strong>${v.fim ? ` às ${hora(v.fim)}` : ''}. O relatório mostra só o que foi testado até ali.`, iniciarDeNovo);
+  if (v.situacao === 'cancelada') estado = alerta('info', v.motivo === 'horario'
+    ? `<strong>Varredura parada sozinha</strong>${v.fim ? ` às ${hora(v.fim)}` : ''}: entrou no horário proibido do sistema. O relatório mostra só o que foi testado até ali.`
+    : `<strong>Varredura cancelada</strong>${v.fim ? ` às ${hora(v.fim)}` : ''}. O relatório mostra só o que foi testado até ali.`, iniciarDeNovo);
   if (v.situacao === 'interrompida') estado = alerta('aviso', '<strong>Varredura interrompida.</strong> A Sonda reiniciou durante a varredura (atualização ou desligamento do servidor). O relatório mostra o que foi testado até ali.', iniciarDeNovo);
   const cabeca = `<header class="relatorio-cabecalho">
   <div class="relatorio-topo">
@@ -823,7 +842,7 @@ export function telaSistemas(c, sistemas, nomes, lista) {
   <td class="celula-topo"><div class="celula-principal"><span class="nome">${esc(s.nome)}</span><span class="endereco">${esc(semProtocolo(s.url))}</span>${s.obs ? `<span class="minimo texto-3">${esc(s.obs)}</span>` : ''}</div></td>
   <td data-rotulo="Login">${s.login ? `<div class="celula-principal"><span>automático</span><span class="endereco">${esc(s.login.usuario)}</span>${formBotao(c, `/sistemas/${s.id}/testar`, `${ic('entrar')}Testar login`, 'botao botao--link pequeno')}</div>` : '<span class="texto-3">—</span>'}</td>
   <td data-rotulo="Certificado" class="sem-quebra">${s.inseguro ? '<span class="selo selo--contorno">interno aceito</span>' : 'exige válido'}</td>
-  <td data-rotulo="Última varredura"><div class="celula-principal">${!ultima ? '<span class="texto-3">nunca</span>' : ultima.situacao === 'concluída' ? quando(ultima.inicio) : `<span>${selo(ultima.situacao)}<span class="situacao-detalhe">${ultima.situacao === 'rodando' ? relativa(ultima.inicio) : `${diaMes(ultima.inicio)} ${hora(ultima.inicio)}`}</span></span>`}${s.agenda ? (p => `<span class="agenda-proxima">${ic('relogio', 'icone--14')}<span>${descricaoAgenda(s.agenda)}<span class="texto-3"> · próxima ${diaMes(p)} ${hora(p)}</span></span></span>`)(proximaDoSistema(s).toISOString()) : ''}</div></td>
+  <td data-rotulo="Última varredura"><div class="celula-principal">${!ultima ? '<span class="texto-3">nunca</span>' : ultima.situacao === 'concluída' ? quando(ultima.inicio) : `<span>${selo(ultima.situacao)}<span class="situacao-detalhe">${ultima.situacao === 'rodando' ? relativa(ultima.inicio) : `${diaMes(ultima.inicio)} ${hora(ultima.inicio)}`}</span></span>`}${s.agenda ? (p => `<span class="agenda-proxima">${ic('relogio', 'icone--14')}<span>${descricaoAgenda(s.agenda)}<span class="texto-3"> · próxima ${diaMes(p)} ${hora(p)}</span></span></span>`)(proximaDoSistema(s).toISOString()) : ''}${s.bloqueio ? `<span class="agenda-proxima">${ic('proibido', 'icone--14')}<span>${textoBloqueio(s.bloqueio)}</span></span>` : ''}</div></td>
   <td data-rotulo="Risco atual">${pior ? gravidade(pior) : `<span class="texto-3 pequeno">${conc ? 'nenhuma falha' : '—'}</span>`}</td>
   <td class="coluna-opcional" data-rotulo="Cadastrado"><div class="data"><span class="sem-quebra">${esc(nomes[s.criadoPor] || '—')}</span><span class="data-completa">${s.criadoEm ? fmt(s.criadoEm, { day: '2-digit', month: '2-digit', year: 'numeric' }) : ''}</span></div></td>
   <td class="acoes-linha"><div class="acoes"><a class="botao botao--secundario botao--pequeno" href="/sistemas/${s.id}">${ic('lapis')}Editar</a>${confirmar(c, `/sistemas/${s.id}/remover`, `${ic('lixo')}<span class="so-movel">Remover</span>`, `<strong>Remover ${esc(s.nome)}?</strong> Ninguém mais poderá iniciar varreduras nele. Os relatórios antigos continuam no histórico.`, 'Remover sistema', 'botao botao--fantasma botao--pequeno', `Remover ${s.nome}`)}</div></td>
@@ -875,6 +894,15 @@ export function telaSistemaForm(c, s = {}) {
       ${campo('campo-login-senha', 'Senha', '<input class="entrada" name="loginSenha" type="password" maxlength="200" autocomplete="new-password">', s.login?.senha ? { dica: 'Salva. Deixe em branco para manter.' } : {})}
     </div>
     <p class="alerta alerta--info alerta--sem-margem" id="login-nota">${ic('info')}<span>Use um usuário criado só para testes. A senha fica cifrada no servidor e nunca volta para a tela.</span></p>
+  </fieldset>
+  <fieldset class="formulario-grupo" aria-describedby="bloqueio-nota">
+    <legend class="visualmente-oculto">Horário proibido</legend>
+    <p class="formulario-grupo-titulo" aria-hidden="true">Horário proibido ${opcional}</p>
+    <div class="duas-colunas horario-proibido">
+      ${campo('bloqueio-de', 'Não testar das', `<input class="entrada num" name="bloqueioDe" type="time" value="${esc(s.bloqueio?.de)}">`)}
+      ${campo('bloqueio-ate', 'Até', `<input class="entrada num" name="bloqueioAte" type="time" value="${esc(s.bloqueio?.ate)}">`)}
+    </div>
+    <p class="campo-dica" id="bloqueio-nota">Por exemplo, das 08:00 às 18:00, para não atrapalhar quem usa o sistema. Nesse horário ninguém inicia varredura nele, a agendada espera, e a que estiver rodando para sozinha. Deixe em branco para liberar o dia todo.</p>
   </fieldset>
   ${campoAgenda(s.agenda || {})}
   <div class="formulario-acoes">
@@ -1129,7 +1157,7 @@ export function telaErro(c, codigo, titulo, texto) {
 
 // ---------- Endereço e HTTPS ----------
 // Sem JavaScript: as partes de cada escolha aparecem pelo CSS (:has) conforme o botão marcado.
-export function telaEndereco(c, { D, porta, https, ips, conferencia, linux = false, portaFalhou = null }) {
+export function telaEndereco(c, { D, porta, https, ips, conferencia, linux = false, portaFalhou = null, soCloudflare = false, viaCloudflare = false }) {
   const topo = cabecalho('Endereço e HTTPS', { sub: 'Um nome fácil para a equipe acessar a Sonda e o certificado do HTTPS.' });
   if (!D) return layout('Endereço e HTTPS', `${topo}${avisos(c)}${alerta('aviso', '<strong>Falta um arquivo desta versão.</strong> Ela foi baixada por um atualizador antigo. A Sonda está buscando o arquivo no GitHub e reinicia sozinha; recarregue a página em um minuto.')}`, c, { ativo: 'endereco' });
   const conf = D.conf; const t = D.tarefa; const f = c.form || {};
@@ -1246,7 +1274,14 @@ export function telaEndereco(c, { D, porta, https, ips, conferencia, linux = fal
   <p class="campo-dica" id="porta-dica">Hoje: ${porta}. ${porta === padrao ? `É a porta padrão do ${https ? 'HTTPS' : 'HTTP'}: o endereço não precisa de ":${porta}".` : `Com a ${padrao}, a porta padrão do ${https ? 'HTTPS' : 'HTTP'}, o endereço fica sem ":${porta}" no final.`} A Sonda testa a porta antes de trocar, reinicia em poucos segundos e, se a porta nova não abrir, volta sozinha para a atual.</p>
   <p class="campo-dica">Depois, libere a porta nova no firewall${linux ? ': <span class="mono">sudo ufw allow PORTA/tcp</span> ou <span class="mono">sudo firewall-cmd --permanent --add-port=PORTA/tcp &amp;&amp; sudo firewall-cmd --reload</span>.' : '. Instalações feitas pelo instalador 1.6.0 ou mais novo já liberam qualquer porta da Sonda no Firewall do Windows; nas mais antigas, rode o instalador de novo.'}</p>
 </form></section>`;
-  return layout('Endereço e HTTPS', `${topo}${avisos(c)}${andamento}${situacao}${secaoPorta}
+  const secaoCf = `<section class="painel secao mb-6" aria-labelledby="t-so-cf"><form class="painel-corpo formulario formulario--compacto" method="post" action="/endereco/so-cloudflare">${campoCsrf(c)}
+  <h2 class="secao-titulo" id="t-so-cf">Acesso só pela Cloudflare</h2>
+  <p class="secao-descricao">${soCloudflare ? '<strong>Ligado.</strong> A Sonda recusa conexões que não venham da Cloudflare. O próprio servidor continua acessando por <span class="mono">localhost</span>.' : 'Com o proxy da Cloudflare na frente, quem souber o IP do servidor ainda abre a Sonda direto, sem a proteção dela. Ligando isto, a Sonda recusa essas conexões.'}</p>
+  ${soCloudflare ? '' : viaCloudflare ? '' : alerta('aviso', 'Você está acessando a Sonda direto, sem passar pela Cloudflare. Para não se trancar do lado de fora, ligue isto abrindo a Sonda pelo nome que passa pela Cloudflare.')}
+  <input type="hidden" name="ligar" value="${soCloudflare ? '0' : '1'}">
+  <div class="formulario-acoes"><button class="botao botao--secundario" type="submit"${!soCloudflare && !viaCloudflare ? ' disabled' : ''}>${soCloudflare ? 'Desligar' : 'Ligar'}</button><span class="pequeno texto-2">Para desfazer sem a tela: apague a linha <span class="mono">"soCloudflare"</span> do config.json e reinicie a Sonda.</span></div>
+</form></section>`;
+  return layout('Endereço e HTTPS', `${topo}${avisos(c)}${andamento}${situacao}${secaoPorta}${secaoCf}
 <div class="grade-lateral grade-lateral--larga">${form}${lado}</div>`, c, { ativo: 'endereco', refresh: t.rodando ? 3 : 0 });
 }
 

@@ -248,9 +248,10 @@ function conectarTls(host, port, extra = {}) {
   });
 }
 
-function nuclei(alvo, cabecalhos, add, sinal) {
+function nuclei(alvo, cabecalhos, add, sinal, template = null) {
   const sev = { critical: 'crítica', high: 'alta', medium: 'média', low: 'baixa', info: 'info' };
   const args = ['-u', alvo, '-jsonl', '-silent', '-nc', '-rl', '30', '-severity', 'low,medium,high,critical', '-etags', 'dos,intrusive,fuzz'];
+  if (template) args.push('-id', template);
   for (const [k, v] of Object.entries(cabecalhos)) args.push('-H', `${k}: ${v}`);
   return new Promise(res => {
     const p = spawn(process.env.NUCLEI_BIN || 'nuclei', args, { stdio: ['ignore', 'pipe', 'ignore'], signal: sinal });
@@ -275,17 +276,18 @@ function nuclei(alvo, cabecalhos, add, sinal) {
 
 // base: endereço do sistema (ex.: https://homologacao.empresa.com.br/portal). A varredura não sai desse caminho.
 // login: { url, usuario, senha } para entrar sozinho pelo formulário de login e manter a sessão.
-export async function varrer({ alvo, base = alvo, login = null, cabecalhos = {}, maxPaginas = 80, testarPost = false, testarForca = false, inseguro = false, soLogin = false, sinal, aoProgredir = () => {} }) {
+export async function varrer({ alvo, base = alvo, login = null, cabecalhos = {}, maxPaginas = 80, testarPost = false, testarForca = false, inseguro = false, soLogin = false, reteste = null, sinal, aoProgredir = () => {} }) {
   const inicio = new URL(alvo); const origem = inicio.origin; const https = inicio.protocol === 'https:';
   const caminhoBase = new URL(base).pathname;
   const prefixo = caminhoBase.endsWith('/') ? caminhoBase : caminhoBase + '/';
   const dentro = u => u.origin === origem && (u.pathname.startsWith(prefixo) || u.pathname + '/' === prefixo);
   const MARCA = 'snd' + randomBytes(4).toString('hex');
   const achados = []; const chaves = new Set();
-  const add = (id, url, evidencia = '', info) => {
+  // ponto: onde o parâmetro foi testado (para testar de novo só aquela falha depois).
+  const add = (id, url, evidencia = '', info, ponto) => {
     const k = `${id}|${url}|${String(evidencia).slice(0, 80)}`;
     if (chaves.has(k)) return; chaves.add(k);
-    achados.push({ id, url, evidencia: String(evidencia).slice(0, 600), ...(info && { info }) });
+    achados.push({ id, url, evidencia: String(evidencia).slice(0, 600), ...(info && { info }), ...(ponto && { ponto }) });
   };
   const fase = f => { if (sinal?.aborted) throw new Error('cancelada'); aoProgredir(f, achados); };
   const lim = limitador(4); // no máximo 4 requisições ao mesmo tempo, para não derrubar produção
@@ -388,9 +390,15 @@ export async function varrer({ alvo, base = alvo, login = null, cabecalhos = {},
     if (soLogin) return { sessao };
   }
 
+  // Reteste: refaz só a checagem de uma falha, nos locais onde ela apareceu.
+  const so = reteste?.id;
+  const quer = (...ids) => !so || ids.includes(so);
+  const itensUrl = reteste ? [...new Set(reteste.itens.map(a => a.url).filter(u => /^https?:\/\//.test(u)))] : [];
+
   // 1. HTTPS / certificado
   fase('Verificando HTTPS');
-  if (!https) add('sem_https', origem);
+  if (!quer('sem_https', 'tls_invalido', 'tls_expirando', 'tls_antigo')) { /* reteste de outra falha */ }
+  else if (!https) add('sem_https', origem);
   else {
     const host = inicio.hostname.replace(/^\[|\]$/g, ''); const port = +inicio.port || 443;
     const t = await conectarTls(host, port);
@@ -404,11 +412,13 @@ export async function varrer({ alvo, base = alvo, login = null, cabecalhos = {},
   }
 
   // 2. Rastreamento
-  const fila = [inicio.href]; const vistas = new Set(); const formas = new Set(); const pontos = new Map(); const pastas = new Set();
+  const fila = reteste ? [...new Set([inicio.href, ...itensUrl.filter(u => dentro(new URL(u)))])] : [inicio.href]; if (reteste) maxPaginas = fila.length;
+  const vistas = new Set(); const formas = new Set(); const pontos = new Map(); const pastas = new Set();
   const scripts = new Set(); const formasCsrf = new Set();
   let cabecalhosVistos = false;
   const TOKEN_CSRF = /name\s*=\s*["']?[^"'>\s]*(csrf|xsrf|authenticity|verif|nonce|_token|requestverification)/i;
   const registrar = (metodo, url, campos) => {
+    if (reteste) return;
     if (metodo !== 'GET' && !testarPost) return;
     const u = new URL(url);
     const params = metodo === 'GET' ? { ...Object.fromEntries(u.searchParams), ...campos } : campos;
@@ -441,7 +451,7 @@ export async function varrer({ alvo, base = alvo, login = null, cabecalhos = {},
       if (s?.corpo) for (const l of s.corpo.matchAll(/<loc>\s*([^<\s]+)\s*<\/loc>/gi)) enfileirar(l[1]);
     }
   };
-  for (const pth of new Set(['/robots.txt', '/sitemap.xml', prefixo + 'robots.txt', prefixo + 'sitemap.xml'])) await semear(pth);
+  if (!reteste) for (const pth of new Set(['/robots.txt', '/sitemap.xml', prefixo + 'robots.txt', prefixo + 'sitemap.xml'])) await semear(pth);
 
   while (fila.length && vistas.size < maxPaginas) {
     const lote = fila.splice(0, Math.min(4, maxPaginas - vistas.size));
@@ -451,10 +461,10 @@ export async function varrer({ alvo, base = alvo, login = null, cabecalhos = {},
       if (!r) continue;
       const p = new URL(r.url).pathname; pastas.add(p.slice(0, p.lastIndexOf('/') + 1));
       passivo(r);
-      if (r.status >= 300 && r.status < 400) { const loc = r.headers.get('location'); if (loc) enfileirar(new URL(loc, r.url).href); continue; }
+      if (r.status >= 300 && r.status < 400) { const loc = r.headers.get('location'); if (loc && !reteste) enfileirar(new URL(loc, r.url).href); continue; }
       if (!ehHtml(r)) continue;
       if (r.status === 200 && !cabecalhosVistos) { cabecalhosVistos = true; checarCabecalhos(r); }
-      for (const l of links(r.corpo, r.url)) enfileirar(l);
+      if (!reteste) for (const l of links(r.corpo, r.url)) enfileirar(l);
       coletarRecursos(r);
       for (const m of r.corpo.matchAll(/<form\b([^>]*)>([\s\S]*?)<\/form>/gi)) {
         const f = formularios('<form' + m[1] + '>' + m[2] + '</form>', r.url)[0];
@@ -519,16 +529,16 @@ export async function varrer({ alvo, base = alvo, login = null, cabecalhos = {},
   fase('Procurando arquivos expostos');
   const extras = [
     // na raiz do servidor e na pasta do sistema (ex.: /.env e /portal/.env)
-    ...[...new Set([origem, origem + prefixo.slice(0, -1)])].flatMap(raiz => ARQUIVOS.map(async ([caminho, assinatura, id]) => {
+    ...[...new Set([origem, origem + prefixo.slice(0, -1)])].flatMap(raiz => ARQUIVOS.filter(([, , id]) => quer(id)).map(async ([caminho, assinatura, id]) => {
       const r = await req(raiz + caminho);
       const m = r && r.status === 200 && r.corpo.match(assinatura);
       if (m) add(id, raiz + caminho, `HTTP 200 · ${r.corpo.length} bytes · conteúdo confirmado (não copiado para o relatório)`);
     })),
-    ...[...pastas].filter(p => p !== '/').slice(0, 20).map(async p => {
+    ...[...pastas].filter(p => p !== '/' && quer('listagem_diretorio')).slice(0, 20).map(async p => {
       const r = await req(origem + p);
       if (r?.status === 200 && /<title>\s*(Index of \/|Directory listing for)/i.test(r.corpo)) add('listagem_diretorio', origem + p);
     }),
-    (async () => {
+    quer('cors_null', 'cors_aberto') && (async () => {
       for (const o of ['https://site-malicioso.example', 'null']) {
         const r = await req(inicio.href, { headers: { origin: o } });
         const acao = r?.headers.get('access-control-allow-origin'); const cred = r?.headers.get('access-control-allow-credentials') === 'true';
@@ -536,7 +546,7 @@ export async function varrer({ alvo, base = alvo, login = null, cabecalhos = {},
         else if (acao === o && cred) add('cors_aberto', inicio.href, `Origin: ${o} → Access-Control-Allow-Origin: ${acao}, Allow-Credentials: true`);
       }
     })(),
-    (async () => {
+    quer('metodos_perigosos') && (async () => {
       const o = await req(inicio.href, { method: 'OPTIONS' });
       const allow = o?.headers.get('allow') || o?.headers.get('access-control-allow-methods') || '';
       if (/PUT|DELETE|TRACE|CONNECT/i.test(allow)) add('metodos_perigosos', inicio.href, 'Allow: ' + allow);
@@ -544,7 +554,7 @@ export async function varrer({ alvo, base = alvo, login = null, cabecalhos = {},
       if (t?.status === 200 && /^TRACE /m.test(t.corpo)) add('metodos_perigosos', inicio.href, 'TRACE devolve a requisição (Cross-Site Tracing)');
     })(),
     // GraphQL com introspecção aberta
-    (async () => {
+    quer('graphql_introspection') && (async () => {
       const corpo = JSON.stringify({ query: '{__schema{types{name}}}' });
       for (const ep of new Set(['/graphql', '/api/graphql', '/v1/graphql', '/query', prefixo + 'graphql'])) {
         const r = await req(origem + ep, { method: 'POST', body: corpo, headers: { 'content-type': 'application/json' } });
@@ -552,7 +562,7 @@ export async function varrer({ alvo, base = alvo, login = null, cabecalhos = {},
       }
     })(),
     // Host header injection: o Host enviado volta num link ou redirect
-    (async () => {
+    quer('host_header') && (async () => {
       const marca = MARCA + '.example.com';
       const r = await req(inicio.href, { headers: { host: marca } });
       const loc = r?.headers.get('location') || '';
@@ -560,7 +570,7 @@ export async function varrer({ alvo, base = alvo, login = null, cabecalhos = {},
         add('host_header', inicio.href, 'O valor enviado no cabeçalho Host voltou num link/redirect da resposta');
     })(),
     // JWT fraco: token emitido pelo sistema (cookie ou cabeçalho) sem assinatura ou com segredo fácil
-    (async () => {
+    quer('jwt_fraco') && (async () => {
       for (const val of [...pote.values(), ...Object.values(cabecalhos)])
         for (const tok of String(val).match(RE_JWT) || []) { const motivo = analisarJwt(tok); if (motivo) { add('jwt_fraco', origem, motivo); return; } }
     })(),
@@ -569,6 +579,8 @@ export async function varrer({ alvo, base = alvo, login = null, cabecalhos = {},
 
   // Arquivos .js do próprio site: segredos, source maps e bibliotecas com CVE.
   fase('Analisando arquivos JavaScript');
+  if (so === 'sourcemap_exposto') for (const mapa of itensUrl) { const rm = await req(mapa); if (rm?.status === 200 && /"sources"\s*:/.test(rm.corpo || '')) add('sourcemap_exposto', mapa, 'O source map reconstrói o código-fonte original'); }
+  if (reteste) { scripts.clear(); if (quer('segredo_js', 'lib_desatualizada')) itensUrl.forEach(u => scripts.add(u)); }
   await Promise.all([...scripts].map(async url => {
     const r = await req(url);
     if (!r || r.status !== 200 || !r.corpo) return;
@@ -594,35 +606,36 @@ export async function varrer({ alvo, base = alvo, login = null, cabecalhos = {},
   async function testar(p, nome) {
     const orig = p.params[nome] ?? '';
     const onde = `${p.metodo} ${p.url}  ·  parâmetro "${nome}"`;
+    const addP = (id, ev) => add(id, onde, ev, undefined, { metodo: p.metodo, url: p.url, params: p.params, nome });
     const base = await enviar(p, nome, orig);
     const corpoBase = base?.corpo || '';
 
     const x = await enviar(p, nome, MARCA + '"\'<sx>');
-    if (x && ehHtml(x) && new RegExp(MARCA + '[^<]{0,12}<sx>').test(x.corpo)) add('xss_refletido', onde, trecho(x.corpo, x.corpo.indexOf(MARCA)));
+    if (x && ehHtml(x) && new RegExp(MARCA + '[^<]{0,12}<sx>').test(x.corpo)) addP('xss_refletido', trecho(x.corpo, x.corpo.indexOf(MARCA)));
 
     const s = await enviar(p, nome, orig + '\'"');
     const se = s?.corpo.match(SQL_ERRO);
-    if (se && !SQL_ERRO.test(corpoBase)) add('sqli', onde, trecho(s.corpo, se.index));
+    if (se && !SQL_ERRO.test(corpoBase)) addP('sqli', trecho(s.corpo, se.index));
 
     const t = await enviar(p, nome, `${MARCA}{{13*97}}${MARCA}\${13*97}${MARCA}`);
-    if (t?.corpo.includes(MARCA + '1261' + MARCA)) add('ssti', onde, trecho(t.corpo, t.corpo.indexOf(MARCA + '1261')));
+    if (t?.corpo.includes(MARCA + '1261' + MARCA)) addP('ssti', trecho(t.corpo, t.corpo.indexOf(MARCA + '1261')));
 
     if (NOMES_REDIR.test(nome)) {
       const o = await enviar(p, nome, 'https://example.org/' + MARCA);
       const loc = o?.headers.get('location') || '';
-      if (o?.status >= 300 && o.status < 400 && /^(https?:)?\/\/example\.org/i.test(loc)) add('open_redirect', onde, 'Location: ' + loc);
+      if (o?.status >= 300 && o.status < 400 && /^(https?:)?\/\/example\.org/i.test(loc)) addP('open_redirect', 'Location: ' + loc);
     }
     if (NOMES_ARQ.test(nome)) {
       const LIDO = /root:[^:]*:0:0:|\[fonts\]|; for 16-bit app support/;
       for (const pl of ['../../../../../../../../etc/passwd', '..\\..\\..\\..\\..\\..\\windows\\win.ini', '....//....//....//....//....//etc/passwd', '/etc/passwd']) {
         const a = await enviar(p, nome, pl); const m = a?.corpo.match(LIDO);
-        if (m && !LIDO.test(corpoBase)) { add('path_traversal', onde, trecho(a.corpo, m.index)); break; }
+        if (m && !LIDO.test(corpoBase)) { addP('path_traversal', trecho(a.corpo, m.index)); break; }
       }
     }
 
     // CRLF: uma quebra de linha no parâmetro criou um cabeçalho de resposta novo.
     const cr = await enviar(p, nome, orig + '\r\nSnd-Teste: ' + MARCA);
-    if (cr?.headers.get('snd-teste') === MARCA) add('crlf_injection', onde, 'Quebra de linha no parâmetro virou um cabeçalho de resposta novo');
+    if (cr?.headers.get('snd-teste') === MARCA) addP('crlf_injection', 'Quebra de linha no parâmetro virou um cabeçalho de resposta novo');
 
     // SQLi cego booleano: condição verdadeira deixa a página igual à normal, condição falsa muda bastante.
     // Dois pares de payload têm de concordar, para não acusar página que varia sozinha.
@@ -634,7 +647,7 @@ export async function varrer({ alvo, base = alvo, login = null, cabecalhos = {},
         const b = corpoBase.length;
         if (Math.abs(rt.corpo.length - b) <= b * 0.05 && Math.abs(rf.corpo.length - b) >= b * 0.25) acertos++;
       }
-      if (!abortar && acertos === 2) add('sqli_cego_bool', onde, 'A resposta muda conforme a condição SQL é verdadeira ou falsa (confirmado em dois testes)');
+      if (!abortar && acertos === 2) addP('sqli_cego_bool', 'A resposta muda conforme a condição SQL é verdadeira ou falsa (confirmado em dois testes)');
     }
 
     // SQLi/comando cego por tempo: payload pede espera de ATRASO s; confirma com espera de 0 s.
@@ -648,7 +661,7 @@ export async function varrer({ alvo, base = alvo, login = null, cabecalhos = {},
             const a0 = Date.now(); const r1 = await enviar(p, nome, orig + sleepDe(tpl, ATRASO)); const ms1 = Date.now() - a0;
             if (!r1 || ms1 < ATRASO * 900) continue;
             const b0 = Date.now(); await enviar(p, nome, orig + sleepDe(tpl, 0)); const ms0 = Date.now() - b0;
-            if (ms1 - ms0 >= ATRASO * 700) { add(id, onde, `Atraso controlado: ${(ms1 / 1000).toFixed(1)}s com espera de ${ATRASO}s contra ${(ms0 / 1000).toFixed(1)}s com espera de 0s`); return true; }
+            if (ms1 - ms0 >= ATRASO * 700) { addP(id, `Atraso controlado: ${(ms1 / 1000).toFixed(1)}s com espera de ${ATRASO}s contra ${(ms0 / 1000).toFixed(1)}s com espera de 0s`); return true; }
           }
           return false;
         };
@@ -658,7 +671,14 @@ export async function varrer({ alvo, base = alvo, login = null, cabecalhos = {},
     }
   }
   let cegos = 0;
-  const tarefas = [...pontos.values()].slice(0, 60).flatMap(p => Object.keys(p.params).slice(0, 10).map(n => [p, n]));
+  // No reteste, só os pontos onde a falha apareceu (relatórios antigos: lidos do texto "GET url · parâmetro \"x\"").
+  const doItem = a => {
+    if (a.ponto) return [{ metodo: a.ponto.metodo, url: a.ponto.url, params: a.ponto.params }, a.ponto.nome];
+    const m = /^(GET|POST|PUT|PATCH|DELETE) (\S+)\s+·\s+parâmetro "([^"]+)"/.exec(a.url || '');
+    return m && [{ metodo: m[1], url: m[2], params: { [m[3]]: '' } }, m[3]];
+  };
+  const tarefas = reteste ? reteste.itens.map(doItem).filter(t => t && dentro(new URL(t[0].url))).slice(0, 20)
+    : [...pontos.values()].slice(0, 60).flatMap(p => Object.keys(p.params).slice(0, 10).map(n => [p, n]));
   let feitas = 0;
   fase(`Testando parâmetros (0 de ${tarefas.length})`);
   await Promise.all(tarefas.map(async ([p, n]) => { await testar(p, n); fase(`Testando parâmetros (${++feitas} de ${tarefas.length})`); }));
@@ -666,8 +686,10 @@ export async function varrer({ alvo, base = alvo, login = null, cabecalhos = {},
   // 5. Nuclei (opcional): milhares de checagens de CVEs e painéis conhecidos
   fase('Rodando templates do Nuclei (se instalado)');
   const cookieFinal = [cookieFixo, ...[...pote].map(([k, v]) => `${k}=${v}`)].filter(Boolean).join('; ');
-  const usouNuclei = await nuclei(inicio.href, { ...outros, ...(cookieFinal && { Cookie: cookieFinal }) }, add, sinal);
+  const usouNuclei = !reteste ? await nuclei(inicio.href, { ...outros, ...(cookieFinal && { Cookie: cookieFinal }) }, add, sinal)
+    : so.startsWith('nuclei:') ? await nuclei(itensUrl[0] || inicio.href, { ...outros, ...(cookieFinal && { Cookie: cookieFinal }) }, add, sinal, so.slice(7)) : undefined;
   fase('Finalizando');
+  if (reteste) return { achados: achados.filter(a => a.id === so), sessao };
 
   const ordem = a => SEVERIDADES.indexOf((a.info || CATALOGO[a.id]).sev);
   achados.sort((a, b) => ordem(a) - ordem(b));

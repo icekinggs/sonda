@@ -154,6 +154,10 @@ Depois, libere a porta nova no firewall: `sudo ufw allow 443/tcp`, ou `sudo fire
 
 A Sonda avisa quando uma varredura encontra **falha nova** (a partir da gravidade escolhida), quando uma **varredura agendada não consegue testar** (sistema fora do ar, por exemplo) e, toda segunda às 8h, as **falhas atrasadas**. Senhas e tokens ficam cifrados.
 
+**Horário proibido:** no mesmo cadastro, defina por exemplo das 08:00 às 18:00 para a Sonda nunca testar o sistema enquanto a equipe usa. A varredura que estiver rodando para sozinha quando o horário começa.
+
+**Acesso só pela Cloudflare:** com o proxy da Cloudflare na frente, em **Endereço e HTTPS** ligue **Acesso só pela Cloudflare** (abrindo a Sonda pelo nome, não pelo IP). Quem tentar entrar direto pelo IP do servidor é recusado. Para desfazer sem a tela, apague a linha `"soCloudflare"` do `config.json` e reinicie a Sonda.
+
 ## Usar o certificado da empresa
 
 Para um certificado emitido pela CA da própria empresa (o que a tela Endereço e HTTPS não gera):
