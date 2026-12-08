@@ -2356,3 +2356,108 @@ html.tema-escuro .documento { background: #0B0F15; }
 .doc-espaco svg { height: 12px; }
 .doc-espaco rect { fill: var(--marca); }
 .doc-tema-escuro { background: #0E131B; padding: var(--e-6); border-radius: var(--r-3); }
+
+/* ==========================================================================
+   Movimento
+   Só CSS (a página não roda JavaScript). Curto e com propósito: dar ordem à
+   leitura quando a tela abre e responder ao toque. Tudo desliga com
+   prefers-reduced-motion (regra no bloco de acessibilidade acima) e na impressão.
+   Telas que se recarregam sozinhas (body.estatica) não repetem a entrada.
+   ========================================================================== */
+:root { --sai: cubic-bezier(.16, 1, .3, 1); --mola: cubic-bezier(.34, 1.4, .64, 1); }
+
+@keyframes surgir { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+@keyframes aparecer { from { opacity: 0; } to { opacity: 1; } }
+@keyframes crescer-x { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@keyframes crescer-y { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+@keyframes estalar { 0% { opacity: 0; transform: scale(.6); } 100% { opacity: 1; transform: scale(1); } }
+@keyframes desenhar { from { stroke-dashoffset: 120; } to { stroke-dashoffset: 0; } }
+@keyframes abrir-caixa { from { opacity: 0; transform: translateY(-4px) scale(.97); } to { opacity: 1; transform: none; } }
+@keyframes descer { from { opacity: 0; transform: translateY(-100%); } to { opacity: 1; transform: none; } }
+
+/* Entrada da página: os blocos sobem em sequência curta (até ~280 ms) */
+body:not(.estatica) .conteudo > * { animation: surgir .5s var(--sai) both; }
+body:not(.estatica) .conteudo > :nth-child(2) { animation-delay: 50ms; }
+body:not(.estatica) .conteudo > :nth-child(3) { animation-delay: 100ms; }
+body:not(.estatica) .conteudo > :nth-child(4) { animation-delay: 150ms; }
+body:not(.estatica) .conteudo > :nth-child(5) { animation-delay: 200ms; }
+body:not(.estatica) .conteudo > :nth-child(n+6) { animation-delay: 250ms; }
+body:not(.estatica) .acesso-marca { animation: surgir .5s var(--sai) both; }
+body:not(.estatica) .acesso-cartao { animation: surgir .6s var(--sai) 80ms both; }
+.faixa-versao { animation: descer .45s var(--sai) both; }
+
+/* Linhas de tabela e listas entram uma atrás da outra */
+body:not(.estatica) .tabela--lista tbody tr,
+body:not(.estatica) .lista-linhas > li { animation: aparecer .4s ease-out both; }
+body:not(.estatica) .tabela--lista tbody tr:nth-child(2), body:not(.estatica) .lista-linhas > li:nth-child(2) { animation-delay: 60ms; }
+body:not(.estatica) .tabela--lista tbody tr:nth-child(3), body:not(.estatica) .lista-linhas > li:nth-child(3) { animation-delay: 110ms; }
+body:not(.estatica) .tabela--lista tbody tr:nth-child(4), body:not(.estatica) .lista-linhas > li:nth-child(4) { animation-delay: 160ms; }
+body:not(.estatica) .tabela--lista tbody tr:nth-child(5), body:not(.estatica) .lista-linhas > li:nth-child(5) { animation-delay: 200ms; }
+body:not(.estatica) .tabela--lista tbody tr:nth-child(n+6), body:not(.estatica) .lista-linhas > li:nth-child(n+6) { animation-delay: 240ms; }
+
+/* Números grandes "estalam" no lugar */
+.total-aberto-numero, .regua-numero { transform-origin: left bottom; }
+body:not(.estatica) .total-aberto-numero { animation: estalar .6s var(--mola) .15s both; }
+body:not(.estatica) .regua-item { animation: surgir .5s var(--sai) both; }
+body:not(.estatica) .regua-item:nth-child(2) { animation-delay: 60ms; }
+body:not(.estatica) .regua-item:nth-child(3) { animation-delay: 110ms; }
+body:not(.estatica) .regua-item:nth-child(4) { animation-delay: 160ms; }
+body:not(.estatica) .regua-item:nth-child(5) { animation-delay: 210ms; }
+body:not(.estatica) .regua-item:nth-child(6) { animation-delay: 260ms; }
+body:not(.estatica) .regua-numero { animation: estalar .55s var(--mola) .25s both; }
+
+/* Barras e gráficos crescem a partir do zero */
+.lista-gravidades rect:not(.m-vazio), .distribuicao rect { transform-box: fill-box; transform-origin: left center; }
+body:not(.estatica) .lista-gravidades rect:not(.m-vazio) { animation: crescer-x .9s var(--sai) .2s both; }
+body:not(.estatica) .lista-gravidades li:nth-child(2) rect:not(.m-vazio) { animation-delay: .28s; }
+body:not(.estatica) .lista-gravidades li:nth-child(3) rect:not(.m-vazio) { animation-delay: .36s; }
+body:not(.estatica) .lista-gravidades li:nth-child(4) rect:not(.m-vazio) { animation-delay: .44s; }
+body:not(.estatica) .distribuicao rect { animation: crescer-x .8s var(--sai) .3s both; }
+.grafico .segmento { transform-box: fill-box; transform-origin: center bottom; }
+body:not(.estatica) .grafico .segmento { animation: crescer-y .7s var(--sai) both; }
+body:not(.estatica) .grafico .segmento:nth-of-type(1) { animation-delay: .15s; }
+body:not(.estatica) .grafico .segmento:nth-of-type(2) { animation-delay: .22s; }
+body:not(.estatica) .grafico .segmento:nth-of-type(3) { animation-delay: .29s; }
+body:not(.estatica) .grafico .segmento:nth-of-type(4) { animation-delay: .36s; }
+body:not(.estatica) .grafico .segmento:nth-of-type(5) { animation-delay: .43s; }
+body:not(.estatica) .grafico .segmento:nth-of-type(6) { animation-delay: .5s; }
+body:not(.estatica) .grafico .rotulo-valor { animation: aparecer .4s ease-out .75s both; }
+.minigrafico .linha-tendencia { stroke-dasharray: 120; }
+body:not(.estatica) .minigrafico .linha-tendencia { animation: desenhar 1s var(--sai) .3s both; }
+.minigrafico .ponto-final { transform-box: fill-box; transform-origin: center; }
+body:not(.estatica) .minigrafico .ponto-final { animation: estalar .5s var(--mola) 1.1s both; }
+
+/* Barra de progresso desliza até o valor novo */
+.progresso-barra { transition: width .6s var(--sai); }
+
+/* Abrir e fechar: falhas, opções avançadas e listas deslizam em vez de pular */
+@supports (interpolate-size: allow-keywords) {
+  :root { interpolate-size: allow-keywords; }
+  .falha::details-content, .opcoes-avancadas::details-content, .mais-locais::details-content, .ver-tabela::details-content {
+    block-size: 0; overflow: clip;
+    transition: block-size .35s var(--sai), content-visibility .35s allow-discrete;
+  }
+  .falha[open]::details-content, .opcoes-avancadas[open]::details-content, .mais-locais[open]::details-content, .ver-tabela[open]::details-content { block-size: auto; }
+}
+.falha[open] > .falha-corpo, .opcoes-avancadas[open] > .opcoes-avancadas-corpo { animation: aparecer .35s ease-out both; }
+.mais-locais > summary .icone, .ver-tabela > summary .icone { transition: transform var(--transicao); }
+.mais-locais[open] > summary .icone, .ver-tabela[open] > summary .icone { transform: rotate(90deg); }
+
+/* Caixas que flutuam: confirmação, menu do usuário e menu do celular */
+.confirmar[open] > .confirmar-caixa, .menu-usuario[open] > .menu-flutuante { transform-origin: top right; animation: abrir-caixa .22s var(--sai) both; }
+.menu-usuario[open] > .menu-flutuante { transform-origin: bottom left; }
+.menu-movel[open] > .menu-movel-painel { animation: surgir .3s var(--sai) both; }
+
+/* Resposta ao toque */
+.botao { transition: background-color var(--transicao), border-color var(--transicao), color var(--transicao), box-shadow var(--transicao), transform .12s ease-out; }
+.botao:active:not(:disabled) { transform: translateY(1px) scale(.985); }
+.botao--primario:hover { box-shadow: 0 4px 14px -6px rgba(37, 99, 235, .6); }
+.nav-item .icone { transition: color var(--transicao), transform .2s var(--sai); }
+.nav-item:hover .icone { transform: translateX(2px); }
+.linha-item { transition: background-color var(--transicao), transform .2s var(--sai); }
+.linha-item:hover { transform: translateX(3px); }
+a.regua-item { transition: background-color var(--transicao), transform .2s var(--sai); }
+a.regua-item:hover { transform: translateY(-2px); }
+.filtro { transition: background-color var(--transicao), border-color var(--transicao), color var(--transicao); }
+
+@media print { *, *::before, *::after { animation: none !important; transition: none !important; } }

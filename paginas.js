@@ -187,7 +187,7 @@ export function layout(titulo, corpo, c = {}, { ativo = '', refresh = 0 } = {}) 
   const faixa = u.papel === 'admin' && ativo !== 'atualizacoes' && temNovidade()
     ? `<div class="faixa-versao" role="region" aria-label="Atualização disponível">${ic('commit')}<span class="faixa-versao-msg"><strong>Nova versão disponível:</strong> ${esc(estadoAtualizacao.ultimo.mensagem)}</span><a href="/atualizacoes">Ver e atualizar</a></div>` : '';
   return `${cabecaHtml(titulo, refresh)}
-<body>
+<body${refresh ? ' class="estatica"' : ''}>
 <a class="pular-link" href="#conteudo">Pular para o conteúdo</a>
 <div class="app">
 <aside class="barra-lateral" aria-label="Navegação">
@@ -219,7 +219,7 @@ ${corpo}
 
 function acesso(titulo, corpo, { refresh = 0 } = {}) {
   return `${cabecaHtml(titulo, refresh)}
-<body>
+<body${refresh ? ' class="estatica"' : ''}>
 <div class="acesso">
   <main class="acesso-centro" id="conteudo">
     <span class="acesso-fio" aria-hidden="true"></span>
@@ -548,7 +548,7 @@ function falhaHtml(g) {
   const locais = g.itens.map(a => `<li class="local">${localHtml(a)}</li>`);
   const mais = locais.length > MOSTRAR ? `<li><details class="mais-locais"><summary>${ic('direita', 'icone--14')}Mostrar mais ${locais.length - MOSTRAR} locais</summary><ul class="locais">${locais.slice(MOSTRAR).join('')}</ul></details></li>` : '';
   return `<details class="falha"${['crítica', 'alta'].includes(g.info.sev) ? ' open' : ''}>
-  <summary>${ic('direita', 'icone--14')}${gravidade(g.info.sev)}<span class="falha-titulo">${esc(g.info.titulo)}</span><span class="falha-locais">${plural(g.itens.length, 'local', 'locais')}</span></summary>
+  <summary>${ic('direita', 'chevron')}${gravidade(g.info.sev)}<span class="falha-titulo">${esc(g.info.titulo)}</span><span class="falha-locais">${plural(g.itens.length, 'local', 'locais')}</span></summary>
   <div class="falha-corpo">
     <div class="falha-secao"><h4 class="falha-secao-titulo">O risco</h4><p>${esc(g.info.risco)}</p></div>
     <div class="falha-secao"><h4 class="falha-secao-titulo">Como corrigir</h4><p>${esc(g.info.correcao)}</p></div>
