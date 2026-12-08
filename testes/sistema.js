@@ -141,15 +141,30 @@ try {
   assert.match((await admin('/atualizacoes/verificar', { csrf })).html, /Está na versão mais nova/);
   assert.ok((await admin('/sistemas')).html.includes('App de teste'), 'dados continuam depois de atualizar');
 
+  // Nota de atualização: aparece uma vez no primeiro acesso depois de atualizar.
+  const SHA_NOTA = 'c'.repeat(40);
+  publicado = { sha: SHA_NOTA, mensagem: 'Mais verificações no scanner\n\n- SQL Injection <cego>\n- GraphQL aberto', arquivos: codigo };
+  await admin('/atualizacoes/verificar', { csrf });
+  await admin('/atualizacoes/aplicar', { csrf });
+  assert.ok(await rodape(SHA_NOTA), 'subiu na versão com nota');
+  await entrar();
+  const comNota = (await admin('/sistemas')).html;
+  assert.ok(comNota.includes('O que mudou') && comNota.includes('Mais verificações no scanner') && comNota.includes('<li>SQL Injection &#60;cego&#62;</li>'), 'mostra a nota com os itens do commit (escapados)');
+  const visto = await admin('/novidades/visto', { csrf, volta: '/sistemas' });
+  assert.equal(visto.local, '/sistemas', 'fecha e volta para a mesma página');
+  assert.ok(!(await admin('/sistemas')).html.includes('O que mudou'), 'não mostra de novo depois de fechar');
+  assert.equal((await admin('/novidades/visto', { csrf, volta: '//site-mau.example' })).local, '/', 'não redireciona para outro site');
+  assert.ok(existsSync(join(dados, `notas-${SHA_NOTA}.json`)), 'guarda a nota em cache');
+
   // Versão quebrada: não sobe, e o inicializador volta sozinho para a anterior.
   publicado = { sha: SHA_QUEBRADO, mensagem: 'Versão com defeito', arquivos: { ...codigo, 'server.js': Buffer.from("throw new Error('defeito de teste');\n") } };
   await admin('/atualizacoes/verificar', { csrf });
   await admin('/atualizacoes/aplicar', { csrf });
   assert.ok(await esperar(() => existsSync(join(dados, 'atualizacao-falhou.json')), 40000), 'percebe que a versão nova não sobe');
-  assert.ok(await rodape(SHA_BOM), 'voltou para a versão anterior');
+  assert.ok(await rodape(SHA_NOTA), 'voltou para a versão anterior');
   await entrar();
   assert.match((await admin('/atualizacoes')).html, /não conseguiu subir/, 'avisa o admin que voltou');
-  assert.deepEqual((await readdir(join(dados, 'versoes'))).sort(), [SHA_BOM, SHA_QUEBRADO]);
+  assert.deepEqual((await readdir(join(dados, 'versoes'))).sort(), [SHA_BOM, SHA_QUEBRADO, SHA_NOTA].sort());
   console.log('ok: sistema completo funcionando (inclui login automático e atualização)');
 } catch (e) {
   console.error(saida.slice(-3000)); throw e;

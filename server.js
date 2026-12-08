@@ -150,7 +150,7 @@ async function rotear(req, res) {
     if (!nome || !LOGIN_OK.test(login)) return erro('Preencha nome e um usuário com 3 a 40 letras, números, ponto, hífen ou sublinhado.');
     if ((f.get('senha') || '').length < 12) return erro('A senha precisa ter pelo menos 12 caracteres.');
     if (f.get('senha') !== f.get('senha2')) return erro('As senhas não conferem.');
-    db.usuarios.push({ id: randomUUID(), nome, login, papel: 'admin', ativo: true, trocarSenha: false, criadoEm: new Date().toISOString(), ...await db.hashSenha(f.get('senha')) });
+    db.usuarios.push({ id: randomUUID(), nome, login, papel: 'admin', ativo: true, trocarSenha: false, notasVistas: atu.versaoAtual.commit, criadoEm: new Date().toISOString(), ...await db.hashSenha(f.get('senha')) });
     await db.salvarUsuarios();
     db.preferencias.empresa = nomeEmpresa(f.get('empresa')); await db.salvarPreferencias();
     tokenInstalacao = null; await unlink(ARQ_TOKEN).catch(() => {});
@@ -176,7 +176,7 @@ async function rotear(req, res) {
 
   const s = sessaoDe(req);
   if (!s) return ir(res, '/login');
-  const c = { u: s.u, csrf: s.csrf, aviso: AVISOS[url.searchParams.get('ok')] };
+  const c = { u: s.u, csrf: s.csrf, aviso: AVISOS[url.searchParams.get('ok')], caminho: url.pathname + url.search };
   let f = null;
   if (req.method === 'POST') {
     f = await lerForm(req);
@@ -187,6 +187,12 @@ async function rotear(req, res) {
   if (caminho === '/sair' && f) {
     sessoes.delete(s.token); db.auditar(s.u.login, 'sair', '', ip);
     return ir(res, '/login', { 'set-cookie': `${COOKIE}=; Max-Age=0; Path=/${HTTPS ? '; Secure' : ''}` });
+  }
+  // Fechou a nota de atualização: não mostra de novo para esta pessoa nesta versão.
+  if (caminho === '/novidades/visto' && f) {
+    s.u.notasVistas = atu.versaoAtual.commit; await db.salvarUsuarios();
+    const volta = f.get('volta') || '/';
+    return ir(res, /^\/(?![/\\])/.test(volta) ? volta : '/'); // só caminho interno (evita redirecionar para outro site)
   }
   if (caminho === '/conta') {
     if (!f) return responder(res, 200, P.telaConta(c));
@@ -323,7 +329,7 @@ async function rotear(req, res) {
     if (!nome || !LOGIN_OK.test(login)) return erro('Preencha nome e um usuário com 3 a 40 letras, números, ponto, hífen ou sublinhado.');
     if (db.usuarios.some(u => u.login === login)) return erro('Já existe um usuário com esse login.');
     const senha = senhaProvisoria();
-    db.usuarios.push({ id: randomUUID(), nome, login, papel, ativo: true, trocarSenha: true, criadoEm: new Date().toISOString(), ...await db.hashSenha(senha) });
+    db.usuarios.push({ id: randomUUID(), nome, login, papel, ativo: true, trocarSenha: true, notasVistas: atu.versaoAtual.commit, criadoEm: new Date().toISOString(), ...await db.hashSenha(senha) });
     await db.salvarUsuarios(); db.auditar(s.u.login, 'usuario_criado', `${login} (${papel})`, ip);
     return responder(res, 200, P.telaUsuarios(c, db.usuarios, { login, senha }));
   }
@@ -380,6 +386,7 @@ try {
   process.exit(1);
 }
 const servidor = tls ? https.createServer(opcoesTls, tratar) : http.createServer(tratar);
+atu.carregarNotas();
 setTimeout(atu.verificar, 5000); setInterval(atu.verificar, 30 * 60e3).unref();
 // Rodando pelo iniciar.js: se ele morrer, o canal fecha e o servidor sai junto (não fica preso na porta).
 process.on('disconnect', () => process.exit(0));

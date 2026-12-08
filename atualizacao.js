@@ -58,6 +58,28 @@ export async function verificar() {
   estado.verificadoEm = new Date().toISOString();
 }
 
+// Nota de atualização: o que mudou entre a versão anterior e a atual, tirado das mensagens de commit
+// (1ª linha = título, linhas "- " = itens). Busca uma vez no GitHub e guarda em dados/notas-<commit>.json.
+export let notas = null;
+const lerNota = m => {
+  const [titulo, ...resto] = m.split('\n');
+  return { titulo: titulo.trim(), itens: resto.map(l => l.trim()).filter(l => l.startsWith('- ')).map(l => l.slice(2)) };
+};
+export async function carregarNotas() {
+  let ativa; try { ativa = JSON.parse(readFileSync(join(DIR, 'versao-ativa.json'), 'utf8')); } catch { return; }
+  const sha = versaoAtual.commit;
+  if (!sha || ativa.commit !== sha || !ativa.anterior || ativa.anterior === sha) return; // não veio de uma atualização
+  const cache = join(DIR, `notas-${sha}.json`);
+  try { notas = JSON.parse(readFileSync(cache, 'utf8')); return; } catch { /* ainda não buscou */ }
+  try {
+    const cmp = await github(`/repos/${config.repo}/compare/${ativa.anterior}...${sha}`).catch(() => null);
+    // Versão anterior sumiu do repositório: mostra só a mensagem da versão atual.
+    const commits = cmp?.commits?.length ? cmp.commits.reverse().slice(0, 15) : [await github(`/repos/${config.repo}/commits/${sha}`)];
+    notas = commits.map(x => lerNota(x.commit.message)).filter(n => n.titulo);
+    await writeFile(cache, JSON.stringify(notas));
+  } catch { /* sem GitHub agora: tenta de novo na próxima vez que o servidor subir */ }
+}
+
 // Lê um .tar (formato do GitHub, com cabeçalhos pax) e devolve { nome, dados } de cada arquivo comum.
 export function* lerTar(buf) {
   let pos = 0; let nomeLongo = null;

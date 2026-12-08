@@ -1,7 +1,7 @@
 // Telas do sistema. HTML puro, sem JavaScript: todo texto vindo de fora passa por esc().
 // O visual segue o projeto em sonda-interface/ (sonda.css + classes de lá).
 import { CATALOGO, SEVERIDADES } from './scanner.js';
-import { versaoAtual, temNovidade, estado as estadoAtualizacao } from './atualizacao.js';
+import { versaoAtual, temNovidade, notas as notasAtualizacao, estado as estadoAtualizacao } from './atualizacao.js';
 import { varreduras as todasVarreduras, config, preferencias } from './banco.js';
 
 export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
@@ -215,8 +215,25 @@ ${corpo}
 <footer class="rodape">${rodapeVersao}</footer>
 </div>
 </div>
+${refresh ? '' : notaAtualizacao(c)}
 </body>
 </html>`;
+}
+
+// Nota de atualização: aparece uma vez para cada pessoa, no primeiro acesso depois de atualizar.
+// Sem JavaScript: o botão "Entendi" é um formulário que marca como visto e volta para a mesma página.
+function notaAtualizacao(c) {
+  const notas = notasAtualizacao;
+  if (!notas?.length || !versaoAtual.commit || c.u.notasVistas === versaoAtual.commit) return '';
+  const blocos = notas.map(n => `<section class="novidades-item"><h3>${esc(n.titulo)}</h3>${n.itens.length ? `<ul>${n.itens.map(i => `<li>${esc(i)}</li>`).join('')}</ul>` : ''}</section>`).join('');
+  return `<div class="novidades-fundo">
+<div class="novidades" role="dialog" aria-modal="true" aria-labelledby="novidades-titulo">
+  <p class="novidades-rotulo">${ic('commit')}<span>Sonda atualizada · versão <span class="mono">${esc(versaoAtual.commit.slice(0, 7))}</span>${versaoAtual.data ? ` · ${esc(new Date(versaoAtual.data).toLocaleDateString('pt-BR'))}` : ''}</span></p>
+  <h2 class="novidades-titulo" id="novidades-titulo">O que mudou</h2>
+  <div class="novidades-corpo">${blocos}</div>
+  <form class="novidades-acoes" method="post" action="/novidades/visto">${campoCsrf(c)}<input type="hidden" name="volta" value="${esc(c.caminho || '/')}"><button class="botao botao--primario" type="submit" autofocus>Entendi</button></form>
+</div>
+</div>`;
 }
 
 function acesso(titulo, corpo, { refresh = 0 } = {}) {
