@@ -9,7 +9,7 @@ const INICIO = Date.now();
 export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const CL = { 'crítica': 'critica', 'alta': 'alta', 'média': 'media', 'baixa': 'baixa', 'info': 'info' };
 const NIVEL = { 'crítica': 4, 'alta': 3, 'média': 2, 'baixa': 1, 'info': 0 };
-const ROTULO = { 'crítica': 'Crítica', 'alta': 'Alta', 'média': 'Média', 'baixa': 'Baixa', 'info': 'Info' };
+export const ROTULO = { 'crítica': 'Crítica', 'alta': 'Alta', 'média': 'Média', 'baixa': 'Baixa', 'info': 'Info' };
 const PLURAL = { 'crítica': 'Críticas', 'alta': 'Altas', 'média': 'Médias', 'baixa': 'Baixas', 'info': 'Informativas' };
 const MINUSC = { 'crítica': ['crítica', 'críticas'], 'alta': ['alta', 'altas'], 'média': ['média', 'médias'], 'baixa': ['baixa', 'baixas'] };
 const SEV4 = ['crítica', 'alta', 'média', 'baixa'];
@@ -22,6 +22,7 @@ const ACOES = {
   falha_tratada: 'Tratou falha', atualizacao_config: 'Configurou atualização', atualizacao_aplicada: 'Atualizou o sistema', config_alterada: 'Alterou configurações',
   endereco_configurado: 'Configurou endereço e HTTPS', dns_apontado: 'Apontou o nome no DNS', certificado_instalado: 'Instalou certificado HTTPS', certificado_falhou: 'Certificado HTTPS falhou', porta_alterada: 'Mudou a porta', so_cloudflare: 'Mudou o acesso só pela Cloudflare', falha_retestada: 'Testou falha de novo',
   avisos_configurados: 'Configurou avisos', aviso_falhou: 'Aviso não enviado', aviso_teste: 'Enviou aviso de teste',
+  chamados_configurados: 'Configurou chamados', chamado_aberto: 'Abriu chamado', chamado_falhou: 'Chamado não aberto',
 };
 const GRUPOS_AUDITORIA = {
   acessos: ['Acessos', ['login', 'login_falhou', 'sair', 'senha_trocada', 'instalar']],
@@ -31,9 +32,10 @@ const GRUPOS_AUDITORIA = {
   atualizacoes: ['Atualizações', ['atualizacao_config', 'atualizacao_aplicada']],
   configuracoes: ['Configurações', ['config_alterada']],
   avisos: ['Avisos', ['avisos_configurados', 'aviso_teste', 'aviso_falhou']],
+  chamados: ['Chamados', ['chamados_configurados', 'chamado_aberto', 'chamado_falhou']],
   endereco: ['Endereço e HTTPS', ['endereco_configurado', 'dns_apontado', 'certificado_instalado', 'certificado_falhou', 'porta_alterada', 'so_cloudflare']],
 };
-const RISCO = ['login_falhou', 'varredura_recusada', 'certificado_falhou', 'aviso_falhou'];
+const RISCO = ['login_falhou', 'varredura_recusada', 'certificado_falhou', 'aviso_falhou', 'chamado_falhou'];
 const curto = sha => sha ? sha.slice(0, 7) : 'desenvolvimento';
 const plural = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
 const semProtocolo = u => String(u || '').replace(/^https?:\/\//, '');
@@ -80,6 +82,7 @@ const P = {
   entrar: '<path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><path d="m10 17 5-5-5-5"/><path d="M15 12H3"/>',
   relogio: '<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>',
   ajustes: '<path d="M20 7h-9"/><path d="M14 17H5"/><circle cx="17" cy="17" r="3"/><circle cx="7" cy="7" r="3"/>',
+  chamado: '<path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z"/><path d="M13 5v2"/><path d="M13 17v2"/><path d="M13 11v2"/>',
   sino: '<path d="M10.268 21a2 2 0 0 0 3.464 0"/><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"/>',
   baixar: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/>',
 };
@@ -319,7 +322,7 @@ function navegacao(u, ativo, rodando, sufixo) {
   const item = (href, icone, texto, chave, extra = '') => `<li><a class="nav-item" href="${href}"${chave === ativo ? ' aria-current="page"' : ''}>${ic(icone)}<span>${texto}</span>${extra}</a></li>`;
   const contador = rodando ? `<span class="nav-contador" title="Varreduras rodando agora"><span class="pulso" aria-hidden="true"></span>${rodando}<span class="visualmente-oculto"> rodando</span></span>` : '';
   return `<nav class="nav-principal" aria-label="Principal${sufixo ? ' (celular)' : ''}"><div class="nav-grupo"><ul class="nav-grupo">${item('/', 'painel', 'Visão geral', 'visao')}${item('/varreduras', 'varredura', 'Varreduras', 'varreduras', contador)}</ul></div>${u.papel === 'admin'
-    ? `<div class="nav-grupo"><p class="nav-grupo-titulo" id="nav-admin${sufixo}">Administração</p><ul class="nav-grupo" aria-labelledby="nav-admin${sufixo}">${item('/sistemas', 'sistemas', 'Sistemas', 'sistemas')}${item('/usuarios', 'usuarios', 'Usuários', 'usuarios')}${item('/auditoria', 'auditoria', 'Auditoria', 'auditoria')}${item('/atualizacoes', 'atualizar', 'Atualizações', 'atualizacoes')}${item('/avisos', 'sino', 'Avisos', 'avisos')}${item('/endereco', 'globo', 'Endereço e HTTPS', 'endereco')}${item('/configuracoes', 'ajustes', 'Configurações', 'configuracoes')}</ul></div>` : ''}</nav>`;
+    ? `<div class="nav-grupo"><p class="nav-grupo-titulo" id="nav-admin${sufixo}">Administração</p><ul class="nav-grupo" aria-labelledby="nav-admin${sufixo}">${item('/sistemas', 'sistemas', 'Sistemas', 'sistemas')}${item('/usuarios', 'usuarios', 'Usuários', 'usuarios')}${item('/auditoria', 'auditoria', 'Auditoria', 'auditoria')}${item('/atualizacoes', 'atualizar', 'Atualizações', 'atualizacoes')}${item('/avisos', 'sino', 'Avisos', 'avisos')}${item('/chamados', 'chamado', 'Chamados', 'chamados')}${item('/endereco', 'globo', 'Endereço e HTTPS', 'endereco')}${item('/configuracoes', 'ajustes', 'Configurações', 'configuracoes')}</ul></div>` : ''}</nav>`;
 }
 
 export function layout(titulo, corpo, c = {}, { ativo = '', refresh = 0 } = {}) {
@@ -805,6 +808,15 @@ function retesteHtml(g, x) {
   const botao = x.retestar && x.aberta ? `<form class="nao-imprimir" method="post" action="/varreduras/${x.v.id}/retestar">${campoCsrf(x.c)}<input type="hidden" name="falha" value="${esc(g.id)}"><button class="botao botao--secundario botao--pequeno" type="submit">${ic('atualizar')}Testar de novo só esta falha</button></form>` : '';
   return resultado || botao ? `<div class="reteste-bloco">${resultado}${botao}</div>` : '';
 }
+// Chamado no Jira, GLPI ou Azure DevOps: o link do que já foi aberto, ou o botão para abrir.
+export const NOMES_CHAMADO = { jira: 'Jira', glpi: 'GLPI', azure: 'Azure DevOps' };
+function chamadoHtml(g, x) {
+  const ch = x.trat?.chamado;
+  if (ch) return `<p class="chamado-aberto">${ic('chamado', 'icone--14')}Chamado ${ch.url ? `<a href="${esc(ch.url)}" target="_blank" rel="noopener noreferrer">${esc(ch.chave)}</a>` : esc(ch.chave)} no ${NOMES_CHAMADO[ch.tipo] || 'sistema de chamados'}</p>`;
+  const tipo = preferencias.chamados?.tipo;
+  if (!tipo || !x.retestar || !x.aberta) return '';
+  return `<form class="chamado-form nao-imprimir" method="post" action="/varreduras/${x.v.id}/chamado">${campoCsrf(x.c)}<input type="hidden" name="falha" value="${esc(g.id)}"><button class="botao botao--secundario botao--pequeno" type="submit">${ic('chamado')}Abrir chamado no ${NOMES_CHAMADO[tipo]}</button><span class="campo-dica">Leva o risco, a correção e os locais. A falha fica Em correção, com o número do chamado.</span></form>`;
+}
 function tratamentoHtml(g, x) {
   const { c, v, trat } = x; const admin = c.u.papel === 'admin';
   const atual = trat?.estado || 'aberta';
@@ -814,6 +826,7 @@ function tratamentoHtml(g, x) {
   const id = ancora(g.id);
   return `<div class="falha-secao falha-tratamento"><h4 class="falha-secao-titulo">Tratamento</h4>${linhaPrazo}
   ${trat ? `<p class="tratamento-atual">${seloEstado(trat)} por ${esc(trat.nome || trat.por)} em ${dataCompleta(trat.em)}${trat.nota ? ` · <span class="tratamento-nota">${esc(trat.nota)}</span>` : ''}</p>` : ''}
+  ${chamadoHtml(g, x)}
   <form class="tratamento-form nao-imprimir" method="post" action="/varreduras/${v.id}/tratar">${campoCsrf(c)}<input type="hidden" name="falha" value="${esc(g.id)}">
     <span class="selecao"><select class="entrada" id="${id}-estado" name="estado" aria-label="Situação de ${esc(g.info.titulo)}">${opcoes}</select>${ic('baixo')}</span>
     <input class="entrada" name="nota" type="text" maxlength="300" placeholder="Motivo ou número do chamado" aria-label="Observação sobre ${esc(g.info.titulo)}" value="${esc(trat?.nota)}">
@@ -1259,6 +1272,48 @@ export function telaAvisos(c, { av = {}, sugestao = '' }) {
   <p>Senha do e-mail, endereço do webhook e token do bot ficam cifrados no servidor e nunca voltam para a tela. Com "(salvo)" no campo, deixe em branco para manter. Os avisos não levam detalhes técnicos das falhas, só o título.</p>
 </aside>
 </div>`, c, { ativo: 'avisos' });
+}
+
+// ---------- Chamados ----------
+export function telaChamados(c, { ch = {} }) {
+  const f = c.form || null;
+  const val = (k, salvo) => esc(f ? f[k] ?? '' : salvo ?? '');
+  const tipo = f ? f.tipo : ch.tipo || '';
+  const salvo = '••••••••  (salvo)';
+  const opcao = (v, t) => `<label class="opcao-chamado"><input type="radio" name="tipo" value="${v}"${tipo === v ? ' checked' : ''}><span>${t}</span></label>`;
+  return layout('Chamados', `${cabecalho('Chamados', { sub: 'Abra um chamado no Jira, no GLPI ou no Azure DevOps direto da falha, com o risco, a correção e os locais.' })}${avisos(c)}
+<div class="grade-lateral grade-lateral--larga">
+<form class="formulario form-chamados" method="post" action="/chamados">${campoCsrf(c)}
+  <button class="visualmente-oculto" type="submit" tabindex="-1" aria-hidden="true">Salvar</button>
+  <fieldset class="formulario-grupo"><legend class="formulario-grupo-titulo">Sistema de chamados</legend>
+    <div class="opcoes-chamado">${opcao('', 'Nenhum')}${opcao('jira', 'Jira')}${opcao('glpi', 'GLPI')}${opcao('azure', 'Azure DevOps')}</div>
+  </fieldset>
+  <fieldset class="formulario-grupo so-chamado"><legend class="formulario-grupo-titulo">Onde abrir</legend>
+    ${campo('ch-url', 'Endereço', `<input class="entrada entrada--mono" name="url" type="url" maxlength="300" spellcheck="false" autocapitalize="none" inputmode="url" placeholder="https://empresa.atlassian.net" value="${val('url', ch.url)}">`, { dica: 'Jira: https://empresa.atlassian.net (ou o endereço do Jira da empresa). GLPI: o endereço da API, terminado em /apirest.php. Azure DevOps: https://dev.azure.com/organizacao.' })}
+    <div class="duas-colunas">
+      ${campo('ch-projeto', 'Projeto', `<input class="entrada" name="projeto" type="text" maxlength="64" spellcheck="false" placeholder="SEG" value="${val('projeto', ch.projeto)}">`, { dica: 'Jira: a chave (SEG). Azure DevOps: o nome. GLPI: deixe em branco.' })}
+      ${campo('ch-tipo-item', 'Tipo de item', `<input class="entrada" name="tipoItem" type="text" maxlength="40" spellcheck="false" placeholder="Bug" value="${val('tipoItem', ch.tipoItem)}">`, { opc: true, dica: 'Como aparece no projeto: Bug, Tarefa, Task... Em branco: Bug. No GLPI vira incidente.' })}
+    </div>
+  </fieldset>
+  <fieldset class="formulario-grupo so-chamado"><legend class="formulario-grupo-titulo">Acesso</legend>
+    <div class="duas-colunas">
+      ${campo('ch-usuario', 'E-mail ou usuário (só Jira)', `<input class="entrada" name="usuario" type="text" maxlength="200" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="sonda@empresa.com.br" value="${val('usuario', ch.usuario)}">`, { opc: true, dica: 'Jira Cloud: o e-mail da conta do token. Jira da empresa com token pessoal: deixe em branco.' })}
+      ${campo('ch-token', 'Token', `<input class="entrada entrada--mono" name="token" type="password" maxlength="1000" autocomplete="new-password"${ch.token ? ` placeholder="${salvo}"` : ''}>`, { dica: 'Jira: token de API. GLPI: user token (Preferências → Chaves de acesso remoto). Azure DevOps: Personal Access Token com permissão Work Items: Read &amp; Write.' })}
+    </div>
+    ${campo('ch-app-token', 'App token (só GLPI)', `<input class="entrada entrada--mono" name="appToken" type="password" maxlength="200" autocomplete="off"${ch.appToken ? ` placeholder="${salvo}"` : ''}>`, { opc: true, dica: 'Se o cliente da API no GLPI exige um.' })}
+    <label class="caixa-selecao"><input type="checkbox" name="inseguro" value="1"${(f ? f.inseguro === '1' : ch.inseguro) ? ' checked' : ''}><span class="caixa-selecao-texto">Aceitar certificado interno</span><span class="campo-dica">Se o servidor de chamados usa certificado da própria empresa.</span></label>
+  </fieldset>
+  <div class="formulario-acoes"><button class="botao botao--primario" type="submit">Salvar</button><button class="botao botao--secundario so-chamado" type="submit" name="testar" value="1">${ic('check')}Salvar e testar a conexão</button></div>
+</form>
+<aside class="prosa pequeno">
+  <h2 class="lado-titulo">Como funciona</h2>
+  <p>No relatório, cada falha aberta ganha o botão <strong>Abrir chamado</strong>. O chamado leva o título, a gravidade, o risco, como corrigir, os locais e o link do relatório. A falha passa para <strong>Em correção</strong> com o número do chamado, e o link fica na falha.</p>
+  <p>O teste da conexão só confere o acesso ao projeto: não cria nada.</p>
+  <h2 class="lado-titulo mt-4">Segurança</h2>
+  <p>Os tokens ficam cifrados no servidor e nunca voltam para a tela. Se o sistema ou o endereço mudar, o token precisa ser digitado de novo, para não ir para outro lugar. Use uma conta só para a Sonda, que só cria itens no projeto.</p>
+  <p>O chamado não leva as evidências das falhas, só onde elas estão.</p>
+</aside>
+</div>`, c, { ativo: 'chamados' });
 }
 
 // ---------- 12 Atualizações · 13 Atualizando ----------

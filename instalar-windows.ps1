@@ -31,7 +31,7 @@ if ($Resultado) { New-Item -ItemType Directory -Force $dados | Out-Null; Start-T
 
 Write-Host "> Copiando o sistema para $app"
 New-Item -ItemType Directory -Force -Path $app, (Join-Path $app 'bin'), $dados | Out-Null
-if ($origem.TrimEnd('\') -ne $app) { foreach ($f in 'iniciar.js', 'server.js', 'scanner.js', 'banco.js', 'paginas.js', 'atualizacao.js', 'dominio.js', 'avisos.js', 'estilo.css', 'package.json') { Copy-Item (Join-Path $origem $f) $app -Force }
+if ($origem.TrimEnd('\') -ne $app) { foreach ($f in 'iniciar.js', 'server.js', 'scanner.js', 'banco.js', 'paginas.js', 'atualizacao.js', 'dominio.js', 'avisos.js', 'chamados.js', 'estilo.css', 'package.json') { Copy-Item (Join-Path $origem $f) $app -Force }
   New-Item -ItemType Directory -Force -Path (Join-Path $app 'fontes') | Out-Null; Copy-Item (Join-Path $origem 'fontes\*.woff2') (Join-Path $app 'fontes') -Force
   $commit = if (Get-Command git -ErrorAction SilentlyContinue) { git -C $origem rev-parse HEAD 2>$null }
   if ($commit) { "{""commit"": ""$commit""}" | Set-Content (Join-Path $app 'versao.json') -Encoding ascii } }

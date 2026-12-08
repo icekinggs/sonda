@@ -19,6 +19,9 @@ try { D = await import('./dominio.js'); } catch (e) { if (e.code !== 'ERR_MODULE
 // Avisos por e-mail, Teams e Telegram (avisos.js), pelo mesmo motivo.
 let A = null;
 try { A = await import('./avisos.js'); } catch (e) { if (e.code !== 'ERR_MODULE_NOT_FOUND') throw e; }
+// Chamados no Jira, GLPI e Azure DevOps (chamados.js), pelo mesmo motivo.
+let CH = null;
+try { CH = await import('./chamados.js'); } catch (e) { if (e.code !== 'ERR_MODULE_NOT_FOUND') throw e; }
 
 // Nuclei que o instalador baixa para ./bin (ou o do PATH)
 const nucleiLocal = join(import.meta.dirname, 'bin', process.platform === 'win32' ? 'nuclei.exe' : 'nuclei');
@@ -42,7 +45,7 @@ const responder = (res, status, corpo, h = {}) => { res.writeHead(status, { 'con
 const ir = (res, para, h = {}) => responder(res, 303, '', { location: para, ...h });
 const AVISOS = {
   senha: 'Senha alterada.', sistema: 'Sistema salvo.', removido: 'Sistema removido.', cancelada: 'Varredura cancelada.',
-  excluida: 'Varredura excluída.', endereco: 'Configuração salva. Acompanhe abaixo.', continuando: 'Conferindo o TXT e pedindo o certificado.', tratada: 'Tratamento da falha salvo.', retestada: 'Teste de novo concluído. Veja o resultado na falha.', alterado: 'Usuário alterado.', instalado: 'Administrador criado. Entre com o usuário e a senha que você escolheu.',
+  excluida: 'Varredura excluída.', endereco: 'Configuração salva. Acompanhe abaixo.', continuando: 'Conferindo o TXT e pedindo o certificado.', tratada: 'Tratamento da falha salvo.', retestada: 'Teste de novo concluído. Veja o resultado na falha.', chamado: 'Chamado aberto. A falha ficou Em correção, com o número do chamado.', alterado: 'Usuário alterado.', instalado: 'Administrador criado. Entre com o usuário e a senha que você escolheu.',
 };
 
 const sessoes = new Map();
@@ -126,6 +129,9 @@ const dentroDoSistema = (url, base) => {
   return u.origin === b.origin && (u.pathname === b.pathname || u.pathname.startsWith(b.pathname.replace(/\/$/, '') + '/'));
 };
 const loginDe = s => s.login && { url: s.login.url, usuario: s.login.usuario, senha: db.decifrar(s.login.senha) };
+// Configuração dos chamados com os segredos abertos (só na hora de usar).
+const cfgChamados = () => { const x = db.preferencias.chamados; return x?.tipo ? { ...x, token: db.decifrar(x.token), appToken: x.appToken ? db.decifrar(x.appToken) : '' } : null; };
+const abrindoChamado = new Set();
 const loginDe2 = s => s.login && s.login2 && { usuario: s.login2.usuario, senha: db.decifrar(s.login2.senha) };
 
 // ---------- Avisos ----------
@@ -369,7 +375,7 @@ async function rotear(req, res) {
     if (typeof v !== 'string') return ir(res, '/varreduras/' + v.id);
     return responder(res, 400, P.telaVarreduras({ ...c, erro: v }, { lista: lista(), sistemas: db.sistemas, nomes: nomes(), form: { sistema: f.get('sistema'), caminho: f.get('caminho') } }));
   }
-  const mv = /^\/varreduras\/([0-9a-f-]{36})(\.json|\/imprimir|\/cancelar|\/excluir|\/tratar|\/retestar)?$/.exec(caminho);
+  const mv = /^\/varreduras\/([0-9a-f-]{36})(\.json|\/imprimir|\/cancelar|\/excluir|\/tratar|\/retestar|\/chamado)?$/.exec(caminho);
   const v = mv && db.varreduras.get(mv[1]);
   if (mv && !v) return responder(res, 404, P.telaErro(c, 404, 'Varredura não encontrada.', 'O endereço pode ter sido digitado errado, ou o relatório foi excluído. Exclusões aparecem na auditoria.'));
   if (v) {
@@ -400,12 +406,45 @@ async function rotear(req, res) {
       if (['risco_aceito', 'falso_positivo'].includes(estado) && !nota) {
         return responder(res, 400, P.telaRelatorio({ ...c, erro: `Para marcar como ${NOME_ESTADO[estado]}, escreva o motivo no campo ao lado.` }, v, nomes()[v.usuarioId] || '—', extra()));
       }
-      if (estado === 'aberta') delete mapa[fid]; else mapa[fid] = { estado, nota, por: s.u.login, nome: s.u.nome, em: new Date().toISOString() };
+      if (estado === 'aberta') delete mapa[fid]; else mapa[fid] = { estado, nota, por: s.u.login, nome: s.u.nome, em: new Date().toISOString(), ...(mapa[fid]?.chamado && { chamado: mapa[fid].chamado }) };
       if (!Object.keys(mapa).length) delete db.tratamentos[v.sistemaId];
       await db.salvarTratamentos();
       const titulo = achado.info?.titulo || CATALOGO[fid]?.titulo || fid;
       db.auditar(s.u.login, 'falha_tratada', `${v.sistema}: ${titulo} (${NOME_ESTADO[antes]} → ${NOME_ESTADO[estado]})${nota ? ': ' + nota : ''}`, ip);
       return ir(res, `/varreduras/${v.id}?ok=tratada#f-${String(fid).toLowerCase().replace(/[^a-z0-9_-]+/g, '-')}`);
+    }
+    // Abre um chamado no Jira, GLPI ou Azure DevOps com o risco, a correção e os locais da falha.
+    if (mv[2] === '/chamado' && f) {
+      const fid = f.get('falha') || ''; const itens = v.achados.filter(a => a.id === fid);
+      const destino = `/varreduras/${v.id}#f-${String(fid).toLowerCase().replace(/[^a-z0-9_-]+/g, '-')}`;
+      if (!itens.length || !v.sistemaId || v.situacao !== 'concluída') return ir(res, `/varreduras/${v.id}`);
+      const voltar = (erro, status) => responder(res, status, P.telaRelatorio({ ...c, erro }, v, nomes()[v.usuarioId] || '—', extra()));
+      const cfg = CH && cfgChamados();
+      if (!cfg) return voltar('Nenhum sistema de chamados configurado. Um administrador configura em Chamados.', 409);
+      const mapa = db.tratamentos[v.sistemaId] ||= {};
+      if (mapa[fid]?.chamado || abrindoChamado.has(v.sistemaId + fid)) return ir(res, destino);
+      abrindoChamado.add(v.sistemaId + fid);
+      try {
+        const info = P.agrupar(itens)[0].info; const sis = db.sistemas.find(x => x.id === v.sistemaId);
+        const h = req.headers.host || '';
+        const base = db.preferencias.avisos?.endereco || (/^[a-z0-9.-]{1,253}(:\d{1,5})?$/i.test(h) ? `${servidor.setSecureContext ? 'https' : 'http'}://${h}` : '');
+        const texto = [
+          `Falha encontrada pela Sonda no sistema ${v.sistema}${sis ? ` (${sis.url})` : ''}, na varredura de ${new Date(v.inicio).toLocaleDateString('pt-BR')}.`,
+          `Gravidade: ${P.ROTULO[info.sev] || info.sev}`, '',
+          'O risco:', info.risco, '', 'Como corrigir:', info.correcao, '',
+          `Onde (${itens.length} ${itens.length === 1 ? 'local' : 'locais'}):`, ...itens.slice(0, 15).map(a => '- ' + a.url), ...(itens.length > 15 ? [`- e mais ${itens.length - 15}`] : []),
+          ...(base ? ['', `Relatório completo: ${base}${destino}`] : []),
+          '', 'Depois de corrigir, use "Testar de novo só esta falha" no relatório da Sonda.',
+        ].join('\n');
+        const r = await CH.abrirChamado(cfg, { titulo: `[Sonda] ${v.sistema}: ${info.titulo}`.slice(0, 250), texto, sev: info.sev });
+        mapa[fid] = { estado: 'em_correcao', nota: `Chamado ${r.chave}`, por: s.u.login, nome: s.u.nome, em: new Date().toISOString(), chamado: { tipo: cfg.tipo, chave: r.chave, url: r.url } };
+        await db.salvarTratamentos();
+        db.auditar(s.u.login, 'chamado_aberto', `${v.sistema}: ${info.titulo} → ${CH.TIPOS[cfg.tipo]} ${r.chave}`, ip);
+        return ir(res, destino.replace('#', '?ok=chamado#'));
+      } catch (e) {
+        db.auditar(s.u.login, 'chamado_falhou', `${v.sistema}: ${e.message}`, ip);
+        return voltar(`Não consegui abrir o chamado: ${e.message}`, 502);
+      } finally { abrindoChamado.delete(v.sistemaId + fid); }
     }
     // Testar de novo só uma falha (depois de corrigir): refaz a checagem nos locais onde ela apareceu.
     if (mv[2] === '/retestar' && f) {
@@ -440,7 +479,7 @@ async function rotear(req, res) {
   }
 
   // --- Daqui para baixo, só administrador ---
-  const admin = ['/sistemas', '/usuarios', '/auditoria', '/atualizacoes', '/configuracoes', '/endereco', '/avisos'].some(p => caminho === p || caminho.startsWith(p + '/'));
+  const admin = ['/sistemas', '/usuarios', '/auditoria', '/atualizacoes', '/configuracoes', '/endereco', '/avisos', '/chamados'].some(p => caminho === p || caminho.startsWith(p + '/'));
   if (admin && s.u.papel !== 'admin') return responder(res, 403, P.telaErro(c, 403, 'Só administradores acessam esta página.', 'Sua conta é de analista. Se você precisa deste acesso, fale com um administrador da Sonda.'));
 
   // --- Sistemas: o escopo do que pode ser testado ---
@@ -715,6 +754,46 @@ async function rotear(req, res) {
     return tela({ aviso: 'Avisos salvos.' });
   }
 
+  if (caminho === '/chamados') {
+    const tela = (extra = {}, status = 200) => responder(res, status, P.telaChamados({ ...c, ...extra }, { ch: db.preferencias.chamados || {} }));
+    const faltando = 'Falta um arquivo desta versão (chamados.js). A Sonda está buscando no GitHub e reinicia sozinha; recarregue em um minuto.';
+    if (!f) return tela(CH ? {} : { erro: faltando });
+    if (!CH) return tela({ erro: faltando }, 409);
+    const form = Object.fromEntries(['tipo', 'url', 'projeto', 'tipoItem', 'usuario', 'inseguro'].map(k => [k, umaLinha(f.get(k), 300)]));
+    const erro = m => tela({ erro: m, form }, 400);
+    const ant = db.preferencias.chamados || {};
+    if (!form.tipo) {
+      if (ant.tipo) { delete db.preferencias.chamados; await db.salvarPreferencias(); db.auditar(s.u.login, 'chamados_configurados', 'Desligado', ip); }
+      return tela({ aviso: 'Abertura de chamados desligada.' });
+    }
+    const tipo = form.tipo;
+    if (!Object.hasOwn(CH.TIPOS, tipo)) return erro('Escolha o sistema de chamados.');
+    const url = CH.urlChamadosValida(form.url);
+    if (!url) return erro('Endereço inválido. Use https://, sem usuário, senha ou ? no endereço.');
+    if (tipo === 'glpi' && !/\/apirest\.php$/i.test(url)) return erro('No GLPI, use o endereço da API, que termina em /apirest.php.');
+    if (tipo !== 'glpi' && !CH.projetoValido(tipo, form.projeto)) return erro(tipo === 'jira' ? 'Informe a chave do projeto do Jira, em maiúsculas, como SEG.' : 'Informe o nome do projeto do Azure DevOps.');
+    if (form.tipoItem && !CH.tipoItemValido(form.tipoItem)) return erro('Tipo de item inválido. Use só letras, números e espaço, como Bug ou Tarefa.');
+    // Trocou o sistema ou o endereço: o token salvo não vai para o destino novo. Precisa digitar de novo.
+    const mesmoDestino = ant.tipo === tipo && ant.url === url;
+    const novo = (f.get('token') || '').trim(); const novoApp = (f.get('appToken') || '').trim();
+    if (novo.length > 1000 || novoApp.length > 200 || /[\s]/.test(novo + novoApp)) return erro('Token inválido.');
+    const token = novo ? db.cifrar(novo) : mesmoDestino ? ant.token : null;
+    if (!token) return erro(mesmoDestino ? 'Informe o token.' : 'Informe o token de novo: o sistema ou o endereço mudou.');
+    db.preferencias.chamados = {
+      tipo, url, projeto: tipo === 'glpi' ? '' : form.projeto, tipoItem: tipo === 'glpi' ? '' : form.tipoItem,
+      usuario: tipo === 'jira' ? form.usuario.slice(0, 200) : '', token,
+      appToken: tipo !== 'glpi' ? undefined : novoApp ? db.cifrar(novoApp) : mesmoDestino ? ant.appToken : undefined,
+      inseguro: form.inseguro === '1', por: s.u.login, em: new Date().toISOString(),
+    };
+    await db.salvarPreferencias();
+    db.auditar(s.u.login, 'chamados_configurados', `${CH.TIPOS[tipo]} em ${url}${form.projeto && tipo !== 'glpi' ? ` (projeto ${form.projeto})` : ''}`, ip);
+    if (f.get('testar') === '1') {
+      try { return tela({ aviso: `Salvo. ${await CH.testarChamados(cfgChamados())}` }); }
+      catch (e) { return tela({ erro: `Salvo, mas o teste falhou: ${e.message}` }, 502); }
+    }
+    return tela({ aviso: 'Chamados salvos.' });
+  }
+
   if (caminho === '/configuracoes') {
     if (!f) return responder(res, 200, P.telaConfiguracoes(c));
     const antes = db.preferencias.empresa;
@@ -815,8 +894,8 @@ if (D) {
   setTimeout(() => D.rotina().catch(e => console.error('Rotina de endereço:', e.message)), 60e3).unref();
   setInterval(() => D.rotina().catch(e => console.error('Rotina de endereço:', e.message)), 6 * 3600e3).unref();
 }
-if (!D || !A) {
-  // Falta um arquivo novo (dominio.js, avisos.js): a versão veio de um atualizador antigo. Completa e reinicia.
+if (!D || !A || !CH) {
+  // Falta um arquivo novo (dominio.js, avisos.js, chamados.js): a versão veio de um atualizador antigo. Completa e reinicia.
   atu.completarArquivos().then(ok => { if (ok && atu.rodandoComInicializador() && !emAndamento.size) process.exit(REINICIAR); }, e => console.error('Não consegui completar a atualização:', e.message));
 }
 // Agenda das varreduras: o intervalo só muda nos testes.

@@ -77,7 +77,11 @@ Abra o endereço, informe o código do primeiro acesso e crie o administrador.
    por gravidade a cada varredura, novas, corrigidas, fora do prazo e o tempo médio de correção. O botão **Relatório executivo**
    monta uma página para imprimir ou salvar em PDF com a situação de todos os sistemas nos últimos 30 dias, 90 dias ou 12 meses.
    Em **Avisos**, dá para receber esse resumo todo dia 1º, com o link do relatório.
-9. **Auditoria**: quem entrou, quem testou o quê, tentativas fora do escopo, alterações de sistemas e usuários.
+9. **Chamados** (admin configura): ligue o **Jira**, o **GLPI** ou o **Azure DevOps**. No relatório, cada falha aberta
+   ganha o botão **Abrir chamado**: o item é criado com a gravidade, o risco, como corrigir, os locais e o link do relatório, e a
+   falha passa para **Em correção** com o número e o link do chamado. Os tokens ficam cifrados; se o endereço mudar, o token
+   precisa ser digitado de novo.
+10. **Auditoria**: quem entrou, quem testou o quê, tentativas fora do escopo, alterações de sistemas e usuários.
 
 ## Atualizações (com um clique)
 

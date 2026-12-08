@@ -30,7 +30,7 @@ function tar(arquivos, pasta) {
   }
   return gzipSync(Buffer.concat([...partes, Buffer.alloc(1024)]));
 }
-const ARQS = ['server.js', 'scanner.js', 'banco.js', 'paginas.js', 'atualizacao.js', 'dominio.js', 'avisos.js', 'estilo.css', 'package.json', 'fontes/ibm-plex-sans-var.woff2'];
+const ARQS = ['server.js', 'scanner.js', 'banco.js', 'paginas.js', 'atualizacao.js', 'dominio.js', 'avisos.js', 'chamados.js', 'estilo.css', 'package.json', 'fontes/ibm-plex-sans-var.woff2'];
 const codigo = Object.fromEntries(await Promise.all(ARQS.map(async f => [f, await readFile(join(RAIZ, f))])));
 const SHA_BOM = 'a'.repeat(40); const SHA_QUEBRADO = 'b'.repeat(40);
 let publicado = { sha: SHA_BOM, mensagem: 'Versão nova de teste', arquivos: codigo };
@@ -51,11 +51,21 @@ const apiTelegram = http.createServer(async (req, res) => {
   res.writeHead(200, { 'content-type': 'application/json' }); res.end('{"ok":true}');
 });
 await new Promise(r => apiTelegram.listen(0, '127.0.0.1', r));
+// --- Jira de mentira: guarda os chamados abertos ---
+const jira = [];
+const apiJira = http.createServer(async (req, res) => {
+  let b = ''; for await (const p of req) b += p;
+  const ok = req.headers.authorization === 'Basic ' + Buffer.from('sonda@exemplo.com:tok-jira').toString('base64');
+  res.writeHead(!ok ? 401 : req.method === 'POST' ? 201 : 200, { 'content-type': 'application/json' });
+  if (ok && req.method === 'POST') jira.push(JSON.parse(b));
+  res.end(JSON.stringify(!ok ? {} : req.method === 'POST' ? { key: 'SEG-' + jira.length } : { name: 'Segurança' }));
+});
+await new Promise(r => apiJira.listen(0, '127.0.0.1', r));
 
 let saida = '';
 const subir = () => {
   const p = spawn(process.execPath, [join(RAIZ, 'iniciar.js'), '--dados', dados], {
-    stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, SONDA_API_GITHUB: `http://127.0.0.1:${github.address().port}`, SONDA_API_TELEGRAM: `http://127.0.0.1:${apiTelegram.address().port}`, SONDA_AGENDA_INTERVALO: '500' },
+    stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, SONDA_API_GITHUB: `http://127.0.0.1:${github.address().port}`, SONDA_API_TELEGRAM: `http://127.0.0.1:${apiTelegram.address().port}`, SONDA_AGENDA_INTERVALO: '500', SONDA_CHAMADOS_LIVRE: '1' },
   });
   p.stdout.on('data', d => saida += d); p.stderr.on('data', d => saida += d);
   return p;
@@ -179,6 +189,34 @@ try {
   assert.ok((await ana('/executivo?dias=365')).html.includes('Últimos 12 meses'));
   assert.ok((await ana('/executivo?dias=7')).html.includes('Últimos 30 dias'), 'período fora da lista volta para 30 dias');
   console.log('ok: evolução do sistema e relatório executivo');
+  // Chamados no Jira
+  assert.equal((await ana('/chamados')).status, 403, 'analista não configura chamados');
+  assert.ok(!(await admin(r.local)).html.includes('Abrir chamado no'), 'sem configuração, sem botão');
+  const urlJira = `http://127.0.0.1:${apiJira.address().port}`;
+  const cj = { csrf, tipo: 'jira', url: urlJira, projeto: 'SEG', tipoItem: '', usuario: 'sonda@exemplo.com' };
+  assert.match((await admin('/chamados', { ...cj, projeto: 'seg/../x', token: 'tok-jira' })).html, /chave do projeto/, 'projeto inválido é recusado');
+  assert.match((await admin('/chamados', { ...cj, token: 'errado', testar: '1' })).html, /o teste falhou: O Jira recusou o login/, 'teste mostra token errado');
+  assert.match((await admin('/chamados', { ...cj, token: 'tok-jira', testar: '1' })).html, /Conectado ao projeto Segurança/, 'teste da conexão');
+  assert.ok(!(await readFile(join(dados, 'preferencias.json'), 'utf8')).includes('tok-jira'), 'token fica cifrado');
+  assert.match((await admin('/chamados', { ...cj, url: 'http://127.0.0.2:9', token: '' })).html, /token de novo/, 'mudou o endereço: o token salvo não vai para o novo');
+  assert.match((await admin('/chamados', { ...cj, token: '' })).html, /Chamados salvos/, 'mesmo endereço mantém o token');
+  assert.ok((await ana(r.local)).html.includes('Abrir chamado no Jira'), 'botão aparece na falha');
+  assert.equal((await ana(r.local + '/chamado', { csrf: csrfAna, falha: 'sqli' })).local, r.local + '?ok=chamado#f-sqli');
+  assert.equal(jira.length, 1, 'um chamado aberto');
+  const fj = jira[0].fields;
+  assert.equal(fj.project.key, 'SEG'); assert.ok(fj.summary.startsWith("[Sonda] App de teste: Possível SQL Injection"), "título do chamado");
+  assert.ok(fj.description.includes('Como corrigir:') && fj.description.includes(r.local), 'chamado leva a correção e o link do relatório');
+  const relCh = (await ana(r.local)).html;
+  assert.ok(relCh.includes('>SEG-1</a> no Jira') && relCh.includes('Chamado SEG-1'), 'falha mostra o chamado e fica em correção');
+  await ana(r.local + '/chamado', { csrf: csrfAna, falha: 'sqli' });
+  assert.equal(jira.length, 1, 'não abre dois chamados para a mesma falha');
+  await admin(r.local + '/tratar', { csrf, falha: 'sqli', estado: 'em_correcao', nota: 'Chamado SEG-1, previsão sexta' });
+  assert.ok((await admin(r.local)).html.includes('>SEG-1</a>'), 'mudar a nota mantém o link do chamado');
+  assert.ok((await readFile(join(dados, 'auditoria.jsonl'), 'utf8')).includes('chamado_aberto'), 'auditoria registra o chamado');
+  await admin(r.local + '/tratar', { csrf, falha: 'sqli', estado: 'aberta' });
+  await admin('/chamados', { csrf, tipo: '' });
+  assert.ok(!(await admin(r.local)).html.includes('Abrir chamado no'), 'desligar tira o botão');
+  console.log('ok: chamado no Jira a partir da falha');
   assert.ok(!(await ana('/')).html.includes('Nova versão'), 'analista não vê aviso de atualização');
 
   const idAna = /action="\/usuarios\/([0-9a-f-]{36})\/ativo"/.exec((await admin('/usuarios')).html)[1];
@@ -348,7 +386,7 @@ try {
 } catch (e) {
   console.error(saida.slice(-3000)); throw e;
 } finally {
-  proc.kill(); site.fechar(); github.close(); apiTelegram.close();
+  proc.kill(); site.fechar(); github.close(); apiTelegram.close(); apiJira.close();
   await new Promise(r => setTimeout(r, 500));
   await rm(dados, { recursive: true, force: true });
 }

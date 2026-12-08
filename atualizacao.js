@@ -10,7 +10,7 @@ import { DIR, cifrar, decifrar } from './banco.js';
 const API = process.env.SONDA_API_GITHUB || 'https://api.github.com';
 const ARQ_CONFIG = join(DIR, 'atualizacao.json');
 // Arquivos que formam o sistema. Só estes são extraídos do pacote (nada de caminho arbitrário).
-const ARQUIVOS = ['server.js', 'scanner.js', 'banco.js', 'paginas.js', 'atualizacao.js', 'dominio.js', 'avisos.js', 'estilo.css', 'package.json',
+const ARQUIVOS = ['server.js', 'scanner.js', 'banco.js', 'paginas.js', 'atualizacao.js', 'dominio.js', 'avisos.js', 'chamados.js', 'estilo.css', 'package.json',
   'fontes/ibm-plex-sans-var.woff2', 'fontes/ibm-plex-mono-400.woff2', 'fontes/ibm-plex-mono-500.woff2'];
 const OBRIGATORIOS = ['server.js', 'scanner.js', 'banco.js', 'paginas.js', 'atualizacao.js', 'estilo.css'];
 
