@@ -3,6 +3,8 @@
 import { CATALOGO, SEVERIDADES } from './scanner.js';
 import { versaoAtual, temNovidade, notas as notasAtualizacao, estado as estadoAtualizacao } from './atualizacao.js';
 import { varreduras as todasVarreduras, config, preferencias } from './banco.js';
+// Muda a cada versão: o navegador baixa o CSS novo logo depois de atualizar (sem versão, a cada reinício).
+const INICIO = Date.now();
 
 export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const CL = { 'crítica': 'critica', 'alta': 'alta', 'média': 'media', 'baixa': 'baixa', 'info': 'info' };
@@ -121,7 +123,7 @@ const migalha = (href, texto, atual) => `<a href="${href}">${texto}</a>${ic('dir
 const iniciais = nome => String(nome || '?').trim().split(/\s+/).map(p => p[0]).filter(Boolean).slice(0, 2).join('').toUpperCase();
 const rodapeVersao = `Sonda · versão <span class="mono">${curto(versaoAtual.commit)}</span>`;
 const cabecaHtml = (titulo, refresh) => `<!DOCTYPE html><html lang="pt-BR" class="tema-auto"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="color-scheme" content="light dark"><title>${esc(titulo)} · Sonda</title><link rel="stylesheet" href="/estilo.css">${refresh ? `<meta http-equiv="refresh" content="${refresh}">` : ''}</head>`;
+<meta name="color-scheme" content="light dark"><title>${esc(titulo)} · Sonda</title><link rel="stylesheet" href="/estilo.css?v=${esc((versaoAtual.commit || String(INICIO)).slice(0, 12))}">${refresh ? `<meta http-equiv="refresh" content="${refresh}">` : ''}</head>`;
 
 // ---------- Contas de falhas ----------
 // Conta tipos de falha (um "Falta CSP" em 23 páginas é uma falha), como o relatório mostra.
