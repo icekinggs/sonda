@@ -1,0 +1,446 @@
+// Motor de varredura: rastreia a aplicação e testa as falhas web mais comuns (OWASP Top 10).
+// Só envia payloads inofensivos: nada de DoS, nada que apague dados. Formulários POST só se pedido.
+import tls from 'node:tls';
+import http from 'node:http';
+import https from 'node:https';
+import { spawn } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
+
+export const SEVERIDADES = ['crítica', 'alta', 'média', 'baixa', 'info'];
+const c = (sev, titulo, risco, correcao) => ({ sev, titulo, risco, correcao });
+
+export const CATALOGO = {
+  sqli: c('crítica', 'Possível SQL Injection', 'Um caractere especial no parâmetro fez o banco de dados devolver erro. Normalmente dá para manipular a consulta e ler ou apagar dados do banco.', 'Usar consultas parametrizadas (prepared statements / ORM) em vez de montar SQL juntando texto. Nunca mostrar erro do banco para o usuário.'),
+  path_traversal: c('crítica', 'Leitura de arquivos do servidor (path traversal)', 'Trocando o nome do arquivo por ../../ foi possível ler arquivos do sistema operacional.', 'Não usar o valor recebido como caminho de arquivo. Usar uma lista fixa de arquivos permitidos ou um ID que aponta para o arquivo.'),
+  ssti: c('crítica', 'Injeção em template (SSTI)', 'O servidor calculou uma conta enviada no parâmetro. Em geral isso permite executar comandos no servidor.', 'Nunca montar o template com texto do usuário; passar o valor como variável para o template.'),
+  segredo_exposto: c('crítica', 'Segredo exposto no código da página', 'Uma chave ou senha aparece no HTML/JavaScript que qualquer visitante baixa.', 'Revogar a chave agora e gerar outra. Segredo fica só no servidor (variável de ambiente / cofre), nunca no front-end.'),
+  arquivo_sensivel: c('crítica', 'Arquivo sensível acessível publicamente', 'Arquivo de configuração, backup ou repositório está sendo servido para qualquer um. Costuma ter senha de banco e chaves.', 'Tirar o arquivo da pasta pública e bloquear o caminho no servidor web. Trocar toda senha que estava nele.'),
+  xss_refletido: c('alta', 'XSS refletido', 'O texto enviado no parâmetro volta na página sem tratamento. Um link malicioso roda JavaScript no navegador da vítima e pode roubar a sessão.', 'Escapar toda saída no HTML (o template engine faz isso se não for desligado) e ativar Content-Security-Policy.'),
+  cors_aberto: c('alta', 'CORS aceita qualquer site com credenciais', 'Qualquer site pode fazer requisições como o usuário logado e ler as respostas.', 'Responder Access-Control-Allow-Origin só para uma lista fixa de domínios da empresa.'),
+  tls_invalido: c('alta', 'Certificado HTTPS inválido', 'O navegador mostra alerta, os usuários se acostumam a ignorar e isso facilita interceptação.', 'Instalar certificado válido (Let\'s Encrypt é grátis) com renovação automática.'),
+  senha_sem_https: c('alta', 'Formulário de senha sem HTTPS', 'A senha sai do navegador em texto puro.', 'Servir a página e o destino do formulário somente por HTTPS.'),
+  painel_diagnostico: c('alta', 'Página de diagnóstico exposta', 'Páginas como phpinfo, server-status ou actuator mostram configuração interna e às vezes senhas.', 'Desativar em produção ou restringir por IP/login.'),
+  sem_https: c('média', 'Site sem HTTPS', 'Tudo trafega em texto puro: senhas e cookies podem ser lidos por quem estiver na mesma rede.', 'Ativar HTTPS e redirecionar todo HTTP para HTTPS.'),
+  tls_antigo: c('média', 'Aceita TLS 1.0/1.1', 'Versões antigas do TLS têm falhas conhecidas.', 'Aceitar somente TLS 1.2 e 1.3.'),
+  sem_hsts: c('média', 'Falta HSTS', 'Sem Strict-Transport-Security, o primeiro acesso pode ser rebaixado para HTTP por um atacante na rede.', 'Enviar Strict-Transport-Security: max-age=31536000; includeSubDomains'),
+  sem_csp: c('média', 'Falta Content-Security-Policy', 'Sem CSP, qualquer falha de XSS vira execução de script livre.', 'Definir Content-Security-Policy começando por default-src \'self\' e ir liberando só o necessário.'),
+  sem_clickjacking: c('média', 'Página pode ser embutida em outro site (clickjacking)', 'Um site falso coloca sua página num iframe invisível e engana o usuário para clicar em botões.', 'Enviar Content-Security-Policy: frame-ancestors \'self\' (ou X-Frame-Options: DENY).'),
+  cookie_sem_secure: c('média', 'Cookie sem a flag Secure', 'O cookie pode vazar em alguma requisição HTTP.', 'Marcar o cookie com Secure.'),
+  cookie_sem_httponly: c('média', 'Cookie de sessão acessível por JavaScript', 'Sem HttpOnly, um XSS rouba a sessão do usuário.', 'Marcar o cookie de sessão com HttpOnly.'),
+  open_redirect: c('média', 'Redirecionamento aberto', 'Dá para criar um link com o domínio da empresa que leva para um site falso (muito usado em phishing).', 'Só redirecionar para caminhos internos ou uma lista fixa de domínios.'),
+  erro_detalhado: c('média', 'Mensagem de erro detalhada', 'Stack trace / erro de banco mostra tecnologia, caminhos e trechos de código para o atacante.', 'Desligar modo debug em produção e mostrar uma página de erro genérica.'),
+  listagem_diretorio: c('média', 'Listagem de diretório ativada', 'Qualquer um vê todos os arquivos da pasta, inclusive os que não têm link.', 'Desativar autoindex / Options -Indexes no servidor web.'),
+  conteudo_misto: c('média', 'Script carregado por HTTP numa página HTTPS', 'Quem estiver na rede pode trocar o script e controlar a página.', 'Carregar todo recurso por HTTPS.'),
+  cors_null: c('média', 'CORS aceita a origem "null"', 'Iframes com sandbox e arquivos locais enviam origem null, então um atacante consegue ler respostas.', 'Nunca liberar a origem null.'),
+  tls_expirando: c('baixa', 'Certificado HTTPS perto de vencer', 'Quando vencer o site fica fora do ar para os usuários.', 'Renovar e automatizar a renovação.'),
+  sem_nosniff: c('baixa', 'Falta X-Content-Type-Options', 'O navegador pode interpretar um arquivo enviado como script.', 'Enviar X-Content-Type-Options: nosniff'),
+  sem_referrer: c('baixa', 'Falta Referrer-Policy', 'Endereços internos (com tokens na URL) podem vazar para outros sites.', 'Enviar Referrer-Policy: strict-origin-when-cross-origin'),
+  versao_exposta: c('baixa', 'Versão do servidor exposta', 'Facilita achar uma falha conhecida para aquela versão exata.', 'Esconder a versão (server_tokens off, expose_php Off, remover X-Powered-By).'),
+  cookie_sem_samesite: c('baixa', 'Cookie sem SameSite', 'Ajuda ataques CSRF (ação feita em nome do usuário a partir de outro site).', 'Definir SameSite=Lax ou Strict no cookie.'),
+  metodos_perigosos: c('baixa', 'Métodos HTTP desnecessários liberados', 'PUT/DELETE/TRACE abertos ampliam a superfície de ataque.', 'Liberar só GET, POST (e o que a API realmente usa).'),
+  documentacao_api: c('baixa', 'Documentação da API pública', 'Entrega o mapa completo da API para quem quiser atacar.', 'Proteger com login ou desativar em produção, se não for uma API pública.'),
+};
+
+const UA = 'Sonda/1.0 (varredura autorizada)';
+const ESTATICO = /\.(png|jpe?g|gif|svg|ico|webp|avif|css|woff2?|ttf|eot|otf|mp4|webm|mp3|wav|pdf|zip|gz|rar|7z|exe|msi|dmg|apk|docx?|xlsx?|pptx?)$/i;
+// Não seguir links que encerram a sessão ou apagam coisas.
+const PERIGOSO = /log-?out|sign-?out|sair|deslogar|encerrar|excluir|delete|remove|remover|destroy|apagar/i;
+const SESSAO = /sess|sid|token|auth|jwt|login|remember/i;
+const SQL_ERRO = /SQL syntax.*MySQL|Warning.*mysqli?_|MySqlException|valid MySQL result|PostgreSQL.*ERROR|pg_query\(\)|PSQLException|unterminated quoted string|ORA-\d{5}|Microsoft OLE DB|ODBC SQL Server Driver|SQLServerException|Unclosed quotation mark|SQLite3?::|sqlite3\.OperationalError|SQLSTATE\[|syntax error at or near|quoted string not properly terminated/i;
+const ERRO = /Traceback \(most recent call last\)|\bat [\w$.]+\([\w$]+\.java:\d+\)|Fatal error<\/b>:|<b>Warning<\/b>:.* on line|Whitelabel Error Page|Exception in thread|System\.[\w.]+Exception|\.cs:line \d+|Whoops! There was an error|DEBUG = True/;
+const SEGREDOS = [
+  [/AKIA[0-9A-Z]{16}/, 'Chave AWS'],
+  [/-----BEGIN (?:RSA |EC |DSA |OPENSSH )?PRIVATE KEY-----/, 'Chave privada'],
+  [/sk_live_[0-9a-zA-Z]{24,}/, 'Chave secreta Stripe'],
+  [/xox[baprs]-[0-9A-Za-z-]{10,}/, 'Token Slack'],
+  [/gh[pousr]_[0-9A-Za-z]{36}/, 'Token GitHub'],
+  [/(?:mongodb(?:\+srv)?|postgres(?:ql)?|mysql|redis|amqp):\/\/[^\s:"'@\/]+:[^\s"'@\/]+@/, 'Conexão de banco com senha'],
+];
+// [caminho, assinatura que prova que o arquivo é real (evita falso positivo de página 404 customizada), tipo]
+const ARQUIVOS = [
+  ['/.git/HEAD', /^ref: refs\//, 'arquivo_sensivel'],
+  ['/.git/config', /^\[core\]/m, 'arquivo_sensivel'],
+  ...['/.env', '/.env.local', '/.env.production', '/.env.bak', '/.env.old', '/api/.env', '/backend/.env']
+    .map(p => [p, /^(?:APP_KEY|DB_PASSWORD|DB_HOST|DATABASE_URL|SECRET_KEY|AWS_SECRET_ACCESS_KEY|MAIL_PASSWORD|API_KEY|JWT_SECRET)\s*=/m, 'arquivo_sensivel']),
+  ...['/backup.sql', '/dump.sql', '/database.sql', '/db.sql', '/backup/backup.sql'].map(p => [p, /CREATE TABLE|INSERT INTO/i, 'arquivo_sensivel']),
+  ...['/wp-config.php.bak', '/wp-config.php~', '/wp-config.old', '/config.php.bak', '/configuration.php.bak'].map(p => [p, /DB_PASSWORD|\$password\s*=|<\?php/, 'arquivo_sensivel']),
+  ['/.htpasswd', /^[^:\s]+:(\$apr1\$|\$2[aby]\$|\{SHA\})/m, 'arquivo_sensivel'],
+  ['/web.config', /<configuration/i, 'arquivo_sensivel'],
+  ['/appsettings.json', /"ConnectionStrings"/, 'arquivo_sensivel'],
+  ['/.aws/credentials', /aws_access_key_id/i, 'arquivo_sensivel'],
+  ['/id_rsa', /PRIVATE KEY/, 'arquivo_sensivel'],
+  ['/.npmrc', /_authToken/, 'arquivo_sensivel'],
+  ['/docker-compose.yml', /^services:/m, 'arquivo_sensivel'],
+  ['/.DS_Store', /Bud1/, 'arquivo_sensivel'],
+  ['/phpinfo.php', /phpinfo\(\)|PHP Version/, 'painel_diagnostico'],
+  ['/info.php', /phpinfo\(\)|PHP Version/, 'painel_diagnostico'],
+  ['/server-status', /Apache Server Status/, 'painel_diagnostico'],
+  ['/actuator/env', /propertySources|activeProfiles/, 'painel_diagnostico'],
+  ['/actuator/heapdump', /JAVA PROFILE/, 'painel_diagnostico'],
+  ['/elmah.axd', /Error Log for/, 'painel_diagnostico'],
+  ['/trace.axd', /Application Trace/, 'painel_diagnostico'],
+  ['/debug/pprof/', /goroutine/, 'painel_diagnostico'],
+  ['/_profiler/', /Symfony Profiler/, 'painel_diagnostico'],
+  ['/telescope/requests', /Laravel Telescope|telescope/i, 'painel_diagnostico'],
+  ...['/swagger.json', '/openapi.json', '/v2/api-docs', '/v3/api-docs', '/api/swagger.json', '/api-docs'].map(p => [p, /"(swagger|openapi)"\s*:/, 'documentacao_api']),
+  ['/swagger-ui.html', /swagger-ui/i, 'documentacao_api'],
+  ['/swagger-ui/', /swagger-ui/i, 'documentacao_api'],
+];
+const NOMES_REDIR = /^(url|uri|redirect|redirect_?ur[il]|next|return|return_?to|returnurl|goto|dest|destination|continue|redir|r|u|target|callback|to)$/i;
+const NOMES_ARQ = /file|arquivo|path|caminho|page|pagina|template|doc|include|dir|download|folder|view|img|image/i;
+
+function limitador(n) {
+  let ativos = 0; const fila = [];
+  return async fn => {
+    while (ativos >= n) await new Promise(r => fila.push(r));
+    ativos++;
+    try { return await fn(); } finally { ativos--; fila.shift()?.(); }
+  };
+}
+
+// http/https do Node em vez de fetch: permite aceitar certificado interno (inseguro) por alvo.
+function pedir(url, { method = 'GET', headers = {}, body, inseguro = false, sinal } = {}) {
+  return new Promise(res => {
+    let pronto = false; const feito = v => { if (!pronto) { pronto = true; res(v); } };
+    let u; try { u = new URL(url); } catch { return feito(null); }
+    const dados = body == null ? null : Buffer.from(String(body));
+    const r = (u.protocol === 'https:' ? https : http).request(u, {
+      method, rejectUnauthorized: !inseguro, timeout: 15000, signal: sinal,
+      headers: { 'user-agent': UA, ...(dados && { 'content-type': 'application/x-www-form-urlencoded', 'content-length': dados.length }), ...headers },
+    }, resp => {
+      const partes = []; let n = 0;
+      const fim = () => {
+        const h = new Headers();
+        for (let i = 0; i < resp.rawHeaders.length; i += 2) { try { h.append(resp.rawHeaders[i], resp.rawHeaders[i + 1]); } catch { /* cabeçalho malformado */ } }
+        feito({ url, status: resp.statusCode, headers: h, corpo: Buffer.concat(partes).toString('utf8').slice(0, 2e6) });
+      };
+      resp.on('data', d => { partes.push(d); n += d.length; if (n >= 2e6) { fim(); resp.destroy(); } });
+      resp.on('end', fim); resp.on('error', fim); resp.on('close', fim);
+    });
+    r.on('timeout', () => r.destroy());
+    r.on('error', () => feito(null));
+    r.end(dados);
+  });
+}
+
+const trecho = (t, i) => t.slice(Math.max(0, i - 80), i + 160).replace(/\s+/g, ' ').trim();
+const ehHtml = r => /html/i.test(r.headers.get('content-type') || '');
+
+function attr(s, n) {
+  const m = s.match(new RegExp(`(?:^|\\s)${n}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s>]+))`, 'i'));
+  return m && (m[1] ?? m[2] ?? m[3]).replace(/&amp;/g, '&');
+}
+
+function links(html, base) {
+  const out = new Set();
+  for (const m of html.matchAll(/(?:href|src|action)\s*=\s*["']([^"'#]+)/gi)) {
+    try { out.add(new URL(m[1].replace(/&amp;/g, '&'), base).href); } catch { /* link inválido */ }
+  }
+  return out;
+}
+
+function formularios(html, base) {
+  const out = [];
+  for (const m of html.matchAll(/<form\b([^>]*)>([\s\S]*?)<\/form>/gi)) {
+    let acao; try { acao = new URL(attr(m[1], 'action') || base, base).href; } catch { continue; }
+    const campos = {}; let senha = null, usuario = null;
+    for (const i of m[2].matchAll(/<(?:input|textarea|select)\b([^>]*)>/gi)) {
+      const nome = attr(i[1], 'name'); if (!nome) continue;
+      const tipo = (attr(i[1], 'type') || 'text').toLowerCase();
+      if (['submit', 'button', 'image', 'file', 'reset'].includes(tipo)) continue;
+      campos[nome] = attr(i[1], 'value') ?? (tipo === 'email' ? 'teste@exemplo.com' : tipo === 'number' ? '1' : 'teste');
+      if (tipo === 'password') senha ??= nome;
+      // campo do usuário: o primeiro de texto, preferindo nomes como login/usuario/email/cpf
+      if (['text', 'email', 'tel'].includes(tipo) && (!usuario || /user|login|email|cpf|usuario|matricula/i.test(nome) && !/user|login|email|cpf|usuario|matricula/i.test(usuario))) usuario = nome;
+    }
+    out.push({ metodo: (attr(m[1], 'method') || 'get').toUpperCase(), acao, campos, temSenha: !!senha, senha, usuario });
+  }
+  return out;
+}
+
+function conectarTls(host, port, extra = {}) {
+  return new Promise(res => {
+    const s = tls.connect({ host, port, rejectUnauthorized: false, ...extra }, () => {
+      res({ autorizado: s.authorized, erro: String(s.authorizationError || ''), cert: s.getPeerCertificate() }); s.end();
+    });
+    s.on('error', () => res(null));
+    s.setTimeout(8000, () => { s.destroy(); res(null); });
+  });
+}
+
+function nuclei(alvo, cabecalhos, add, sinal) {
+  const sev = { critical: 'crítica', high: 'alta', medium: 'média', low: 'baixa', info: 'info' };
+  const args = ['-u', alvo, '-jsonl', '-silent', '-nc', '-rl', '30', '-severity', 'low,medium,high,critical', '-etags', 'dos,intrusive,fuzz'];
+  for (const [k, v] of Object.entries(cabecalhos)) args.push('-H', `${k}: ${v}`);
+  return new Promise(res => {
+    const p = spawn(process.env.NUCLEI_BIN || 'nuclei', args, { stdio: ['ignore', 'pipe', 'ignore'], signal: sinal });
+    let buf = '';
+    p.stdout.on('data', d => {
+      buf += d; let i;
+      while ((i = buf.indexOf('\n')) >= 0) {
+        const linha = buf.slice(0, i); buf = buf.slice(i + 1);
+        try {
+          const j = JSON.parse(linha);
+          add('nuclei:' + j['template-id'], j['matched-at'] || alvo, (j['extracted-results'] || []).join(', '), {
+            sev: sev[j.info?.severity] || 'info', titulo: j.info?.name || j['template-id'],
+            risco: j.info?.description || 'Detectado por template do Nuclei.', correcao: j.info?.remediation || 'Ver as referências do template ' + j['template-id'] + '.',
+          });
+        } catch { /* linha que não é JSON */ }
+      }
+    });
+    p.on('error', () => res(false)); // nuclei não instalado: segue sem ele
+    p.on('close', code => res(code === 0));
+  });
+}
+
+// base: endereço do sistema (ex.: https://homologacao.empresa.com.br/motociclo). A varredura não sai desse caminho.
+// login: { url, usuario, senha } para entrar sozinho pelo formulário de login e manter a sessão.
+export async function varrer({ alvo, base = alvo, login = null, cabecalhos = {}, maxPaginas = 80, testarPost = false, inseguro = false, soLogin = false, sinal, aoProgredir = () => {} }) {
+  const inicio = new URL(alvo); const origem = inicio.origin; const https = inicio.protocol === 'https:';
+  const caminhoBase = new URL(base).pathname;
+  const prefixo = caminhoBase.endsWith('/') ? caminhoBase : caminhoBase + '/';
+  const dentro = u => u.origin === origem && (u.pathname.startsWith(prefixo) || u.pathname + '/' === prefixo);
+  const MARCA = 'snd' + randomBytes(4).toString('hex');
+  const achados = []; const chaves = new Set();
+  const add = (id, url, evidencia = '', info) => {
+    const k = `${id}|${url}|${String(evidencia).slice(0, 80)}`;
+    if (chaves.has(k)) return; chaves.add(k);
+    achados.push({ id, url, evidencia: String(evidencia).slice(0, 600), ...(info && { info }) });
+  };
+  const fase = f => { if (sinal?.aborted) throw new Error('cancelada'); aoProgredir(f, achados); };
+  const lim = limitador(4); // no máximo 4 requisições ao mesmo tempo, para não derrubar produção
+
+  // Cookies como um navegador: guarda o que o servidor manda e devolve nas próximas requisições.
+  const pote = new Map();
+  const cookieFixo = Object.entries(cabecalhos).find(([k]) => k.toLowerCase() === 'cookie')?.[1];
+  const outros = Object.fromEntries(Object.entries(cabecalhos).filter(([k]) => k.toLowerCase() !== 'cookie'));
+  const guardar = r => {
+    for (const ck of r?.headers.getSetCookie() || []) {
+      const [par, ...atributos] = ck.split(';'); const i = par.indexOf('=');
+      const nome = par.slice(0, i).trim(); const valor = par.slice(i + 1).trim();
+      if (!nome || i < 0) continue;
+      if (!valor || /max-age=0|expires=[^;]*1970/i.test(atributos.join(';'))) pote.delete(nome); else pote.set(nome, valor);
+    }
+    return r;
+  };
+  const cru = (url, o = {}) => lim(() => {
+    const cookie = [cookieFixo, ...[...pote].map(([k, v]) => `${k}=${v}`)].filter(Boolean).join('; ');
+    return pedir(url, { ...o, inseguro, sinal, headers: { ...outros, ...(cookie && { cookie }), ...o.headers } });
+  }).then(guardar);
+  // Segue redirecionamentos dentro do mesmo site (o login costuma ser POST → 302 → página inicial).
+  async function seguir(url, o = {}) {
+    let r;
+    for (let i = 0; i < 6; i++) {
+      r = await cru(url, o);
+      const loc = r && r.status >= 300 && r.status < 400 && r.headers.get('location');
+      if (!loc) return r;
+      const prox = new URL(loc, url);
+      if (prox.origin !== origem) return r;
+      url = prox.href; o = {};
+    }
+    return r;
+  }
+
+  let sessao = null; let acaoLogin = null; let relogins = 0;
+  async function entrar() {
+    const pg = await seguir(login.url);
+    if (!pg) return { ok: false, detalhe: 'A página de login não respondeu.' };
+    const f = formularios(pg.corpo, pg.url).find(x => x.temSenha);
+    if (!f) return { ok: false, detalhe: `Não achei formulário com campo de senha em ${pg.url}.` };
+    if (!f.usuario) return { ok: false, detalhe: 'Achei o campo de senha, mas não o campo de usuário.' };
+    acaoLogin = f.acao;
+    const dados = new URLSearchParams({ ...f.campos, [f.usuario]: login.usuario, [f.senha]: login.senha });
+    const r = f.metodo === 'GET'
+      ? await seguir(Object.assign(new URL(f.acao), { search: dados }).href)
+      : await seguir(f.acao, { method: 'POST', body: dados });
+    if (!r) return { ok: false, detalhe: 'O envio do login não teve resposta.' };
+    if (formularios(r.corpo, r.url).some(x => x.temSenha)) return { ok: false, detalhe: 'O sistema voltou para a tela de login: usuário ou senha recusados (ou o login exige captcha/2 fatores).' };
+    if (r.status >= 400) return { ok: false, detalhe: `O login respondeu HTTP ${r.status}.` };
+    return { ok: true, detalhe: `Entrou como ${login.usuario} (campos "${f.usuario}" e "${f.senha}").` };
+  }
+  // Se a sessão cair no meio (redireciona para o login ou 401), entra de novo e repete a requisição.
+  const caiu = r => {
+    const loc = r.status >= 300 && r.status < 400 && r.headers.get('location');
+    return r.status === 401 || (loc && new URL(loc, r.url).pathname === new URL(login.url).pathname);
+  };
+  async function req(url, o = {}) {
+    let r = await cru(url, o);
+    if (r && sessao?.ok && relogins < 3 && caiu(r)) {
+      relogins++; sessao = await entrar();
+      if (sessao.ok) r = await cru(url, o);
+    }
+    return r;
+  }
+  if (login) {
+    fase('Fazendo login');
+    sessao = await entrar();
+    if (soLogin) return { sessao };
+  }
+
+  // 1. HTTPS / certificado
+  fase('Verificando HTTPS');
+  if (!https) add('sem_https', origem);
+  else {
+    const host = inicio.hostname.replace(/^\[|\]$/g, ''); const port = +inicio.port || 443;
+    const t = await conectarTls(host, port);
+    if (!t) add('tls_invalido', origem, 'Não foi possível abrir conexão TLS');
+    else {
+      const fim = new Date(t.cert.valid_to);
+      if (!t.autorizado) add('tls_invalido', origem, t.erro);
+      else if (fim - Date.now() < 15 * 864e5) add('tls_expirando', origem, 'Vence em ' + fim.toLocaleDateString('pt-BR'));
+    }
+    if (await conectarTls(host, port, { minVersion: 'TLSv1', maxVersion: 'TLSv1.1', ciphers: 'DEFAULT@SECLEVEL=0' })) add('tls_antigo', origem);
+  }
+
+  // 2. Rastreamento
+  const fila = [inicio.href]; const vistas = new Set(); const formas = new Set(); const pontos = new Map(); const pastas = new Set();
+  let cabecalhosVistos = false;
+  const registrar = (metodo, url, campos) => {
+    if (metodo !== 'GET' && !testarPost) return;
+    const u = new URL(url);
+    const params = metodo === 'GET' ? { ...Object.fromEntries(u.searchParams), ...campos } : campos;
+    u.search = '';
+    const nomes = Object.keys(params); if (!nomes.length) return;
+    pontos.set(metodo + u.href + nomes.sort(), { metodo, url: u.href, params });
+  };
+  const enfileirar = href => {
+    let u; try { u = new URL(href); } catch { return; }
+    u.hash = '';
+    if (!dentro(u) || ESTATICO.test(u.pathname) || PERIGOSO.test(u.pathname + u.search)) return;
+    if (u.search) registrar('GET', u.href, {});
+    // /produto?id=1 e /produto?id=2 são a mesma página para efeito de teste
+    const forma = u.pathname + '?' + [...u.searchParams.keys()].sort();
+    if (formas.has(forma) || fila.length > 2000) return;
+    formas.add(forma); fila.push(u.href);
+  };
+  formas.add(inicio.pathname + '?' + [...inicio.searchParams.keys()].sort());
+  if (inicio.search) registrar('GET', inicio.href, {});
+
+  while (fila.length && vistas.size < maxPaginas) {
+    const lote = fila.splice(0, Math.min(4, maxPaginas - vistas.size));
+    lote.forEach(u => vistas.add(u));
+    fase(`Rastreando páginas (${vistas.size})`);
+    for (const r of await Promise.all(lote.map(u => req(u)))) {
+      if (!r) continue;
+      const p = new URL(r.url).pathname; pastas.add(p.slice(0, p.lastIndexOf('/') + 1));
+      passivo(r);
+      if (r.status >= 300 && r.status < 400) { const loc = r.headers.get('location'); if (loc) enfileirar(new URL(loc, r.url).href); continue; }
+      if (!ehHtml(r)) continue;
+      if (r.status === 200 && !cabecalhosVistos) { cabecalhosVistos = true; checarCabecalhos(r); }
+      for (const l of links(r.corpo, r.url)) enfileirar(l);
+      for (const f of formularios(r.corpo, r.url)) {
+        if (f.temSenha && (f.acao.startsWith('http:') || r.url.startsWith('http:'))) add('senha_sem_https', r.url, 'Formulário envia para ' + f.acao);
+        if (dentro(new URL(f.acao)) && !PERIGOSO.test(f.acao) && !(login && f.temSenha)) registrar(f.metodo, f.acao, f.campos);
+      }
+    }
+  }
+
+  function checarCabecalhos(r) {
+    const h = n => r.headers.get(n) || '';
+    const csp = h('content-security-policy');
+    if (https && !h('strict-transport-security')) add('sem_hsts', r.url);
+    if (!csp) add('sem_csp', r.url);
+    if (!/frame-ancestors/i.test(csp) && !h('x-frame-options')) add('sem_clickjacking', r.url);
+    if (!/nosniff/i.test(h('x-content-type-options'))) add('sem_nosniff', r.url);
+    if (!h('referrer-policy')) add('sem_referrer', r.url);
+    const versoes = ['server', 'x-powered-by', 'x-aspnet-version', 'x-aspnetmvc-version'].filter(n => /\d/.test(h(n))).map(n => `${n}: ${h(n)}`);
+    if (versoes.length) add('versao_exposta', r.url, versoes.join('\n'));
+  }
+
+  function passivo(r) {
+    for (const ck of r.headers.getSetCookie()) {
+      const nome = ck.split('=')[0].trim(); const a = ck.toLowerCase();
+      if (https && !/;\s*secure/.test(a)) add('cookie_sem_secure', origem, 'Cookie: ' + nome);
+      if (SESSAO.test(nome) && !/;\s*httponly/.test(a)) add('cookie_sem_httponly', origem, 'Cookie: ' + nome);
+      if (!/;\s*samesite/.test(a)) add('cookie_sem_samesite', origem, 'Cookie: ' + nome);
+    }
+    if (!r.corpo) return;
+    for (const [re, nome] of SEGREDOS) { const m = r.corpo.match(re); if (m) add('segredo_exposto', r.url, `${nome}: ${m[0].slice(0, 10)}… (mascarado)`); }
+    const e = r.corpo.match(ERRO) || r.corpo.match(SQL_ERRO);
+    if (e) add('erro_detalhado', r.url, trecho(r.corpo, e.index));
+    if (/<title>\s*(Index of \/|Directory listing for)/i.test(r.corpo)) add('listagem_diretorio', r.url);
+    const misto = https && ehHtml(r) && r.corpo.match(/<(?:script|iframe)[^>]+src\s*=\s*["'](http:\/\/[^"']+)/i);
+    if (misto) add('conteudo_misto', r.url, misto[1]);
+  }
+
+  // 3. Arquivos esquecidos, diagnóstico, listagem de pastas, CORS e métodos
+  fase('Procurando arquivos expostos');
+  const extras = [
+    // na raiz do servidor e na pasta do sistema (ex.: /.env e /motociclo/.env)
+    ...[...new Set([origem, origem + prefixo.slice(0, -1)])].flatMap(raiz => ARQUIVOS.map(async ([caminho, assinatura, id]) => {
+      const r = await req(raiz + caminho);
+      const m = r && r.status === 200 && r.corpo.match(assinatura);
+      if (m) add(id, raiz + caminho, `HTTP 200 · ${r.corpo.length} bytes · conteúdo confirmado (não copiado para o relatório)`);
+    })),
+    ...[...pastas].filter(p => p !== '/').slice(0, 20).map(async p => {
+      const r = await req(origem + p);
+      if (r?.status === 200 && /<title>\s*(Index of \/|Directory listing for)/i.test(r.corpo)) add('listagem_diretorio', origem + p);
+    }),
+    (async () => {
+      for (const o of ['https://site-malicioso.example', 'null']) {
+        const r = await req(inicio.href, { headers: { origin: o } });
+        const acao = r?.headers.get('access-control-allow-origin'); const cred = r?.headers.get('access-control-allow-credentials') === 'true';
+        if (acao === o && o === 'null') add('cors_null', inicio.href, 'Access-Control-Allow-Origin: null');
+        else if (acao === o && cred) add('cors_aberto', inicio.href, `Origin: ${o} → Access-Control-Allow-Origin: ${acao}, Allow-Credentials: true`);
+      }
+    })(),
+    (async () => {
+      const o = await req(inicio.href, { method: 'OPTIONS' });
+      const allow = o?.headers.get('allow') || o?.headers.get('access-control-allow-methods') || '';
+      if (/PUT|DELETE|TRACE|CONNECT/i.test(allow)) add('metodos_perigosos', inicio.href, 'Allow: ' + allow);
+      const t = await req(inicio.href, { method: 'TRACE' });
+      if (t?.status === 200 && /^TRACE /m.test(t.corpo)) add('metodos_perigosos', inicio.href, 'TRACE devolve a requisição (Cross-Site Tracing)');
+    })(),
+  ];
+  await Promise.all(extras);
+
+  // 4. Testes ativos em cada parâmetro encontrado
+  const enviar = (p, nome, valor) => {
+    const params = { ...p.params, [nome]: valor };
+    if (p.metodo === 'GET') { const u = new URL(p.url); u.search = new URLSearchParams(params); return req(u.href); }
+    return req(p.url, { method: p.metodo, body: new URLSearchParams(params) });
+  };
+  async function testar(p, nome) {
+    const orig = p.params[nome] ?? '';
+    const onde = `${p.metodo} ${p.url}  ·  parâmetro "${nome}"`;
+    const base = await enviar(p, nome, orig);
+    const corpoBase = base?.corpo || '';
+
+    const x = await enviar(p, nome, MARCA + '"\'<sx>');
+    if (x && ehHtml(x) && new RegExp(MARCA + '[^<]{0,12}<sx>').test(x.corpo)) add('xss_refletido', onde, trecho(x.corpo, x.corpo.indexOf(MARCA)));
+
+    const s = await enviar(p, nome, orig + '\'"');
+    const se = s?.corpo.match(SQL_ERRO);
+    if (se && !SQL_ERRO.test(corpoBase)) add('sqli', onde, trecho(s.corpo, se.index));
+
+    const t = await enviar(p, nome, `${MARCA}{{13*97}}${MARCA}\${13*97}${MARCA}`);
+    if (t?.corpo.includes(MARCA + '1261' + MARCA)) add('ssti', onde, trecho(t.corpo, t.corpo.indexOf(MARCA + '1261')));
+
+    if (NOMES_REDIR.test(nome)) {
+      const o = await enviar(p, nome, 'https://example.org/' + MARCA);
+      const loc = o?.headers.get('location') || '';
+      if (o?.status >= 300 && o.status < 400 && /^(https?:)?\/\/example\.org/i.test(loc)) add('open_redirect', onde, 'Location: ' + loc);
+    }
+    if (NOMES_ARQ.test(nome)) {
+      const LIDO = /root:[^:]*:0:0:|\[fonts\]|; for 16-bit app support/;
+      for (const pl of ['../../../../../../../../etc/passwd', '..\\..\\..\\..\\..\\..\\windows\\win.ini', '....//....//....//....//....//etc/passwd', '/etc/passwd']) {
+        const a = await enviar(p, nome, pl); const m = a?.corpo.match(LIDO);
+        if (m && !LIDO.test(corpoBase)) { add('path_traversal', onde, trecho(a.corpo, m.index)); break; }
+      }
+    }
+  }
+  const tarefas = [...pontos.values()].slice(0, 60).flatMap(p => Object.keys(p.params).slice(0, 10).map(n => [p, n]));
+  let feitas = 0;
+  fase(`Testando parâmetros (0 de ${tarefas.length})`);
+  await Promise.all(tarefas.map(async ([p, n]) => { await testar(p, n); fase(`Testando parâmetros (${++feitas} de ${tarefas.length})`); }));
+
+  // 5. Nuclei (opcional): milhares de checagens de CVEs e painéis conhecidos
+  fase('Rodando templates do Nuclei (se instalado)');
+  const cookieFinal = [cookieFixo, ...[...pote].map(([k, v]) => `${k}=${v}`)].filter(Boolean).join('; ');
+  const usouNuclei = await nuclei(inicio.href, { ...outros, ...(cookieFinal && { Cookie: cookieFinal }) }, add, sinal);
+  fase('Finalizando');
+
+  const ordem = a => SEVERIDADES.indexOf((a.info || CATALOGO[a.id]).sev);
+  achados.sort((a, b) => ordem(a) - ordem(b));
+  return { achados, paginas: vistas.size, parametros: tarefas.length, usouNuclei, sessao };
+}

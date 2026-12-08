@@ -1,0 +1,361 @@
+// Sonda: sistema web de varredura de aplicações. Roda igual no Windows e no Linux (só precisa do Node 20+).
+import http from 'node:http';
+import https from 'node:https';
+import { readFile, writeFile, unlink } from 'node:fs/promises';
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
+import { varrer } from './scanner.js';
+import * as atu from './atualizacao.js';
+
+const REINICIAR = 75; // combinado com o iniciar.js: "reinicie com a versão nova"
+import * as db from './banco.js';
+import * as P from './paginas.js';
+
+// Nuclei que o instalador baixa para ./bin (ou o do PATH)
+const nucleiLocal = join(import.meta.dirname, 'bin', process.platform === 'win32' ? 'nuclei.exe' : 'nuclei');
+if (!process.env.NUCLEI_BIN && existsSync(nucleiLocal)) process.env.NUCLEI_BIN = nucleiLocal;
+
+const HTTPS = !!db.config.https;
+const ARQ_TOKEN = join(db.DIR, 'codigo-instalacao.txt');
+let tokenInstalacao = null;
+if (!db.usuarios.length) {
+  tokenInstalacao = randomBytes(9).toString('base64url');
+  await writeFile(ARQ_TOKEN, tokenInstalacao + '\n', { mode: 0o600 });
+}
+
+const SEG = {
+  'content-security-policy': "default-src 'none'; style-src 'self'; img-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
+  'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', 'x-frame-options': 'DENY', 'cache-control': 'no-store',
+  'cross-origin-opener-policy': 'same-origin', ...(HTTPS && { 'strict-transport-security': 'max-age=31536000' }),
+};
+const COOKIE = HTTPS ? '__Host-sonda' : 'sonda';
+const responder = (res, status, corpo, h = {}) => { res.writeHead(status, { 'content-type': 'text/html; charset=utf-8', ...SEG, ...h }); res.end(corpo); };
+const ir = (res, para, h = {}) => responder(res, 303, '', { location: para, ...h });
+const AVISOS = {
+  senha: 'Senha alterada.', sistema: 'Sistema salvo.', removido: 'Sistema removido.', cancelada: 'Varredura cancelada.',
+  excluida: 'Varredura excluída.', alterado: 'Usuário alterado.', instalado: 'Administrador criado. Entre com o usuário e a senha que você escolheu.',
+};
+
+const sessoes = new Map();
+const tentativas = new Map();
+const emAndamento = new Map(); // id da varredura → AbortController
+const nomes = () => Object.fromEntries(db.usuarios.map(u => [u.id, u.nome]));
+const ipDe = req => req.socket.remoteAddress?.replace(/^::ffff:/, '') || '';
+
+function sessaoDe(req) {
+  const t = new RegExp(`(?:^|;\\s*)${COOKIE}=([a-f0-9]{64})`).exec(req.headers.cookie || '')?.[1];
+  const s = t && sessoes.get(t);
+  if (!s || s.expira < Date.now()) return null;
+  const u = db.usuarios.find(x => x.id === s.usuarioId);
+  if (!u?.ativo) { sessoes.delete(t); return null; } // desativar o usuário derruba a sessão na hora
+  return { ...s, token: t, u };
+}
+function abrirSessao(res, u, aviso) {
+  const token = randomBytes(32).toString('hex');
+  sessoes.set(token, { usuarioId: u.id, csrf: randomBytes(16).toString('hex'), expira: Date.now() + 8 * 3600e3 });
+  ir(res, aviso ? '/?ok=' + aviso : '/', { 'set-cookie': `${COOKIE}=${token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=28800${HTTPS ? '; Secure' : ''}` });
+}
+// Limite de tentativas por IP e por usuário: 8 erros em 15 minutos bloqueiam.
+function bloqueado(...chaves) {
+  const agora = Date.now();
+  return chaves.some(k => (tentativas.get(k) || []).filter(t => agora - t < 15 * 60e3).length >= 8);
+}
+const errou = (...chaves) => chaves.forEach(k => tentativas.set(k, [...(tentativas.get(k) || []), Date.now()].slice(-20)));
+
+async function lerForm(req) {
+  let corpo = '';
+  for await (const p of req) { corpo += p; if (corpo.length > 65536) throw Object.assign(new Error('grande'), { status: 413 }); }
+  return new URLSearchParams(corpo);
+}
+const senhaProvisoria = () => randomBytes(12).toString('base64url');
+const LOGIN_OK = /^[a-zA-Z0-9._-]{3,40}$/;
+// Endereço de sistema: http(s), sem usuário/senha, sem ?query nem #; sem barra no fim (https://host/motociclo).
+function urlSistema(texto) {
+  let u; try { u = new URL((texto || '').trim()); } catch { return null; }
+  if (!/^https?:$/.test(u.protocol) || u.username || u.password) return null;
+  u.search = ''; u.hash = '';
+  return u.href.replace(/\/+$/, '');
+}
+const dentroDoSistema = (url, base) => {
+  const u = new URL(url); const b = new URL(base);
+  return u.origin === b.origin && (u.pathname === b.pathname || u.pathname.startsWith(b.pathname.replace(/\/$/, '') + '/'));
+};
+const loginDe = s => s.login && { url: s.login.url, usuario: s.login.usuario, senha: db.decifrar(s.login.senha) };
+
+function iniciarVarredura(c, f, ip) {
+  const sis = db.sistemas.find(s => s.id === f.get('sistema'));
+  if (!sis) return 'Escolha um sistema cadastrado.';
+  const caminho = (f.get('caminho') || '').trim();
+  let alvo; try { alvo = new URL(caminho.replace(/^\/+/, ''), sis.url + '/').href; } catch { return 'Caminho inválido.'; }
+  if (!dentroDoSistema(alvo, sis.url)) { db.auditar(c.u.login, 'varredura_recusada', alvo, ip); return 'O caminho precisa ficar dentro do endereço do sistema.'; }
+  const cabecalhos = {};
+  for (const linha of (f.get('cabecalhos') || '').split(/\r?\n/)) {
+    if (!linha.trim()) continue;
+    const m = /^([A-Za-z0-9-]+):\s*(.+)$/.exec(linha.trim());
+    if (!m) return `Cabeçalho inválido: "${linha.slice(0, 40)}". Use o formato Nome: valor.`;
+    cabecalhos[m[1]] = m[2];
+  }
+  if (emAndamento.size >= db.config.maxSimultaneas) return `Já há ${emAndamento.size} varreduras rodando (limite ${db.config.maxSimultaneas}). Espere uma terminar.`;
+
+  const usarLogin = !Object.keys(cabecalhos).length && sis.login;
+  const v = { id: randomUUID(), sistema: sis.nome, sistemaId: sis.id, alvo, usuarioId: c.u.id, inicio: new Date().toISOString(), situacao: 'rodando', fase: 'Começando', achados: [], logado: !!usarLogin || Object.keys(cabecalhos).length > 0 };
+  const controle = new AbortController();
+  db.varreduras.set(v.id, v); emAndamento.set(v.id, controle); db.salvarVarredura(v);
+  db.auditar(c.u.login, 'varredura_iniciada', `${sis.nome}: ${alvo}${v.logado ? ' (com login)' : ''}`, ip);
+  const max = Math.min(Math.max(parseInt(f.get('max'), 10) || 80, 1), 500);
+  varrer({
+    alvo, base: sis.url, login: usarLogin ? loginDe(sis) : null,
+    cabecalhos, maxPaginas: max, testarPost: f.get('post') === '1', inseguro: !!sis.inseguro, sinal: controle.signal,
+    aoProgredir: (fase, achados) => { v.fase = fase; v.achados = achados; },
+  }).then(r => Object.assign(v, r, { situacao: 'concluída' }),
+    e => Object.assign(v, controle.signal.aborted ? { situacao: 'cancelada' } : { situacao: 'falhou', erro: e.message }))
+    .finally(() => { emAndamento.delete(v.id); v.fim = new Date().toISOString(); delete v.fase; db.salvarVarredura(v); });
+  return v;
+}
+
+const CSS = await readFile(join(import.meta.dirname, 'estilo.css'), 'utf8');
+
+async function rotear(req, res) {
+  const url = new URL(req.url, 'http://x');
+  const caminho = url.pathname; const ip = ipDe(req);
+  if (caminho === '/estilo.css') return responder(res, 200, CSS, { 'content-type': 'text/css; charset=utf-8', 'cache-control': 'max-age=3600' });
+
+  // Primeiro acesso: cria o administrador com o código impresso no servidor.
+  if (tokenInstalacao) {
+    if (caminho !== '/instalar') return ir(res, '/instalar');
+    if (req.method !== 'POST') return responder(res, 200, P.telaInstalar({}, ARQ_TOKEN));
+    const f = await lerForm(req);
+    const erro = c => responder(res, 400, P.telaInstalar({ erro: c }, ARQ_TOKEN));
+    if (bloqueado(ip)) return erro('Muitas tentativas. Espere 15 minutos.');
+    const t = Buffer.from(f.get('token')?.trim() || ''); const certo = Buffer.from(tokenInstalacao);
+    if (t.length !== certo.length || !timingSafeEqual(t, certo)) { errou(ip); return erro('Código de instalação incorreto.'); }
+    const login = (f.get('login') || '').trim().toLowerCase(); const nome = (f.get('nome') || '').trim().slice(0, 80);
+    if (!nome || !LOGIN_OK.test(login)) return erro('Preencha nome e um usuário com 3 a 40 letras, números, ponto, hífen ou sublinhado.');
+    if ((f.get('senha') || '').length < 12) return erro('A senha precisa ter pelo menos 12 caracteres.');
+    if (f.get('senha') !== f.get('senha2')) return erro('As senhas não conferem.');
+    db.usuarios.push({ id: randomUUID(), nome, login, papel: 'admin', ativo: true, trocarSenha: false, criadoEm: new Date().toISOString(), ...await db.hashSenha(f.get('senha')) });
+    await db.salvarUsuarios();
+    tokenInstalacao = null; await unlink(ARQ_TOKEN).catch(() => {});
+    db.auditar(login, 'instalar', '', ip);
+    return ir(res, '/login?ok=instalado');
+  }
+
+  if (caminho === '/login') {
+    if (req.method !== 'POST') return responder(res, 200, P.telaLogin({ aviso: AVISOS[url.searchParams.get('ok')] }));
+    const f = await lerForm(req);
+    const login = (f.get('login') || '').trim().toLowerCase();
+    if (bloqueado(ip, 'u:' + login)) return responder(res, 429, P.telaLogin({ erro: 'Muitas tentativas. Espere 15 minutos.' }));
+    const u = db.usuarios.find(x => x.login === login);
+    if (!await db.confereSenha(f.get('senha') || '', u) || !u.ativo) {
+      errou(ip, 'u:' + login); db.auditar(login.slice(0, 40), 'login_falhou', '', ip);
+      return responder(res, 401, P.telaLogin({ erro: 'Usuário ou senha incorretos.' }));
+    }
+    tentativas.delete('u:' + login);
+    db.auditar(u.login, 'login', '', ip);
+    return abrirSessao(res, u);
+  }
+
+  const s = sessaoDe(req);
+  if (!s) return ir(res, '/login');
+  const c = { u: s.u, csrf: s.csrf, aviso: AVISOS[url.searchParams.get('ok')] };
+  let f = null;
+  if (req.method === 'POST') {
+    f = await lerForm(req);
+    const enviado = Buffer.from(f.get('csrf') || ''); const certo = Buffer.from(s.csrf);
+    if (enviado.length !== certo.length || !timingSafeEqual(enviado, certo)) return responder(res, 403, P.telaSimples(c, 'Erro', 'Requisição inválida. Recarregue a página e tente de novo.'));
+  }
+
+  if (caminho === '/sair' && f) {
+    sessoes.delete(s.token); db.auditar(s.u.login, 'sair', '', ip);
+    return ir(res, '/login', { 'set-cookie': `${COOKIE}=; Max-Age=0; Path=/${HTTPS ? '; Secure' : ''}` });
+  }
+  if (caminho === '/conta') {
+    if (!f) return responder(res, 200, P.telaConta(c));
+    if (!await db.confereSenha(f.get('atual') || '', s.u)) return responder(res, 400, P.telaConta({ ...c, erro: 'Senha atual incorreta.' }));
+    if ((f.get('senha') || '').length < 12) return responder(res, 400, P.telaConta({ ...c, erro: 'A nova senha precisa ter pelo menos 12 caracteres.' }));
+    if (f.get('senha') !== f.get('senha2')) return responder(res, 400, P.telaConta({ ...c, erro: 'As senhas não conferem.' }));
+    if (f.get('senha') === f.get('atual')) return responder(res, 400, P.telaConta({ ...c, erro: 'A nova senha precisa ser diferente da atual.' }));
+    Object.assign(s.u, await db.hashSenha(f.get('senha')), { trocarSenha: false });
+    await db.salvarUsuarios();
+    for (const [t, x] of sessoes) if (x.usuarioId === s.u.id && t !== s.token) sessoes.delete(t); // derruba outras sessões
+    db.auditar(s.u.login, 'senha_trocada', '', ip);
+    return ir(res, '/?ok=senha');
+  }
+  if (s.u.trocarSenha) return ir(res, '/conta');
+
+  // --- Varreduras (qualquer usuário logado) ---
+  if (caminho === '/' && !f) {
+    const lista = [...db.varreduras.values()].sort((a, b) => b.inicio.localeCompare(a.inicio)).slice(0, 200);
+    return responder(res, 200, P.telaPainel(c, { lista, sistemas: db.sistemas, nomes: nomes() }));
+  }
+  if (caminho === '/varreduras' && f) {
+    const v = iniciarVarredura(c, f, ip);
+    if (typeof v !== 'string') return ir(res, '/varreduras/' + v.id);
+    const lista = [...db.varreduras.values()].sort((a, b) => b.inicio.localeCompare(a.inicio)).slice(0, 200);
+    return responder(res, 400, P.telaPainel({ ...c, erro: v }, { lista, sistemas: db.sistemas, nomes: nomes() }));
+  }
+  const mv = /^\/varreduras\/([0-9a-f-]{36})(\.json|\/imprimir|\/cancelar|\/excluir)?$/.exec(caminho);
+  const v = mv && db.varreduras.get(mv[1]);
+  if (mv && !v) return responder(res, 404, P.telaSimples(c, 'Não encontrado', 'Varredura não encontrada.'));
+  if (v) {
+    const quem = nomes()[v.usuarioId] || '—';
+    if (!mv[2] && !f) return responder(res, 200, P.telaRelatorio(c, v, quem));
+    if (mv[2] === '/imprimir' && !f) return responder(res, 200, P.telaRelatorio(c, v, quem, true));
+    if (mv[2] === '.json' && !f) {
+      return responder(res, 200, JSON.stringify(v, null, 2), { 'content-type': 'application/json; charset=utf-8', 'content-disposition': `attachment; filename="sonda-${v.id}.json"` });
+    }
+    if (mv[2] === '/cancelar' && f) {
+      const ctl = emAndamento.get(v.id);
+      if (ctl && (v.usuarioId === s.u.id || s.u.papel === 'admin')) { ctl.abort(); db.auditar(s.u.login, 'varredura_cancelada', v.alvo, ip); }
+      return ir(res, `/varreduras/${v.id}?ok=cancelada`);
+    }
+    if (mv[2] === '/excluir' && f && s.u.papel === 'admin' && !emAndamento.has(v.id)) {
+      await db.excluirVarredura(v.id); db.auditar(s.u.login, 'varredura_excluida', v.alvo, ip);
+      return ir(res, '/?ok=excluida');
+    }
+  }
+
+  // --- Daqui para baixo, só administrador ---
+  const admin = ['/sistemas', '/usuarios', '/auditoria', '/atualizacoes'].some(p => caminho === p || caminho.startsWith(p + '/'));
+  if (admin && s.u.papel !== 'admin') return responder(res, 403, P.telaSimples(c, 'Sem permissão', 'Só administradores acessam esta página.'));
+
+  // --- Sistemas: o escopo do que pode ser testado ---
+  const ms = /^\/sistemas(?:\/([0-9a-f-]{36}))?(?:\/(remover|testar))?$/.exec(caminho);
+  if (ms) {
+    const atual = ms[1] && db.sistemas.find(x => x.id === ms[1]);
+    if (ms[1] && !atual) return ir(res, '/sistemas');
+    const tela = (extra = {}, editar = null, status = 200) => responder(res, status, P.telaSistemas({ ...c, ...extra }, db.sistemas, nomes(), editar));
+    if (!f) return tela({}, atual || null);
+    if (ms[2] === 'remover') {
+      db.sistemas.splice(db.sistemas.indexOf(atual), 1); await db.salvarSistemas();
+      db.auditar(s.u.login, 'sistema_remove', `${atual.nome} (${atual.url})`, ip);
+      return ir(res, '/sistemas?ok=removido');
+    }
+    if (ms[2] === 'testar') {
+      if (!atual.login) return tela({ erro: 'Este sistema não tem login automático.' });
+      const r = await varrer({ alvo: atual.url, base: atual.url, login: loginDe(atual), inseguro: !!atual.inseguro, soLogin: true }).catch(e => ({ sessao: { ok: false, detalhe: e.message } }));
+      db.auditar(s.u.login, 'login_testado', `${atual.nome}: ${r.sessao.ok ? 'ok' : 'falhou'}`, ip);
+      return tela(r.sessao.ok ? { aviso: `${atual.nome}: ${r.sessao.detalhe}` } : { erro: `${atual.nome}: ${r.sessao.detalhe}` });
+    }
+    // criar ou salvar
+    const url = urlSistema(f.get('url')); const nome = (f.get('nome') || '').trim().slice(0, 80);
+    const loginUrl = (f.get('loginUrl') || '').trim();
+    const rascunho = { ...atual, nome, url: f.get('url'), obs: f.get('obs'), inseguro: f.get('inseguro') === '1', login: loginUrl ? { url: loginUrl, usuario: f.get('loginUsuario') } : null };
+    const erro = m => tela({ erro: m }, atual ? rascunho : null, 400);
+    if (!nome) return erro('Dê um nome ao sistema.');
+    if (!url) return erro('Endereço inválido. Use algo como https://homologacao.empresa.com.br/motociclo');
+    if (db.sistemas.some(x => x.url === url && x.id !== atual?.id)) return erro('Já existe um sistema com esse endereço.');
+    let login = null;
+    if (loginUrl) {
+      const lu = urlSistema(loginUrl); const usuario = (f.get('loginUsuario') || '').trim().slice(0, 120);
+      const senha = f.get('loginSenha') || '';
+      if (!lu || new URL(lu).origin !== new URL(url).origin) return erro('A página de login precisa ser do mesmo endereço do sistema.');
+      if (!usuario) return erro('Informe o usuário de teste do login automático.');
+      if (!senha && !atual?.login) return erro('Informe a senha do usuário de teste.');
+      login = { url: lu, usuario, senha: senha ? db.cifrar(senha) : atual.login.senha };
+    }
+    const dados = { nome, url, obs: (f.get('obs') || '').trim().slice(0, 120), inseguro: f.get('inseguro') === '1', login };
+    if (atual) Object.assign(atual, dados);
+    else db.sistemas.push({ id: randomUUID(), ...dados, criadoPor: s.u.id, criadoEm: new Date().toISOString() });
+    await db.salvarSistemas();
+    db.auditar(s.u.login, atual ? 'sistema_alterado' : 'sistema_add', `${nome} (${url})${login ? ' com login automático' : ''}`, ip);
+    return ir(res, '/sistemas?ok=sistema');
+  }
+
+  // --- Atualizações pelo GitHub ---
+  if (caminho.startsWith('/atualizacoes')) {
+    const tela = (extra = {}, status = 200) => responder(res, status, P.telaAtualizacoes({ ...c, ...extra }, {
+      estado: atu.estado, config: atu.configuracao(), rodando: emAndamento.size, inicializador: atu.rodandoComInicializador(),
+    }));
+    if (caminho === '/atualizacoes' && !f) return tela();
+    if (caminho === '/atualizacoes/verificar' && f) { await atu.verificar(); return tela(); }
+    if (caminho === '/atualizacoes/config' && f) {
+      const repo = (f.get('repo') || '').trim(); const ramo = (f.get('ramo') || '').trim();
+      if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repo) || !/^[\w./-]{1,100}$/.test(ramo)) return tela({ erro: 'Repositório (dono/nome) ou ramo inválido.' }, 400);
+      const token = (f.get('token') || '').trim();
+      await atu.configurar({ repo, ramo, token: token === 'remover' ? '' : token || undefined });
+      db.auditar(s.u.login, 'atualizacao_config', `${repo}@${ramo}${token ? (token === 'remover' ? ' (token removido)' : ' (token novo)') : ''}`, ip);
+      await atu.verificar();
+      return tela({ aviso: 'Configuração salva.' });
+    }
+    if (caminho === '/atualizacoes/aplicar' && f) {
+      if (emAndamento.size) return tela({ erro: 'Há varreduras rodando. Espere terminar para atualizar.' }, 409);
+      let sha;
+      try { sha = await atu.aplicar(); } catch (e) { return tela({ erro: 'Não foi possível atualizar: ' + e.message }, 500); }
+      db.auditar(s.u.login, 'atualizacao_aplicada', `${atu.versaoAtual.commit?.slice(0, 7) || 'desenvolvimento'} → ${sha.slice(0, 7)}`, ip);
+      responder(res, 200, P.telaAtualizando(c, sha));
+      if (atu.rodandoComInicializador()) setTimeout(() => process.exit(REINICIAR), 300); // o iniciar.js sobe a versão nova
+      return;
+    }
+  }
+
+  if (caminho === '/usuarios') {
+    if (!f) return responder(res, 200, P.telaUsuarios(c, db.usuarios));
+    const login = (f.get('login') || '').trim().toLowerCase(); const nome = (f.get('nome') || '').trim().slice(0, 80);
+    const papel = f.get('papel') === 'admin' ? 'admin' : 'analista';
+    const erro = m => responder(res, 400, P.telaUsuarios({ ...c, erro: m }, db.usuarios));
+    if (!nome || !LOGIN_OK.test(login)) return erro('Preencha nome e um usuário com 3 a 40 letras, números, ponto, hífen ou sublinhado.');
+    if (db.usuarios.some(u => u.login === login)) return erro('Já existe um usuário com esse login.');
+    const senha = senhaProvisoria();
+    db.usuarios.push({ id: randomUUID(), nome, login, papel, ativo: true, trocarSenha: true, criadoEm: new Date().toISOString(), ...await db.hashSenha(senha) });
+    await db.salvarUsuarios(); db.auditar(s.u.login, 'usuario_criado', `${login} (${papel})`, ip);
+    return responder(res, 200, P.telaUsuarios(c, db.usuarios, { login, senha }));
+  }
+  const mu = /^\/usuarios\/([0-9a-f-]{36})\/(papel|senha|ativo)$/.exec(caminho);
+  if (mu && f) {
+    const alvo = db.usuarios.find(u => u.id === mu[1]);
+    if (!alvo || alvo.id === s.u.id) return ir(res, '/usuarios');
+    const outrosAdmins = db.usuarios.filter(u => u.papel === 'admin' && u.ativo && u.id !== alvo.id).length;
+    if (mu[2] === 'senha') {
+      const senha = senhaProvisoria();
+      Object.assign(alvo, await db.hashSenha(senha), { trocarSenha: true });
+      for (const [t, x] of sessoes) if (x.usuarioId === alvo.id) sessoes.delete(t);
+      await db.salvarUsuarios(); db.auditar(s.u.login, 'senha_redefinida', alvo.login, ip);
+      return responder(res, 200, P.telaUsuarios(c, db.usuarios, { login: alvo.login, senha }));
+    }
+    if (mu[2] === 'papel') {
+      if (alvo.papel === 'admin' && !outrosAdmins) return responder(res, 400, P.telaUsuarios({ ...c, erro: 'Precisa sobrar pelo menos um administrador ativo.' }, db.usuarios));
+      alvo.papel = alvo.papel === 'admin' ? 'analista' : 'admin';
+    }
+    if (mu[2] === 'ativo') {
+      if (alvo.ativo && alvo.papel === 'admin' && !outrosAdmins) return responder(res, 400, P.telaUsuarios({ ...c, erro: 'Precisa sobrar pelo menos um administrador ativo.' }, db.usuarios));
+      alvo.ativo = !alvo.ativo;
+    }
+    await db.salvarUsuarios(); db.auditar(s.u.login, 'usuario_alterado', `${alvo.login}: ${mu[2] === 'papel' ? 'papel ' + alvo.papel : alvo.ativo ? 'reativado' : 'desativado'}`, ip);
+    return ir(res, '/usuarios?ok=alterado');
+  }
+
+  if (caminho === '/auditoria' && !f) return responder(res, 200, P.telaAuditoria(c, await db.lerAuditoria()));
+
+  responder(res, 404, P.telaSimples(c, 'Não encontrado', 'Página não encontrada.'));
+}
+
+const tratar = (req, res) => rotear(req, res).catch(e => {
+  if (e.status !== 413) console.error(e);
+  if (!res.headersSent) responder(res, e.status || 500, e.status === 413 ? 'Formulário grande demais.' : 'Erro interno.');
+});
+const tls = db.config.https;
+let opcoesTls;
+try {
+  opcoesTls = tls && (tls.pfx ? { pfx: readFileSync(tls.pfx), passphrase: tls.senha } : { cert: readFileSync(tls.cert), key: readFileSync(tls.key) });
+} catch (e) {
+  console.error(`Não consegui ler o certificado HTTPS (${e.path || e.message}). Confira o campo "https" em ${join(db.DIR, 'config.json')}.`);
+  process.exit(1);
+}
+const servidor = tls ? https.createServer(opcoesTls, tratar) : http.createServer(tratar);
+setTimeout(atu.verificar, 5000); setInterval(atu.verificar, 30 * 60e3).unref();
+// Rodando pelo iniciar.js: se ele morrer, o canal fecha e o servidor sai junto (não fica preso na porta).
+process.on('disconnect', () => process.exit(0));
+servidor.headersTimeout = 20000; servidor.requestTimeout = 30000;
+servidor.listen(db.config.porta, db.config.host, () => {
+  console.log(`Sonda rodando em ${tls ? 'https' : 'http'}://${db.config.host === '0.0.0.0' ? 'IP-DO-SERVIDOR' : db.config.host}:${db.config.porta}`);
+  console.log(`Dados em ${db.DIR}${tls ? '' : '  (sem HTTPS: configure "https" no config.json para uso em rede)'}`);
+  if (tokenInstalacao) console.log(`\nPRIMEIRO ACESSO: abra o endereço acima e use o código de instalação: ${tokenInstalacao}\n(também salvo em ${ARQ_TOKEN})\n`);
+});
+
+// Ao desligar, marca o que estava rodando como interrompido para não ficar "rodando" para sempre.
+for (const sinal of ['SIGINT', 'SIGTERM']) process.on(sinal, async () => {
+  for (const [id, ctl] of emAndamento) { ctl.abort(); const v = db.varreduras.get(id); Object.assign(v, { situacao: 'interrompida', fim: new Date().toISOString() }); delete v.fase; await db.salvarVarredura(v); }
+  process.exit(0);
+});

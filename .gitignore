@@ -1,0 +1,7 @@
+dados/
+dist/
+windows/build/
+node_modules/
+versao.json
+*.log
+.impeccable/

@@ -1,0 +1,155 @@
+// Teste de ponta a ponta: sobe o sistema (pelo iniciar.js, como o serviço faz) numa pasta temporária,
+// com um GitHub de mentira, e usa como um navegador usaria.
+import assert from 'node:assert/strict';
+import http from 'node:http';
+import { spawn } from 'node:child_process';
+import { mkdtemp, writeFile, readFile, rm, readdir } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { gzipSync } from 'node:zlib';
+import { criarSite } from './site-vulneravel.js';
+
+const RAIZ = join(import.meta.dirname, '..');
+const dados = await mkdtemp(join(tmpdir(), 'sonda-teste-'));
+const PORTA = 18000 + Math.floor(Math.random() * 1000);
+await writeFile(join(dados, 'config.json'), JSON.stringify({ host: '127.0.0.1', porta: PORTA }));
+
+// --- GitHub de mentira: serve o último commit, a comparação e o pacote .tar.gz ---
+function tar(arquivos, pasta) {
+  const partes = [];
+  for (const [nome, dados] of Object.entries(arquivos)) {
+    const h = Buffer.alloc(512);
+    h.write(`${pasta}/${nome}`, 0); h.write('0000644\0', 100); h.write('0000000\0', 108); h.write('0000000\0', 116);
+    h.write(dados.length.toString(8).padStart(11, '0') + '\0', 124); h.write('00000000000\0', 136); h.write('        ', 148);
+    h[156] = 48; h.write('ustar\0', 257); h.write('00', 263);
+    h.write([...h].reduce((a, b) => a + b, 0).toString(8).padStart(6, '0') + '\0 ', 148);
+    partes.push(h, dados, Buffer.alloc((512 - dados.length % 512) % 512));
+  }
+  return gzipSync(Buffer.concat([...partes, Buffer.alloc(1024)]));
+}
+const ARQS = ['server.js', 'scanner.js', 'banco.js', 'paginas.js', 'atualizacao.js', 'estilo.css', 'package.json'];
+const codigo = Object.fromEntries(await Promise.all(ARQS.map(async f => [f, await readFile(join(RAIZ, f))])));
+const SHA_BOM = 'a'.repeat(40); const SHA_QUEBRADO = 'b'.repeat(40);
+let publicado = { sha: SHA_BOM, mensagem: 'Versão nova de teste', arquivos: codigo };
+const github = http.createServer((req, res) => {
+  const json = o => { res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify(o)); };
+  const commit = { sha: publicado.sha, commit: { message: publicado.mensagem + '\n\ndetalhes', committer: { date: '2026-12-08T12:00:00Z' } } };
+  if (req.url === '/repos/icekinggs/sonda/commits/main') return json(commit);
+  if (req.url.startsWith('/repos/icekinggs/sonda/compare/')) return json({ commits: [commit] });
+  if (req.url === `/repos/icekinggs/sonda/tarball/${publicado.sha}`) { res.writeHead(200); return res.end(tar(publicado.arquivos, 'icekinggs-sonda-' + publicado.sha.slice(0, 7))); }
+  res.writeHead(404); res.end();
+});
+await new Promise(r => github.listen(0, '127.0.0.1', r));
+
+const proc = spawn(process.execPath, [join(RAIZ, 'iniciar.js'), '--dados', dados], {
+  stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, SONDA_API_GITHUB: `http://127.0.0.1:${github.address().port}` },
+});
+let saida = ''; proc.stdout.on('data', d => saida += d); proc.stderr.on('data', d => saida += d);
+const site = await criarSite();
+const BASE = `http://127.0.0.1:${PORTA}`;
+const esperar = async (cond, ms = 30000) => { const fim = Date.now() + ms; while (Date.now() < fim) { try { if (await cond()) return true; } catch { /* ainda subindo */ } await new Promise(r => setTimeout(r, 300)); } return false; };
+assert.ok(await esperar(() => saida.includes('rodando')), 'servidor sobe pelo iniciar.js');
+
+// Navegador mínimo: guarda cookie, não segue redirecionamento.
+function navegador() {
+  let cookie = '';
+  const ir = async (caminho, form) => {
+    const r = await fetch(BASE + caminho, { method: form ? 'POST' : 'GET', body: form && new URLSearchParams(form), headers: { cookie }, redirect: 'manual' });
+    const sc = r.headers.get('set-cookie'); if (sc) cookie = sc.split(';')[0];
+    return { status: r.status, local: r.headers.get('location'), html: await r.text() };
+  };
+  ir.csrf = async () => /name="csrf" value="([a-f0-9]+)"/.exec((await ir('/')).html)?.[1];
+  return ir;
+}
+
+try {
+  const admin = navegador();
+  assert.equal((await admin('/')).local, '/instalar', 'sem usuários, tudo leva à instalação');
+  const token = (await readFile(join(dados, 'codigo-instalacao.txt'), 'utf8')).trim();
+  const inst = { nome: 'Admin Teste', login: 'admin', senha: 'senha-muito-forte-1', senha2: 'senha-muito-forte-1' };
+  assert.equal((await admin('/instalar', { ...inst, token: 'errado' })).status, 400, 'código errado é recusado');
+  assert.equal((await admin('/instalar', { ...inst, token })).local, '/login?ok=instalado');
+  assert.equal((await admin('/instalar')).local, '/login', 'instalação não pode ser refeita');
+
+  assert.equal((await admin('/login', { login: 'admin', senha: 'errada' })).status, 401);
+  assert.equal((await admin('/login', { login: 'ADMIN', senha: inst.senha })).status, 303, 'login sem diferenciar maiúsculas');
+  let csrf = await admin.csrf();
+  assert.ok(csrf);
+  assert.equal((await admin('/sistemas', { nome: 'x', url: 'http://127.0.0.1/' })).status, 403, 'POST sem CSRF é recusado');
+
+  // Sistemas
+  assert.match((await admin('/sistemas', { csrf, nome: 'Ruim', url: 'ftp://x' })).html, /Endereço inválido/);
+  assert.match((await admin('/sistemas', { csrf, nome: 'App', url: site.url + 'app', loginUrl: 'http://outro.com/login', loginUsuario: 'teste', loginSenha: 'x' })).html, /mesmo endereço/);
+  await admin('/sistemas', { csrf, nome: 'App de teste', url: site.url + 'app/?x=1', loginUrl: site.url + 'app/login', loginUsuario: 'teste', loginSenha: 'segredo123' });
+  const telaSis = (await admin('/sistemas')).html;
+  assert.ok(telaSis.includes(`<code>${site.url}app</code>`), 'endereço normalizado (sem barra final nem ?query)');
+  assert.ok(!(await readFile(join(dados, 'sistemas.json'), 'utf8')).includes('segredo123'), 'senha do login fica cifrada');
+  const idSis = /action="\/sistemas\/([0-9a-f-]{36})\/testar"/.exec(telaSis)[1];
+  assert.match((await admin(`/sistemas/${idSis}/testar`, { csrf })).html, /Entrou como teste/, 'botão testar login');
+  await admin(`/sistemas/${idSis}`, { csrf, nome: 'App de teste', url: site.url + 'app', loginUrl: site.url + 'app/login', loginUsuario: 'teste', loginSenha: '' });
+  assert.match((await admin(`/sistemas/${idSis}/testar`, { csrf })).html, /Entrou como teste/, 'editar sem digitar a senha mantém a senha salva');
+
+  assert.match((await admin('/varreduras', { csrf, sistema: idSis, caminho: '../fora' })).html, /dentro do endereço/, 'caminho não sai do sistema');
+  const novo = await admin('/usuarios', { csrf, nome: 'Ana Analista', login: 'ana', papel: 'analista' });
+  const senhaAna = /<code class="grande">([^<]+)</.exec(novo.html)?.[1];
+  assert.ok(senhaAna, 'mostra a senha provisória');
+
+  const r = await admin('/varreduras', { csrf, sistema: idSis, caminho: '/painel', max: '30' });
+  assert.match(r.local || '', /^\/varreduras\/[0-9a-f-]{36}$/, 'inicia varredura: ' + r.html.slice(0, 200));
+  assert.ok(await esperar(async () => !/class="progresso"/.test((await admin(r.local)).html)), 'varredura termina');
+  const rel = (await admin(r.local)).html;
+  assert.match(rel, /Login automático: Entrou como teste/);
+  for (const t of ['Possível SQL Injection', 'App de teste']) assert.ok(rel.includes(t), 'relatório tem ' + t);
+  assert.ok(!site.visitados.includes('/busca'), 'não sai do caminho do sistema');
+  assert.match((await admin(r.local + '/imprimir')).html, /class="impressao"/);
+  assert.equal(JSON.parse((await admin(r.local + '.json')).html).situacao, 'concluída');
+
+  const ana = navegador();
+  await ana('/login', { login: 'ana', senha: senhaAna });
+  assert.equal((await ana('/')).local, '/conta', 'senha provisória obriga a trocar');
+  const csrfAna = /name="csrf" value="([a-f0-9]+)"/.exec((await ana('/conta')).html)[1];
+  assert.equal((await ana('/conta', { csrf: csrfAna, atual: senhaAna, senha: 'nova-senha-da-ana', senha2: 'nova-senha-da-ana' })).local, '/?ok=senha');
+  for (const p of ['/usuarios', '/sistemas', '/atualizacoes']) assert.equal((await ana(p)).status, 403, 'analista não acessa ' + p);
+  assert.ok(!(await ana(r.local)).html.includes('/excluir'), 'analista não exclui varredura');
+  assert.ok(!(await ana('/')).html.includes('Nova versão'), 'analista não vê aviso de atualização');
+
+  const idAna = /action="\/usuarios\/([0-9a-f-]{36})\/ativo"/.exec((await admin('/usuarios')).html)[1];
+  await admin(`/usuarios/${idAna}/ativo`, { csrf });
+  assert.equal((await ana('/')).local, '/login', 'desativar derruba a sessão na hora');
+
+  const aud = (await admin('/auditoria')).html;
+  for (const t of ['Instalou o sistema', 'Iniciou varredura', 'Login recusado', 'Criou usuário', 'Cadastrou sistema', 'Testou login de sistema']) assert.ok(aud.includes(t), 'auditoria registra ' + t);
+  await admin(r.local + '/excluir', { csrf });
+  assert.equal((await admin(r.local)).status, 404, 'admin exclui varredura');
+
+  // --- Atualização com um clique ---
+  const telaAtu = (await admin('/atualizacoes/verificar', { csrf })).html;
+  assert.ok(telaAtu.includes('Versão nova de teste') && telaAtu.includes('Atualizar agora'), 'mostra a versão nova');
+  assert.match((await admin('/')).html, /Nova versão disponível/, 'aviso para o admin em todas as páginas');
+  assert.match((await admin('/atualizacoes/aplicar', { csrf })).html, /Atualizando/);
+  const rodape = sha => esperar(async () => (await fetch(BASE + '/login')).ok && (await (await fetch(BASE + '/login')).text()).includes('versão ' + sha.slice(0, 7)));
+  assert.ok(await rodape(SHA_BOM), 'reiniciou já na versão nova');
+  assert.ok(existsSync(join(dados, 'versoes', SHA_BOM, 'server.js')), 'versão nova fica na pasta de dados');
+  const entrar = async () => { await admin('/login', { login: 'admin', senha: inst.senha }); csrf = await admin.csrf(); };
+  await entrar();
+  assert.match((await admin('/atualizacoes/verificar', { csrf })).html, /Está na versão mais nova/);
+  assert.ok((await admin('/sistemas')).html.includes('App de teste'), 'dados continuam depois de atualizar');
+
+  // Versão quebrada: não sobe, e o inicializador volta sozinho para a anterior.
+  publicado = { sha: SHA_QUEBRADO, mensagem: 'Versão com defeito', arquivos: { ...codigo, 'server.js': Buffer.from("throw new Error('defeito de teste');\n") } };
+  await admin('/atualizacoes/verificar', { csrf });
+  await admin('/atualizacoes/aplicar', { csrf });
+  assert.ok(await esperar(() => existsSync(join(dados, 'atualizacao-falhou.json')), 40000), 'percebe que a versão nova não sobe');
+  assert.ok(await rodape(SHA_BOM), 'voltou para a versão anterior');
+  await entrar();
+  assert.match((await admin('/atualizacoes')).html, /não conseguiu subir/, 'avisa o admin que voltou');
+  assert.deepEqual((await readdir(join(dados, 'versoes'))).sort(), [SHA_BOM, SHA_QUEBRADO]);
+  console.log('ok: sistema completo funcionando (inclui login automático e atualização)');
+} catch (e) {
+  console.error(saida.slice(-3000)); throw e;
+} finally {
+  proc.kill(); site.fechar(); github.close();
+  await new Promise(r => setTimeout(r, 500));
+  await rm(dados, { recursive: true, force: true });
+}
