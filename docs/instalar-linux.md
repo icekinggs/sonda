@@ -217,6 +217,7 @@ Os dados continuam em `/var/lib/sonda`. Se não for reinstalar, apague a pasta t
 | O que acontece | O que fazer |
 |---|---|
 | `Precisa do Node.js 20.11 ou mais novo` | Instale o Node.js como no [passo 1](#1-instalar-o-que-a-sonda-usa) e rode o instalador de novo. |
+| `Permission denied` ao rodar `./instalar-linux.sh` | Clones feitos antes da versão 1.6.1 baixaram o instalador sem permissão de execução. Rode `git pull` ou use `sudo bash ./instalar-linux.sh`. |
 | `Este instalador precisa de systemd` | A Sonda precisa de um Linux com systemd. Contêineres sem systemd não servem. |
 | A página não abre | Rode `sudo systemctl status sonda`. Se o serviço tiver parado, veja o motivo com `journalctl -u sonda -n 50`. |
 | Abre no servidor, mas não abre nos outros computadores | Veja o [passo 3](#3-liberar-a-porta-no-firewall). |
