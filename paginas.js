@@ -726,49 +726,75 @@ export function telaSistemaForm(c, s = {}) {
 }
 
 // ---------- 10 Usuários ----------
-export const telaUsuarios = (c, lista, senhaNova) => layout('Usuários', `${cabecalho('Usuários', { sub: 'Quem pode entrar na Sonda e o que cada pessoa pode fazer.' })}${avisos(c)}
+export function telaUsuarios(c, lista, senhaNova) {
+  const ativos = lista.filter(u => u.ativo);
+  const resumo = [
+    [lista.length, lista.length === 1 ? 'pessoa' : 'pessoas'],
+    [ativos.filter(u => u.papel === 'admin').length, 'administradores'],
+    [ativos.filter(u => u.trocarSenha).length, 'aguardando 1º acesso'],
+    [lista.filter(u => !u.ativo).length, 'desativadas'],
+  ];
+  // Quem está ativo primeiro; você no topo.
+  const ordenada = [...lista].sort((a, b) => (b.id === c.u.id) - (a.id === c.u.id) || b.ativo - a.ativo || a.nome.localeCompare(b.nome, 'pt-BR'));
+  const linha = u => {
+    const eu = u.id === c.u.id;
+    const situacao = !u.ativo ? '<span class="selo">desativado</span>' : u.trocarSenha ? `<span class="selo selo--aviso">${ic('relogio')}aguardando 1º acesso</span>` : '<span class="selo selo--sucesso">ativo</span>';
+    // Ações num menu: a tabela não estoura na largura e "Desativar" fica separado, com o aviso junto.
+    const itemMenu = (acao, texto, classe = 'botao botao--fantasma botao--pequeno') => formBotao(c, acao, texto, classe);
+    const acoes = eu ? `<a class="botao botao--secundario botao--pequeno" href="/conta">${ic('cadeado')}Minha senha</a>`
+      : !u.ativo ? formBotao(c, `/usuarios/${u.id}/ativo`, 'Reativar')
+        : `<details class="confirmar menu-acoes"><summary class="botao botao--secundario botao--pequeno" aria-label="Ações para ${esc(u.nome)}">Ações${ic('baixo', 'icone--14')}</summary>
+<div class="confirmar-caixa menu-acoes-caixa" role="menu">
+  ${itemMenu(`/usuarios/${u.id}/papel`, `${ic('usuarios')}${u.papel === 'admin' ? 'Tornar analista' : 'Tornar administrador'}`)}
+  ${itemMenu(`/usuarios/${u.id}/senha`, `${ic('cadeado')}Redefinir senha`)}
+  <hr>
+  <p><strong>Desativar ${esc(u.nome)}?</strong> A pessoa sai na hora e não consegue mais entrar. O histórico continua na auditoria.</p>
+  ${itemMenu(`/usuarios/${u.id}/ativo`, 'Desativar', 'botao botao--perigo-cheio botao--pequeno')}
+</div></details>`;
+    return `<tr${eu ? ' class="linha-propria"' : u.ativo ? '' : ' class="linha-inativa"'}>
+  <td class="celula-topo"><div class="celula-linha"><span class="avatar" aria-hidden="true">${esc(iniciais(u.nome))}</span><div class="celula-principal"><div class="celula-linha"><span class="nome sem-quebra">${esc(u.nome)}</span>${eu ? '<span class="selo selo--marca">você</span>' : ''}</div><span class="endereco">${esc(u.login)}</span></div></div></td>
+  <td data-rotulo="Papel">${u.papel === 'admin' ? `<span class="papel papel--admin">${ic('cadeado', 'icone--14')}Administrador</span>` : '<span class="papel">Analista</span>'}</td>
+  <td data-rotulo="Situação">${situacao}</td>
+  <td data-rotulo="Último acesso" class="sem-quebra">${u.ultimoAcesso ? quando(u.ultimoAcesso) : '<span class="texto-3">nunca entrou</span>'}</td>
+  <td class="acoes-linha"><div class="acoes">${acoes}</div></td>
+</tr>`;
+  };
+  return layout('Usuários', `${cabecalho('Usuários', { sub: 'Quem pode entrar na Sonda e o que cada pessoa pode fazer.' })}${avisos(c)}
 ${senhaNova ? `<section class="senha-provisoria" role="status" aria-labelledby="t-senha">
   <p class="senha-provisoria-topo" id="t-senha">${ic('cadeado')}Senha provisória de ${esc(senhaNova.login)}</p>
   <div class="senha-valor-linha"><code class="senha-valor" tabindex="0" aria-label="Senha provisória: ${esc(senhaNova.senha)}">${esc(senhaNova.senha)}</code><span class="pequeno texto-2">Um clique seleciona tudo. Copie com Ctrl+C.</span></div>
   <p>Passe para a pessoa por um canal seguro. Esta senha <strong>não aparece de novo</strong> e será trocada no primeiro acesso.</p>
 </section>` : ''}
-<section aria-labelledby="t-lista">
-  <div class="secao-cabecalho"><h2 class="secao-titulo" id="t-lista">Pessoas <span class="contagem">${lista.length}</span></h2></div>
-  <div class="tabela-envoltorio"><table class="tabela tabela--lista">
-    <thead><tr><th scope="col">Nome</th><th scope="col">Papel</th><th scope="col">Situação</th><th scope="col">Último acesso</th><th scope="col"><span class="visualmente-oculto">Ações</span></th></tr></thead>
-    <tbody>${lista.map(u => {
-    const eu = u.id === c.u.id;
-    const situacao = !u.ativo ? '<span class="selo">desativado</span>' : u.trocarSenha ? `<span class="selo selo--aviso">${ic('relogio')}aguardando 1º acesso</span>` : '<span class="selo selo--sucesso">ativo</span>';
-    const acoes = eu ? '<span class="texto-3 pequeno">Sem ações na própria conta</span>' : !u.ativo ? formBotao(c, `/usuarios/${u.id}/ativo`, 'Reativar')
-      : formBotao(c, `/usuarios/${u.id}/papel`, u.papel === 'admin' ? 'Tornar analista' : 'Tornar admin') + formBotao(c, `/usuarios/${u.id}/senha`, 'Redefinir senha')
-      + confirmar(c, `/usuarios/${u.id}/ativo`, 'Desativar', `<strong>Desativar ${esc(u.nome)}?</strong> A pessoa sai na hora e não consegue mais entrar. O histórico dela continua na auditoria.`, 'Desativar');
-    return `<tr${eu ? ' class="linha-propria"' : ''}>
-  <td class="celula-topo"><div class="celula-linha"><span class="avatar" aria-hidden="true">${esc(iniciais(u.nome))}</span><div class="celula-principal"><div class="celula-linha"><span class="nome sem-quebra">${esc(u.nome)}</span>${eu ? '<span class="selo selo--marca">você</span>' : ''}</div><span class="endereco">${esc(u.login)}</span></div></div></td>
-  <td data-rotulo="Papel">${PAPEIS[u.papel]}</td>
-  <td data-rotulo="Situação">${situacao}</td>
-  <td data-rotulo="Último acesso">${u.ultimoAcesso ? quando(u.ultimoAcesso) : '<span class="texto-3">nunca entrou</span>'}</td>
-  <td class="acoes-linha"><div class="acoes">${acoes}</div></td>
-</tr>`;
-  }).join('')}</tbody>
-  </table></div>
-</section>
-<div class="grade-lateral secao">
-  <section class="painel" aria-labelledby="t-criar">
-    <form class="painel-corpo formulario formulario--compacto" method="post" action="/usuarios">${campoCsrf(c)}
-      <h2 class="secao-titulo" id="t-criar">Criar usuário</h2>
-      ${campo('campo-nome', 'Nome', `<input class="entrada" name="nome" type="text" maxlength="80" autocomplete="off" placeholder="Ex.: Rafael Lima" required value="${esc(c.nome)}">`)}
-      ${campo('campo-usuario', 'Usuário', `<input class="entrada entrada--mono" name="login" type="text" pattern="[a-zA-Z0-9._-]{3,40}" autocomplete="off" placeholder="rafael.lima" required autocapitalize="none" spellcheck="false" value="${esc(c.login)}">`)}
-      <fieldset class="campo">
-        <legend class="campo-rotulo">Papel</legend>
-        <label class="caixa-selecao"><input type="radio" name="papel" value="analista" checked><span class="caixa-selecao-texto">Analista</span><span class="campo-dica">Inicia varreduras nos sistemas cadastrados e lê os relatórios.</span></label>
-        <label class="caixa-selecao mt-2"><input type="radio" name="papel" value="admin"><span class="caixa-selecao-texto">Administrador</span><span class="campo-dica">Tudo do analista, mais: cadastra sistemas e usuários, vê a auditoria e aplica atualizações.</span></label>
-      </fieldset>
-      <button class="botao botao--primario botao--bloco" type="submit">${ic('mais')}Criar usuário</button>
-      <p class="campo-dica">A Sonda gera uma senha provisória, mostrada uma única vez.</p>
-    </form>
+<div class="usuarios">
+  <section class="usuarios-lista" aria-labelledby="t-lista">
+    <h2 class="visualmente-oculto" id="t-lista">Pessoas</h2>
+    <dl class="usuarios-resumo">${resumo.map(([n, r]) => `<div class="usuarios-resumo-item${n ? '' : ' usuarios-resumo-item--zero'}"><dt>${r}</dt><dd>${n}</dd></div>`).join('')}</dl>
+    <div class="tabela-envoltorio"><table class="tabela tabela--lista">
+      <thead><tr><th scope="col">Nome</th><th scope="col">Papel</th><th scope="col">Situação</th><th scope="col">Último acesso</th><th scope="col"><span class="visualmente-oculto">Ações</span></th></tr></thead>
+      <tbody>${ordenada.map(linha).join('')}</tbody>
+    </table></div>
+    ${lista.length === 1 ? `<p class="usuarios-sozinho">${ic('usuarios')}<span>Só você tem acesso por enquanto. Crie contas para quem vai rodar varreduras: cada pessoa entra com o próprio usuário, e tudo fica registrado na auditoria.</span></p>` : ''}
   </section>
-  <aside class="prosa pequeno"><h2 class="lado-titulo">Depois de criar</h2><p>A Sonda mostra uma senha provisória uma única vez. A pessoa entra com ela e é obrigada a criar a própria senha antes de usar o sistema.</p><p>Para tirar o acesso de alguém, desative em vez de apagar: o histórico continua na auditoria.</p></aside>
+  <aside class="usuarios-lado">
+    <section class="painel usuarios-novo" aria-labelledby="t-criar">
+      <form class="painel-corpo formulario formulario--compacto" method="post" action="/usuarios">${campoCsrf(c)}
+        <h2 class="secao-titulo" id="t-criar">Novo usuário</h2>
+        ${campo('campo-nome', 'Nome', `<input class="entrada" name="nome" type="text" maxlength="80" autocomplete="off" placeholder="Ex.: Rafael Lima" required value="${esc(c.nome)}">`)}
+        ${campo('campo-usuario', 'Usuário', `<input class="entrada entrada--mono" name="login" type="text" pattern="[a-zA-Z0-9._-]{3,40}" autocomplete="off" placeholder="rafael.lima" required autocapitalize="none" spellcheck="false" value="${esc(c.login)}">`, { dica: 'Letras, números, ponto, hífen ou sublinhado.' })}
+        <fieldset class="campo">
+          <legend class="campo-rotulo">Papel</legend>
+          <div class="papel-opcoes">
+            <label class="papel-opcao"><input type="radio" name="papel" value="analista" checked><span class="papel-opcao-nome">Analista</span><span class="papel-opcao-texto">Roda varreduras e lê os relatórios.</span></label>
+            <label class="papel-opcao"><input type="radio" name="papel" value="admin"><span class="papel-opcao-nome">Administrador</span><span class="papel-opcao-texto">Também cadastra sistemas e usuários, vê a auditoria e atualiza.</span></label>
+          </div>
+        </fieldset>
+        <button class="botao botao--primario botao--bloco" type="submit">${ic('mais')}Criar usuário</button>
+      </form>
+      <div class="painel-rodape usuarios-novo-nota">${ic('info', 'icone--14')}<span>A Sonda gera uma senha provisória, mostrada uma única vez. A pessoa troca no primeiro acesso. Para tirar o acesso, desative: o histórico continua na auditoria.</span></div>
+    </section>
+  </aside>
 </div>`, c, { ativo: 'usuarios' });
+}
 
 // ---------- 11 Auditoria ----------
 export function telaAuditoria(c, registros, { filtro = {}, usuarios = [] } = {}) {

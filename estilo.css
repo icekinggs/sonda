@@ -2461,3 +2461,55 @@ a.regua-item:hover { transform: translateY(-2px); }
 .filtro { transition: background-color var(--transicao), border-color var(--transicao), color var(--transicao); }
 
 @media print { *, *::before, *::after { animation: none !important; transition: none !important; } }
+
+/* ==========================================================================
+   Tela de usuários: lista à esquerda, cadastro fixo à direita
+   ========================================================================== */
+.conteudo:focus, .conteudo:focus-visible { outline: none; } /* alvo do "pular para o conteúdo", não precisa de anel */
+.usuarios { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: var(--e-8); align-items: start; }
+.usuarios-lista { display: grid; gap: var(--e-5); min-width: 0; }
+.usuarios-resumo { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 0; border: var(--linha); border-radius: var(--r-3); background: var(--superficie); }
+.usuarios-resumo-item { display: flex; flex-direction: column-reverse; gap: 2px; padding: var(--e-4) var(--e-5); }
+.usuarios-resumo-item + .usuarios-resumo-item { border-left: var(--linha); }
+.usuarios-resumo-item dt { font-size: var(--t-13); color: var(--texto-3); }
+.usuarios-resumo-item dd { margin: 0; font-size: 26px; line-height: 1.1; font-weight: var(--peso-semi, 600); color: var(--texto); font-variant-numeric: tabular-nums; }
+.usuarios-resumo-item--zero dd { color: var(--texto-3); font-weight: 400; }
+.usuarios-sozinho { display: flex; gap: 10px; align-items: flex-start; margin: 0; padding: var(--e-4) var(--e-5); border: 1px dashed var(--borda-forte); border-radius: var(--r-3); color: var(--texto-2); font-size: var(--t-13); line-height: 1.5; }
+.usuarios-sozinho .icone { flex: none; margin-top: 2px; color: var(--texto-3); }
+.usuarios-lado { position: sticky; top: var(--e-6); }
+.usuarios-novo-nota { display: flex; gap: 8px; align-items: flex-start; font-size: var(--t-13); color: var(--texto-2); line-height: 1.5; }
+.usuarios-novo-nota .icone { flex: none; margin-top: 3px; color: var(--texto-3); }
+.papel { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.papel--admin { color: var(--marca-texto); font-weight: var(--peso-medio); }
+.linha-inativa td { color: var(--texto-3); }
+.linha-inativa .avatar { opacity: .5; }
+.papel-opcoes { display: grid; gap: 8px; }
+.papel-opcao { display: grid; grid-template-columns: 16px minmax(0, 1fr); gap: 2px 10px; padding: 10px 12px; border: var(--linha); border-radius: var(--r-2); cursor: pointer; transition: border-color var(--transicao), background-color var(--transicao), box-shadow var(--transicao); }
+.papel-opcao:hover { background: var(--fundo-sutil); }
+.papel-opcao:has(input:checked) { border-color: var(--marca); background: var(--marca-suave); box-shadow: inset 0 0 0 1px var(--marca); }
+.papel-opcao:has(input:focus-visible) { box-shadow: var(--anel-foco); }
+.papel-opcao input { grid-row: span 2; margin: 3px 0 0; accent-color: var(--marca); }
+.papel-opcao-nome { font-weight: var(--peso-medio); color: var(--texto); }
+.papel-opcao-texto { font-size: var(--t-13); color: var(--texto-2); line-height: 1.45; }
+@media (max-width: 1100px) {
+  .usuarios { grid-template-columns: minmax(0, 1fr); }
+  .usuarios-lado { position: static; max-width: 520px; }
+}
+@media (max-width: 640px) {
+  .usuarios-resumo { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .usuarios-resumo-item:nth-child(3) { border-left: 0; }
+  .usuarios-resumo-item:nth-child(n+3) { border-top: var(--linha); }
+}
+body:not(.estatica) .usuarios-resumo-item dd { animation: estalar .55s var(--mola) .2s both; transform-origin: left bottom; }
+body:not(.estatica) .usuarios-lado { animation: surgir .5s var(--sai) .12s both; }
+.menu-acoes > summary .icone { transition: transform var(--transicao); }
+.menu-acoes[open] > summary .icone { transform: rotate(180deg); }
+.menu-acoes-caixa { width: 260px; gap: 2px; padding: var(--e-2); }
+.menu-acoes-caixa form, .menu-acoes-caixa .botao { width: 100%; }
+.menu-acoes-caixa .botao--fantasma { justify-content: flex-start; }
+.menu-acoes-caixa hr { margin: var(--e-2) 0; border: 0; border-top: var(--linha); }
+.menu-acoes-caixa p { padding: 0 var(--e-2) var(--e-2); line-height: 1.45; }
+.usuarios .tabela td:first-child { min-width: 200px; }
+/* Caixa aberta dentro de tabela: não é cortada pela rolagem nem fica por baixo das linhas seguintes */
+.tabela-envoltorio:has(details[open]) { overflow: visible; }
+.tabela tbody tr:has(details[open]) { position: relative; z-index: 20; }
