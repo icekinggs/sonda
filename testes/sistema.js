@@ -102,7 +102,10 @@ try {
   assert.ok(!(await readFile(join(dados, 'sistemas.json'), 'utf8')).includes('segredo123'), 'senha do login fica cifrada');
   const idSis = /action="\/sistemas\/([0-9a-f-]{36})\/testar"/.exec(telaSis)[1];
   assert.match((await admin(`/sistemas/${idSis}/testar`, { csrf })).html, /Entrou como teste/, 'botão testar login');
-  await admin(`/sistemas/${idSis}`, { csrf, nome: 'App de teste', url: site.url + 'app', loginUrl: site.url + 'app/login', loginUsuario: 'teste', loginSenha: '' });
+  assert.match((await admin(`/sistemas/${idSis}`, { csrf, nome: 'App de teste', url: site.url + 'app', loginUrl: site.url + 'app/login', loginUsuario: 'teste', loginSenha: '', login2Usuario: 'comum' })).html, /senha do segundo usuário/);
+  await admin(`/sistemas/${idSis}`, { csrf, nome: 'App de teste', url: site.url + 'app', loginUrl: site.url + 'app/login', loginUsuario: 'teste', loginSenha: '', login2Usuario: 'comum', login2Senha: 'comum123' });
+  assert.ok(!(await readFile(join(dados, 'sistemas.json'), 'utf8')).includes('comum123'), 'senha do usuário comum fica cifrada');
+  assert.match((await admin(`/sistemas/${idSis}/testar`, { csrf })).html, /Usuário comum: Entrou como comum/, 'testar login confere os dois usuários');
   assert.match((await admin(`/sistemas/${idSis}/testar`, { csrf })).html, /Entrou como teste/, 'editar sem digitar a senha mantém a senha salva');
 
   assert.match((await admin('/varreduras', { csrf, sistema: idSis, caminho: '../fora' })).html, /dentro do endereço/, 'caminho não sai do sistema');
@@ -114,6 +117,9 @@ try {
   assert.match(r.local || '', /^\/varreduras\/[0-9a-f-]{36}$/, 'inicia varredura: ' + r.html.slice(0, 200));
   assert.ok(await esperar(async () => !/class="atualizacao-viva/.test((await admin(r.local)).html)), 'varredura termina');
   const rel = (await admin(r.local)).html;
+  assert.ok(rel.includes('Usuário comum abre página restrita') && rel.includes('/app/admin'), 'relatório mostra o controle de acesso quebrado');
+  assert.ok(rel.includes('Página da área logada abre sem login'), 'relatório mostra página logada aberta sem login');
+  assert.ok(rel.includes('Controle de acesso testado também com o usuário comum'), 'faixa de login fala do usuário comum');
   assert.ok(rel.includes('Login automático:</strong> Entrou como teste'), 'relatório mostra o login');
   for (const t of ['Possível SQL Injection', 'App de teste']) assert.ok(rel.includes(t), 'relatório tem ' + t);
   assert.ok(!site.visitados.includes('/busca'), 'não sai do caminho do sistema');

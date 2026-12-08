@@ -126,6 +126,7 @@ const dentroDoSistema = (url, base) => {
   return u.origin === b.origin && (u.pathname === b.pathname || u.pathname.startsWith(b.pathname.replace(/\/$/, '') + '/'));
 };
 const loginDe = s => s.login && { url: s.login.url, usuario: s.login.usuario, senha: db.decifrar(s.login.senha) };
+const loginDe2 = s => s.login && s.login2 && { usuario: s.login2.usuario, senha: db.decifrar(s.login2.senha) };
 
 // ---------- Avisos ----------
 const NOME_CANAL = { email: 'E-mail', teams: 'Teams', telegram: 'Telegram' };
@@ -231,7 +232,7 @@ function iniciarVarredura(c, f, ip, agendada = false) {
   db.auditar(c.u.login, 'varredura_iniciada', `${sis.nome}: ${alvo}${v.logado ? ' (com login)' : ''}`, ip);
   const max = Math.min(Math.max(parseInt(f.get('max'), 10) || 80, 1), 500);
   varrer({
-    alvo, base: sis.url, login: usarLogin ? loginDe(sis) : null,
+    alvo, base: sis.url, login: usarLogin ? loginDe(sis) : null, login2: usarLogin ? loginDe2(sis) : null,
     cabecalhos, maxPaginas: max, testarPost: f.get('post') === '1', testarForca: f.get('forca') === '1', inseguro: !!sis.inseguro, sinal: controle.signal,
     aoProgredir: (fase, achados) => { v.fase = fase; v.achados = achados; },
   }).then(r => Object.assign(v, r, { situacao: 'concluída' }),
@@ -435,8 +436,12 @@ async function rotear(req, res) {
     if (ms[2] === 'testar') {
       if (!atual.login) return tela({ erro: 'Este sistema não tem login automático.' });
       const r = await varrer({ alvo: atual.url, base: atual.url, login: loginDe(atual), inseguro: !!atual.inseguro, soLogin: true }).catch(e => ({ sessao: { ok: false, detalhe: e.message } }));
-      db.auditar(s.u.login, 'login_testado', `${atual.nome}: ${r.sessao.ok ? 'ok' : 'falhou'}`, ip);
-      return tela(r.sessao.ok ? { aviso: `${atual.nome}: ${r.sessao.detalhe}` } : { erro: `${atual.nome}: ${r.sessao.detalhe}` });
+      let r2 = null;
+      if (r.sessao.ok && atual.login2) r2 = await varrer({ alvo: atual.url, base: atual.url, login: { url: atual.login.url, ...loginDe2(atual) }, inseguro: !!atual.inseguro, soLogin: true }).catch(e => ({ sessao: { ok: false, detalhe: e.message } }));
+      db.auditar(s.u.login, 'login_testado', `${atual.nome}: ${r.sessao.ok ? 'ok' : 'falhou'}${r2 ? `; usuário comum: ${r2.sessao.ok ? 'ok' : 'falhou'}` : ''}`, ip);
+      if (!r.sessao.ok) return tela({ erro: `${atual.nome}: ${r.sessao.detalhe}` });
+      if (r2 && !r2.sessao.ok) return tela({ erro: `${atual.nome}: o usuário principal entrou, mas o usuário comum não: ${r2.sessao.detalhe}` });
+      return tela({ aviso: `${atual.nome}: ${r.sessao.detalhe}${r2 ? ` Usuário comum: ${r2.sessao.detalhe}` : ''}` });
     }
     // criar ou salvar
     const url = urlSistema(f.get('url')); const nome = (f.get('nome') || '').trim().slice(0, 80);
@@ -444,7 +449,7 @@ async function rotear(req, res) {
     const freq = f.get('agendaFreq') || '';
     const diaAgenda = freq === 'semanal' ? Number(f.get('agendaDiaSemana')) : freq === 'mensal' ? Number(f.get('agendaDiaMes')) : undefined;
     const agendaForm = freq ? { freq, hora: f.get('agendaHora') || '', dia: diaAgenda, max: Number(f.get('agendaMax') || 80), post: f.get('agendaPost') === '1' } : null;
-    const rascunho = { ...atual, nome, url: f.get('url'), obs: f.get('obs'), inseguro: f.get('inseguro') === '1', login: loginUrl ? { url: loginUrl, usuario: f.get('loginUsuario') } : null, agenda: agendaForm };
+    const rascunho = { ...atual, nome, url: f.get('url'), obs: f.get('obs'), inseguro: f.get('inseguro') === '1', login: loginUrl ? { url: loginUrl, usuario: f.get('loginUsuario') } : null, login2: f.get('login2Usuario') ? { usuario: f.get('login2Usuario') } : null, agenda: agendaForm };
     const erro = m => responder(res, 400, P.telaSistemaForm({ ...c, erro: m }, rascunho));
     if (!nome) return erro('Dê um nome ao sistema.');
     if (!url) return erro('Endereço inválido. Use algo como https://homologacao.empresa.com.br/portal');
@@ -482,11 +487,20 @@ async function rotear(req, res) {
       if (!senha && !atual?.login) return erro('Informe a senha do usuário de teste.');
       login = { url: lu, usuario, senha: senha ? db.cifrar(senha) : atual.login.senha };
     }
-    const dados = { nome, url, obs: (f.get('obs') || '').trim().slice(0, 120), inseguro: f.get('inseguro') === '1', login, agenda, bloqueio };
+    let login2 = null;
+    const usuario2 = (f.get('login2Usuario') || '').trim().slice(0, 120); const senha2 = f.get('login2Senha') || '';
+    if (usuario2) {
+      if (!login) return erro('O segundo usuário usa a mesma página de login: preencha o login automático primeiro.');
+      if (usuario2.toLowerCase() === login.usuario.toLowerCase()) return erro('O segundo usuário precisa ser outro, com menos permissões que o principal.');
+      const senhaAntiga = atual?.login2?.usuario === usuario2 ? atual.login2.senha : null;
+      if (!senha2 && !senhaAntiga) return erro('Informe a senha do segundo usuário.');
+      login2 = { usuario: usuario2, senha: senha2 ? db.cifrar(senha2) : senhaAntiga };
+    }
+    const dados = { nome, url, obs: (f.get('obs') || '').trim().slice(0, 120), inseguro: f.get('inseguro') === '1', login, login2, agenda, bloqueio };
     if (atual) Object.assign(atual, dados);
     else db.sistemas.push({ id: randomUUID(), ...dados, criadoPor: s.u.id, criadoEm: new Date().toISOString() });
     await db.salvarSistemas();
-    db.auditar(s.u.login, atual ? 'sistema_alterado' : 'sistema_add', `${nome} (${url})${login ? ' com login automático' : ''}${agenda ? `, agendada ${P.descricaoAgenda(agenda)}` : ''}`, ip);
+    db.auditar(s.u.login, atual ? 'sistema_alterado' : 'sistema_add', `${nome} (${url})${login ? ' com login automático' : ''}${login2 ? ' e usuário comum' : ''}${agenda ? `, agendada ${P.descricaoAgenda(agenda)}` : ''}`, ip);
     return ir(res, '/sistemas?ok=sistema');
   }
 

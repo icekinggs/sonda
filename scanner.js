@@ -54,6 +54,8 @@ export const CATALOGO = {
 
   graphql_introspection: c('média', 'GraphQL com introspecção aberta', 'A API GraphQL entrega o esquema inteiro (todos os tipos, campos e operações) para qualquer um, revelando funções internas.', 'Desativar a introspecção em produção e exigir autenticação no endpoint.'),
   crlf_injection: c('média', 'Injeção de cabeçalho (CRLF)', 'Foi possível injetar uma quebra de linha no parâmetro e criar um cabeçalho de resposta novo. Permite envenenar cache e forjar cookies.', 'Rejeitar quebras de linha nos valores que vão para cabeçalhos de resposta.'),
+  sem_autenticacao: c('crítica', 'Página da área logada abre sem login', 'Uma página que deveria exigir login abre para qualquer pessoa, com o conteúdo da área logada. Basta saber o endereço.', 'Exigir sessão válida em todas as páginas da área logada, de preferência num filtro central (middleware), e não página por página.'),
+  acesso_indevido: c('alta', 'Usuário comum abre página restrita', 'Um usuário sem privilégios abriu, digitando o endereço, uma página que só aparece no menu de um usuário com mais permissões. Esconder o link não protege: a página precisa conferir o perfil.', 'Conferir no servidor, em cada página e em cada ação, se o perfil do usuário logado pode acessá-la (controle de acesso no backend, negando por padrão).'),
   sem_csrf: c('média', 'Formulário sem proteção contra CSRF', 'Um formulário que altera dados não tem token anti-CSRF nem cookie SameSite. Outro site consegue disparar a ação em nome do usuário logado.', 'Incluir um token CSRF em cada formulário que altera dados e marcar o cookie de sessão com SameSite=Lax ou Strict.'),
   cache_logado: c('média', 'Página com dados do usuário pode ser cacheada', 'Uma página da área logada não proíbe o cache: pode ficar guardada no navegador ou num proxy e ser vista por outra pessoa.', 'Enviar Cache-Control: no-store (ou private, no-cache) nas páginas autenticadas.'),
   lib_desatualizada: c('média', 'Biblioteca JavaScript desatualizada', 'O site carrega uma biblioteca com falha de segurança conhecida (CVE).', 'Atualizar a biblioteca para a versão corrigida mais recente.'),
@@ -69,6 +71,9 @@ const ESTATICO = /\.(png|jpe?g|gif|svg|ico|webp|avif|css|js|mjs|map|woff2?|ttf|e
 // Não seguir links que encerram a sessão ou apagam coisas.
 const PERIGOSO = /log-?out|sign-?out|sair|deslogar|encerrar|excluir|delete|remove|remover|destroy|apagar/i;
 const SESSAO = /sess|sid|token|auth|jwt|login|remember/i;
+// Página da área logada: tem link de sair. Página de acesso negado: o sistema recusou de verdade.
+const SAIR = /href\s*=\s*["'][^"']*(log-?out|sign-?out|logoff|sair|encerrar|desconectar)/i;
+const NEGADO = /acesso negado|n[ãa]o autorizado|sem permiss[ãa]o|n[ãa]o tem permiss|forbidden|unauthori[sz]ed|access denied|permission denied/i;
 const SQL_ERRO = /SQL syntax.*MySQL|Warning.*mysqli?_|MySqlException|valid MySQL result|PostgreSQL.*ERROR|pg_query\(\)|PSQLException|unterminated quoted string|ORA-\d{5}|Microsoft OLE DB|ODBC SQL Server Driver|SQLServerException|Unclosed quotation mark|SQLite3?::|sqlite3\.OperationalError|SQLSTATE\[|syntax error at or near|quoted string not properly terminated/i;
 const ERRO = /Traceback \(most recent call last\)|\bat [\w$.]+\([\w$]+\.java:\d+\)|Fatal error<\/b>:|<b>Warning<\/b>:.* on line|Whitelabel Error Page|Exception in thread|System\.[\w.]+Exception|\.cs:line \d+|Whoops! There was an error|DEBUG = True/;
 const SEGREDOS = [
@@ -276,7 +281,7 @@ function nuclei(alvo, cabecalhos, add, sinal, template = null) {
 
 // base: endereço do sistema (ex.: https://homologacao.empresa.com.br/portal). A varredura não sai desse caminho.
 // login: { url, usuario, senha } para entrar sozinho pelo formulário de login e manter a sessão.
-export async function varrer({ alvo, base = alvo, login = null, cabecalhos = {}, maxPaginas = 80, testarPost = false, testarForca = false, inseguro = false, soLogin = false, reteste = null, sinal, aoProgredir = () => {} }) {
+export async function varrer({ alvo, base = alvo, login = null, cabecalhos = {}, maxPaginas = 80, testarPost = false, testarForca = false, inseguro = false, soLogin = false, reteste = null, login2 = null, sinal, aoProgredir = () => {} }) {
   const inicio = new URL(alvo); const origem = inicio.origin; const https = inicio.protocol === 'https:';
   const caminhoBase = new URL(base).pathname;
   const prefixo = caminhoBase.endsWith('/') ? caminhoBase : caminhoBase + '/';
@@ -296,24 +301,24 @@ export async function varrer({ alvo, base = alvo, login = null, cabecalhos = {},
   const pote = new Map();
   const cookieFixo = Object.entries(cabecalhos).find(([k]) => k.toLowerCase() === 'cookie')?.[1];
   const outros = Object.fromEntries(Object.entries(cabecalhos).filter(([k]) => k.toLowerCase() !== 'cookie'));
-  const guardar = r => {
+  const guardar = (r, jar = pote) => {
     for (const ck of r?.headers.getSetCookie() || []) {
       const [par, ...atributos] = ck.split(';'); const i = par.indexOf('=');
       const nome = par.slice(0, i).trim(); const valor = par.slice(i + 1).trim();
       if (!nome || i < 0) continue;
-      if (!valor || /max-age=0|expires=[^;]*1970/i.test(atributos.join(';'))) pote.delete(nome); else pote.set(nome, valor);
+      if (!valor || /max-age=0|expires=[^;]*1970/i.test(atributos.join(';'))) jar.delete(nome); else jar.set(nome, valor);
     }
     return r;
   };
-  const cru = (url, o = {}) => lim(() => {
-    const cookie = [cookieFixo, ...[...pote].map(([k, v]) => `${k}=${v}`)].filter(Boolean).join('; ');
+  const cru = (url, o = {}, jar = pote) => lim(() => {
+    const cookie = [cookieFixo, ...[...jar].map(([k, v]) => `${k}=${v}`)].filter(Boolean).join('; ');
     return pedir(url, { ...o, inseguro, sinal, headers: { ...outros, ...(cookie && { cookie }), ...o.headers } });
-  }).then(guardar);
+  }).then(r => guardar(r, jar));
   // Segue redirecionamentos dentro do mesmo site (o login costuma ser POST → 302 → página inicial).
-  async function seguir(url, o = {}) {
+  async function seguir(url, o = {}, jar = pote) {
     let r;
     for (let i = 0; i < 6; i++) {
-      r = await cru(url, o);
+      r = await cru(url, o, jar);
       const loc = r && r.status >= 300 && r.status < 400 && r.headers.get('location');
       if (!loc) return r;
       const prox = new URL(loc, url);
@@ -323,27 +328,28 @@ export async function varrer({ alvo, base = alvo, login = null, cabecalhos = {},
     return r;
   }
 
-  let sessao = null; let relogins = 0;
-  async function entrar() {
-    const pg = await seguir(login.url);
+  let sessao = null; let sessao2 = null; let relogins = 0;
+  const paginasLogadas = new Map(); // url → tamanho, das páginas da área logada vistas pelo usuário principal
+  async function entrar(cred = login, jar = pote) {
+    const pg = await seguir(cred.url, {}, jar);
     if (!pg) return { ok: false, detalhe: 'A página de login não respondeu.' };
     const f = formularios(pg.corpo, pg.url).find(x => x.temSenha);
     if (!f) return { ok: false, detalhe: `Não achei formulário com campo de senha em ${pg.url}.` };
     if (!f.usuario) return { ok: false, detalhe: 'Achei o campo de senha, mas não o campo de usuário.' };
-    const antes = new Map(pote);
-    const dados = new URLSearchParams({ ...f.campos, [f.usuario]: login.usuario, [f.senha]: login.senha });
+    const antes = new Map(jar);
+    const dados = new URLSearchParams({ ...f.campos, [f.usuario]: cred.usuario, [f.senha]: cred.senha });
     const r = f.metodo === 'GET'
-      ? await seguir(Object.assign(new URL(f.acao), { search: dados }).href)
-      : await seguir(f.acao, { method: 'POST', body: dados, headers: { origin: origem, referer: pg.url } });
+      ? await seguir(Object.assign(new URL(f.acao), { search: dados }).href, {}, jar)
+      : await seguir(f.acao, { method: 'POST', body: dados, headers: { origin: origem, referer: pg.url } }, jar);
     if (!r) return { ok: false, detalhe: 'O envio do login não teve resposta.' };
     if (formularios(r.corpo, r.url).some(x => x.temSenha)) return { ok: false, detalhe: 'O sistema voltou para a tela de login: usuário ou senha recusados (ou o login exige captcha/2 fatores).' };
-    const ok = { ok: true, detalhe: `Entrou como ${login.usuario} (campos "${f.usuario}" e "${f.senha}").` };
+    const ok = { ok: true, detalhe: `Entrou como ${cred.usuario} (campos "${f.usuario}" e "${f.senha}").` };
     // Session fixation: algum cookie de sessão de antes do login continuou igual depois de entrar.
-    for (const [k, v] of pote)
+    for (const [k, v] of jar)
       if (SESSAO.test(k) && !/csrf|xsrf/i.test(k) && antes.has(k) && antes.get(k) === v) { add('sessao_fixa', login.url, `Cookie "${k}" não mudou após o login`); break; }
     if (r.status < 400) return ok;
     // Entrou (o servidor criou/trocou cookie de sessão), mas a página seguinte quebrou: segue logado e avisa.
-    const sessaoNova = [...pote].some(([k, v]) => antes.get(k) !== v);
+    const sessaoNova = [...jar].some(([k, v]) => antes.get(k) !== v);
     if (sessaoNova) return { ...ok, detalhe: `${ok.detalhe} Atenção: a página aberta depois do login (${new URL(r.url).pathname}) respondeu HTTP ${r.status}, um erro do próprio sistema.` };
     const pista = (r.corpo.match(/<title>([^<]{3,120})<\/title>/i)?.[1] || r.corpo.replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>|<[^>]+>/g, ' ')).replace(/\s+/g, ' ').trim().slice(0, 200);
     return { ok: false, detalhe: `O login respondeu HTTP ${r.status} e nenhuma sessão foi criada.${pista ? ` Resposta do sistema: "${pista}"` : ''}` };
@@ -463,6 +469,7 @@ export async function varrer({ alvo, base = alvo, login = null, cabecalhos = {},
       passivo(r);
       if (r.status >= 300 && r.status < 400) { const loc = r.headers.get('location'); if (loc && !reteste) enfileirar(new URL(loc, r.url).href); continue; }
       if (!ehHtml(r)) continue;
+      if (r.status === 200 && login && sessao?.ok && !reteste && SAIR.test(r.corpo) && paginasLogadas.size < 200) paginasLogadas.set(r.url, r.corpo.length);
       if (r.status === 200 && !cabecalhosVistos) { cabecalhosVistos = true; checarCabecalhos(r); }
       if (!reteste) for (const l of links(r.corpo, r.url)) enfileirar(l);
       coletarRecursos(r);
@@ -523,6 +530,43 @@ export async function varrer({ alvo, base = alvo, login = null, cabecalhos = {},
     if (/<title>\s*(Index of \/|Directory listing for)/i.test(r.corpo)) add('listagem_diretorio', r.url);
     const misto = https && ehHtml(r) && r.corpo.match(/<(?:script|iframe)[^>]+src\s*=\s*["'](http:\/\/[^"']+)/i);
     if (misto) add('conteudo_misto', r.url, misto[1]);
+  }
+
+  // Controle de acesso: (a) página da área logada que abre sem login; (b) usuário comum que abre página restrita.
+  if (login && sessao?.ok && !reteste && paginasLogadas.size) {
+    fase('Testando controle de acesso');
+    const semSenha = r => !formularios(r.corpo, r.url).some(x => x.temSenha);
+    await Promise.all([...paginasLogadas.keys()].slice(0, 40).map(async url => {
+      const r = await lim(() => pedir(url, { inseguro, sinal, headers: outros }));
+      if (r?.status === 200 && ehHtml(r) && SAIR.test(r.corpo) && semSenha(r)) add('sem_autenticacao', url, 'Abriu sem login nenhum e mostrou a página da área logada (com o link de sair)');
+    }));
+    if (login2) {
+      const jar2 = new Map();
+      sessao2 = await entrar({ url: login.url, usuario: login2.usuario, senha: login2.senha }, jar2);
+      if (sessao2.ok) {
+        // O que o usuário comum alcança pelos menus dele.
+        const dele = new Set(); const filaC = [inicio.href];
+        while (filaC.length && dele.size < maxPaginas) {
+          const url = filaC.shift(); if (dele.has(url)) continue;
+          dele.add(url); fase(`Testando controle de acesso (${dele.size})`);
+          const r = await seguir(url, {}, jar2);
+          if (!r || !ehHtml(r)) continue;
+          dele.add(r.url);
+          for (const l of links(r.corpo, r.url)) {
+            let x; try { x = new URL(l); } catch { continue; }
+            x.hash = '';
+            if (dentro(x) && !ESTATICO.test(x.pathname) && !PERIGOSO.test(x.pathname + x.search) && !dele.has(x.href) && filaC.length < 2000) filaC.push(x.href);
+          }
+        }
+        // Páginas que só apareceram para o usuário principal: o comum abre digitando o endereço?
+        for (const [url, tamanho] of paginasLogadas) {
+          if (dele.has(url) || url === login.url) continue;
+          const r = await cru(url, {}, jar2);
+          if (r?.status !== 200 || !ehHtml(r) || !semSenha(r) || NEGADO.test(r.corpo)) continue;
+          if (Math.abs(r.corpo.length - tamanho) <= tamanho * 0.35) add('acesso_indevido', url, `O usuário "${login2.usuario}" abriu esta página digitando o endereço; ela só aparece nos menus de "${login.usuario}"`);
+        }
+      }
+    }
   }
 
   // 3. Arquivos esquecidos, diagnóstico, listagem de pastas, CORS e métodos
@@ -693,5 +737,5 @@ export async function varrer({ alvo, base = alvo, login = null, cabecalhos = {},
 
   const ordem = a => SEVERIDADES.indexOf((a.info || CATALOGO[a.id]).sev);
   achados.sort((a, b) => ordem(a) - ordem(b));
-  return { achados, paginas: vistas.size, parametros: tarefas.length, usouNuclei, sessao };
+  return { achados, paginas: vistas.size, parametros: tarefas.length, usouNuclei, sessao, ...(login2 && { sessao2 }) };
 }

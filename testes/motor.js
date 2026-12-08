@@ -51,7 +51,7 @@ for (const a of achados) console.log(' ', a.id.padEnd(22), a.url);
 
 // Sistema dentro de um caminho, com login automático e sessão que expira no meio.
 const s2 = await criarSite();
-const r2 = await varrer({ alvo: s2.url + 'app/painel', base: s2.url + 'app', login: { url: s2.url + 'app/login', usuario: 'teste', senha: 'segredo123' } });
+const r2 = await varrer({ alvo: s2.url + 'app/painel', base: s2.url + 'app', login: { url: s2.url + 'app/login', usuario: 'teste', senha: 'segredo123' }, login2: { usuario: 'comum', senha: 'comum123' } });
 s2.fechar();
 assert.ok(r2.sessao?.ok, 'login automático: ' + r2.sessao?.detalhe);
 assert.ok(r2.achados.some(a => a.id === 'sqli' && a.url.includes('/app/relatorio')), 'acha falha na área logada');
@@ -59,6 +59,12 @@ assert.ok(r2.achados.some(a => a.id === 'sem_csrf' && a.url.includes('/app/salva
 assert.ok(r2.achados.some(a => a.id === 'cache_logado'), 'avisa que página logada pode ser cacheada');
 assert.ok(!r2.achados.some(a => a.id === 'sessao_fixa'), 'sessão que troca no login não pode ser acusada de fixation');
 assert.ok(s2.logins.ok >= 2, 'entra de novo quando a sessão cai');
+assert.ok(r2.sessao2?.ok, 'entra também com o usuário comum: ' + r2.sessao2?.detalhe);
+assert.ok(r2.achados.some(a => a.id === 'acesso_indevido' && a.url.endsWith('/app/admin')), 'usuário comum abre a administração digitando o endereço');
+assert.ok(!r2.achados.some(a => a.id === 'acesso_indevido' && !a.url.endsWith('/app/admin')), 'páginas que o comum também vê não são acusadas');
+assert.ok(r2.achados.some(a => a.id === 'sem_autenticacao' && a.url.endsWith('/app/extrato')), 'página logada que abre sem login');
+assert.ok(!r2.achados.some(a => a.id === 'sem_autenticacao' && !a.url.endsWith('/app/extrato')), 'páginas protegidas não são acusadas de abrir sem login');
+console.log('ok: controle de acesso (sem login e usuário comum)');
 assert.equal(s2.logins.errado, 0, 'nunca testa injeção no formulário de login (bloquearia o usuário)');
 assert.ok(!s2.visitados.includes('/fora') && !s2.visitados.includes('/busca'), 'não sai do caminho do sistema');
 assert.ok(!s2.visitados.includes('/app/sair'), 'não clica em sair');

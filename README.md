@@ -48,6 +48,9 @@ Abra o endereço, informe o código do primeiro acesso e crie o administrador.
    - **Login automático:** informe a página de login e um usuário criado só para testes. A Sonda entra sozinha (inclusive
      em formulário com token CSRF), mantém a sessão e entra de novo se a sessão cair. O botão **Testar login** confere na hora.
      A senha fica cifrada e nunca volta para a tela.
+   - **Controle de acesso:** com login automático, a Sonda confere se as páginas da área logada abrem **sem login**. Informe
+     também um **segundo usuário, sem privilégios**: a Sonda navega com ele e tenta abrir, digitando o endereço, as páginas que
+     só aparecem para o usuário principal (por exemplo, a administração).
    - Marque "aceitar certificado interno" para sistemas com HTTPS autoassinado.
 2. **Usuários** (admin): crie as contas da equipe. A senha provisória aparece uma vez e a pessoa troca no primeiro acesso.
    O **analista** faz varreduras. O **administrador** também gerencia sistemas, usuários, atualizações e vê a auditoria.

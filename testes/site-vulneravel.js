@@ -4,7 +4,7 @@ import http from 'node:http';
 export async function criarSite() {
   const esc = s => s.replace(/[<>"'&]/g, c => `&#${c.charCodeAt(0)};`);
   const visitados = [];
-  const sessoes = new Set(); const logins = { ok: 0, errado: 0 }; let expirou = false;
+  const sessoes = new Map(); /* sessão → usuário */ const logins = { ok: 0, errado: 0 }; let expirou = false;
   // JWT sem assinatura (alg: none): token forjável que o "sistema" emite num cookie.
   const b64url = o => Buffer.from(JSON.stringify(o)).toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
   const jwtNone = `${b64url({ alg: 'none', typ: 'JWT' })}.${b64url({ usuario: 'admin' })}.`;
@@ -22,18 +22,24 @@ const srv = http.createServer(async (req, res) => {
     if (req.method !== 'POST') return formLogin();
     let corpo = ''; for await (const p of req) corpo += p;
     const f = new URLSearchParams(corpo);
-    if (f.get('csrf') !== 'tok123' || !['teste', 'teste500', 'quebra'].includes(f.get('usuario')) || f.get('senha') !== 'segredo123') { logins.errado++; return formLogin(true); }
+    const SENHAS = { teste: 'segredo123', teste500: 'segredo123', quebra: 'segredo123', comum: 'comum123' };
+    if (f.get('csrf') !== 'tok123' || SENHAS[f.get('usuario')] !== f.get('senha')) { logins.errado++; return formLogin(true); }
     // Como o sistema real em IIS: com usuário e senha certos, quebra (500, sem sessão) se o pedido não parecer de navegador
     const naoNavegador = f.has('manterConectado') || !req.headers.referer || !/Mozilla/.test(req.headers['user-agent'] || '');
     if (naoNavegador || f.get('usuario') === 'quebra') { res.writeHead(500, { 'content-type': 'text/html' }); return res.end('<html><head><title>NullReferenceException em LoginController</title></head><body>Erro</body></html>'); }
-    const t = Math.random().toString(36).slice(2); sessoes.add(t); logins.ok++;
+    const t = Math.random().toString(36).slice(2); sessoes.set(t, f.get('usuario')); logins.ok++;
     // "teste500": entra, mas a página depois do login quebra (aconteceu num sistema real em IIS)
     res.writeHead(302, { location: f.get('usuario') === 'teste500' ? '/app/quebrada' : '/app/painel', 'set-cookie': `sid=${t}; Path=/app; HttpOnly` }); return res.end();
   }
+  // Esqueceram de exigir login nesta página: abre para qualquer um, com o conteúdo da área logada.
+  if (u.pathname === '/app/extrato') return html('Extrato da conta 12345: saldo R$ 1.000,00 <a href="/app/sair">sair</a>');
   if (u.pathname === '/app' || u.pathname.startsWith('/app/')) {
     if (!sessoes.has(sid)) { res.writeHead(302, { location: '/app/login' }); return res.end(); }
+    const usuario = sessoes.get(sid);
+    // Só o menu esconde a administração do usuário comum: a página em si não confere o perfil.
+    if (u.pathname === '/app/admin') return html('<h1>Administração</h1><p>Usuários cadastrados: teste, comum. Permissões e configurações do sistema.</p><a href="/app/sair">sair</a>');
     if (u.pathname === '/app/quebrada') { res.writeHead(500, { 'content-type': 'text/html' }); return res.end('Erro interno'); }
-    if (u.pathname === '/app/painel') return html('<a href="/app/relatorio?mes=1">r</a><a href="/app/perfil">perfil</a><a href="/fora">fora</a><a href="/app/sair">sair</a>');
+    if (u.pathname === '/app/painel') return html(`<a href="/app/relatorio?mes=1">r</a><a href="/app/perfil">perfil</a><a href="/app/extrato">extrato</a>${usuario === 'comum' ? '' : '<a href="/app/admin">administração</a>'}<a href="/fora">fora</a><a href="/app/sair">sair</a>`);
     // Formulário que altera dados sem token anti-CSRF (área logada)
     if (u.pathname === '/app/perfil') return html('<form method="post" action="/app/salvar"><input name="nome" value="x"><button>Salvar</button></form>');
     if (u.pathname === '/app/relatorio') {

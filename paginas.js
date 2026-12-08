@@ -694,8 +694,9 @@ function falhaHtml(g, x = null) {
 }
 function faixaLogin(v, sistema, admin) {
   if (v.sessao) {
+    const comum = !v.sessao2 ? '' : v.sessao2.ok ? ` Controle de acesso testado também com o usuário comum: ${esc(v.sessao2.detalhe)}` : ` <strong>O usuário comum não entrou</strong> (${esc(v.sessao2.detalhe)}), então o controle de acesso entre perfis não foi testado.`;
     return v.sessao.ok
-      ? `<div class="faixa-login faixa-login--ok" role="status">${ic('ok')}<div><strong>Login automático:</strong> ${esc(v.sessao.detalhe)}</div></div>`
+      ? `<div class="faixa-login faixa-login--ok" role="status">${ic('ok')}<div><strong>Login automático:</strong> ${esc(v.sessao.detalhe)}${comum}</div></div>`
       : `<div class="faixa-login faixa-login--erro" role="status">${ic('aviso')}<div><strong>Login automático:</strong> ${esc(v.sessao.detalhe)} A varredura seguiu sem login, então a área logada não foi testada.${admin && sistema ? ` <a href="/sistemas#s-${sistema.id}">Testar o login de ${esc(sistema.nome)}</a>` : ''}</div></div>`;
   }
   if (v.logado) return `<div class="faixa-login faixa-login--ok" role="status">${ic('ok')}<div>Varredura feita com os cabeçalhos de sessão colados nas opções avançadas.</div></div>`;
@@ -893,7 +894,13 @@ export function telaSistemaForm(c, s = {}) {
       ${campo('campo-login-usuario', 'Usuário', `<input class="entrada" name="loginUsuario" type="text" maxlength="120" autocomplete="off" autocapitalize="none" spellcheck="false" value="${esc(s.login?.usuario)}">`)}
       ${campo('campo-login-senha', 'Senha', '<input class="entrada" name="loginSenha" type="password" maxlength="200" autocomplete="new-password">', s.login?.senha ? { dica: 'Salva. Deixe em branco para manter.' } : {})}
     </div>
-    <p class="alerta alerta--info alerta--sem-margem" id="login-nota">${ic('info')}<span>Use um usuário criado só para testes. A senha fica cifrada no servidor e nunca volta para a tela.</span></p>
+    <p class="formulario-grupo-titulo mt-2">Segundo usuário, sem privilégios ${opcional}</p>
+    <div class="duas-colunas">
+      ${campo('campo-login2-usuario', 'Usuário comum', `<input class="entrada" name="login2Usuario" type="text" maxlength="120" autocomplete="off" autocapitalize="none" spellcheck="false" value="${esc(s.login2?.usuario)}">`)}
+      ${campo('campo-login2-senha', 'Senha', '<input class="entrada" name="login2Senha" type="password" maxlength="200" autocomplete="new-password">', s.login2?.senha ? { dica: 'Salva. Deixe em branco para manter.' } : {})}
+    </div>
+    <p class="campo-dica">Com um usuário de perfil menor, a Sonda confere se ele abre, digitando o endereço, as páginas que só aparecem para o usuário principal. Apague o usuário para desligar.</p>
+    <p class="alerta alerta--info alerta--sem-margem" id="login-nota">${ic('info')}<span>Use usuários criados só para testes. As senhas ficam cifradas no servidor e nunca voltam para a tela.</span></p>
   </fieldset>
   <fieldset class="formulario-grupo" aria-describedby="bloqueio-nota">
     <legend class="visualmente-oculto">Horário proibido</legend>
