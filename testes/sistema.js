@@ -152,6 +152,12 @@ try {
   await admin(r.local + '/excluir', { csrf });
   assert.equal((await admin(r.local)).status, 404, 'admin exclui varredura');
 
+  // CF-Connecting-IP só vale vindo dos endereços da Cloudflare: forjado de outro lugar, é ignorado.
+  await fetch(BASE + '/login', { method: 'POST', redirect: 'manual', headers: { 'content-type': 'application/x-www-form-urlencoded', 'cf-connecting-ip': '203.0.113.9' }, body: 'login=teste-cf&senha=errada' });
+  const linhaCf = (await readFile(join(dados, 'auditoria.jsonl'), 'utf8')).split(String.fromCharCode(10)).find(l => l.includes('teste-cf'));
+  assert.ok(linhaCf && !linhaCf.includes('203.0.113.9') && linhaCf.includes('127.0.0.1'), 'não confia em CF-Connecting-IP forjado');
+  console.log('ok: IP real atrás da Cloudflare (cabeçalho forjado é ignorado)');
+
   // --- Atualização com um clique ---
   const telaAtu = (await admin('/atualizacoes/verificar', { csrf })).html;
   assert.ok(telaAtu.includes('Versão nova de teste') && telaAtu.includes('Atualizar agora'), 'mostra a versão nova');

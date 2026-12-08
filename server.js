@@ -46,7 +46,33 @@ const sessoes = new Map();
 const tentativas = new Map();
 const emAndamento = new Map(); // id da varredura → AbortController
 const nomes = () => Object.fromEntries(db.usuarios.map(u => [u.id, u.nome]));
-const ipDe = req => req.socket.remoteAddress?.replace(/^::ffff:/, '') || '';
+// IP de quem acessa. Atrás do proxy da Cloudflare, a conexão vem dela e o IP real chega no cabeçalho
+// CF-Connecting-IP. Só confia nesse cabeçalho se a conexão vier mesmo dos endereços da Cloudflare:
+// de qualquer outro lugar ele poderia ser forjado para escapar do bloqueio de login.
+const CLOUDFLARE = {
+  v4: ['173.245.48.0/20', '103.21.244.0/22', '103.22.200.0/22', '103.31.4.0/22', '141.101.64.0/18', '108.162.192.0/18', '190.93.240.0/20', '188.114.96.0/20',
+    '197.234.240.0/22', '198.41.128.0/17', '162.158.0.0/15', '104.16.0.0/13', '104.24.0.0/14', '172.64.0.0/13', '131.0.72.0/22'],
+  v6: ['2400:cb00::/32', '2606:4700::/32', '2803:f800::/32', '2405:b500::/32', '2405:8100::/32', '2a06:98c0::/29', '2c0f:f248::/32'],
+};
+function redes(v4, v6) {
+  const b = new net.BlockList();
+  for (const [lista, tipo] of [[v4, 'ipv4'], [v6, 'ipv6']]) for (const c of lista) { const [ip, n] = String(c).split('/'); b.addSubnet(ip, Number(n), tipo); }
+  return b;
+}
+let redesCloudflare = redes(CLOUDFLARE.v4, CLOUDFLARE.v6);
+// A Cloudflare publica a lista; atualiza uma vez por dia (se falhar, fica a lista acima).
+async function atualizarIpsCloudflare() {
+  try {
+    const j = await (await fetch('https://api.cloudflare.com/client/v4/ips', { signal: AbortSignal.timeout(20000) })).json();
+    if (j.success && j.result?.ipv4_cidrs?.length) redesCloudflare = redes(j.result.ipv4_cidrs, j.result.ipv6_cidrs || []);
+  } catch { /* sem internet agora: mantém a lista atual */ }
+}
+const daCloudflare = ip => !!ip && net.isIP(ip) > 0 && redesCloudflare.check(ip, net.isIP(ip) === 4 ? 'ipv4' : 'ipv6');
+const ipDe = req => {
+  const direto = req.socket.remoteAddress?.replace(/^::ffff:/, '') || '';
+  const real = String(req.headers['cf-connecting-ip'] || '').trim();
+  return real && net.isIP(real) && daCloudflare(direto) ? real : direto;
+};
 
 function sessaoDe(req) {
   const t = new RegExp(`(?:^|;\\s*)${COOKIE}=([a-f0-9]{64})`).exec(req.headers.cookie || '')?.[1];
@@ -529,6 +555,7 @@ if (D) {
 }
 atu.carregarNotas();
 setTimeout(atu.verificar, 5000); setInterval(atu.verificar, 30 * 60e3).unref();
+atualizarIpsCloudflare(); setInterval(atualizarIpsCloudflare, 24 * 3600e3).unref();
 // Rodando pelo iniciar.js: se ele morrer, o canal fecha e o servidor sai junto (não fica preso na porta).
 process.on('disconnect', () => process.exit(0));
 servidor.headersTimeout = 20000; servidor.requestTimeout = 30000;

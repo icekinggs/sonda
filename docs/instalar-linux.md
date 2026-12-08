@@ -217,6 +217,7 @@ Os dados continuam em `/var/lib/sonda`. Se não for reinstalar, apague a pasta t
 | O que acontece | O que fazer |
 |---|---|
 | `Precisa do Node.js 20.11 ou mais novo` | Instale o Node.js como no [passo 1](#1-instalar-o-que-a-sonda-usa) e rode o instalador de novo. |
+| Pela Cloudflare dá **erro 521** ("servidor fora do ar"), mas pelo IP abre | O modo SSL da Cloudflare está em **Flexible** (ela tenta a porta 80, sem HTTPS). No painel, em **Rules → Configuration Rules**, crie uma regra para o nome da Sonda com **SSL = Full** (não use *Full (strict)* com o certificado próprio: dá erro 526). |
 | `Permission denied` ao rodar `./instalar-linux.sh` | Clones feitos antes da versão 1.6.1 baixaram o instalador sem permissão de execução. Rode `git pull` ou use `sudo bash ./instalar-linux.sh`. |
 | `Este instalador precisa de systemd` | A Sonda precisa de um Linux com systemd. Contêineres sem systemd não servem. |
 | A página não abre | Rode `sudo systemctl status sonda`. Se o serviço tiver parado, veja o motivo com `journalctl -u sonda -n 50`. |

@@ -168,5 +168,6 @@ apaga também os dados. Se você pretende reinstalar depois, responda **Não**.
 | A página não abre nem no próprio servidor | Veja se a tarefa **Sonda** está **Em execução** no Agendador de Tarefas. Se não estiver, clique em **Executar**. |
 | Abre no servidor, mas não abre nos outros computadores | Veja [Liberar o acesso de outros computadores](#liberar-o-acesso-de-outros-computadores). |
 | O instalador avisou que o serviço não foi configurado | A mensagem mostra o motivo. Corrija e rode o instalador de novo. Os detalhes ficam em `C:\ProgramData\Sonda\instalacao.log`. |
+| Pela Cloudflare dá **erro 521** ("servidor fora do ar"), mas pelo IP abre | O modo SSL da Cloudflare está em **Flexible** (ela tenta a porta 80, sem HTTPS). No painel, em **Rules → Configuration Rules**, crie uma regra para o nome da Sonda com **SSL = Full** (não use *Full (strict)* com o certificado próprio: dá erro 526). |
 | A porta já está em uso | Em **Endereço e HTTPS → Porta**, escolha outra porta. Se nem a tela abre, mude `"porta"` no `config.json` (Bloco de Notas como administrador) e reinicie a Sonda. |
 | A varredura falha com erro de certificado | No cadastro do sistema, marque **Aceitar certificado interno**. |
