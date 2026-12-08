@@ -127,3 +127,4 @@ details.mais summary{cursor:pointer;color:var(--azul);font-weight:500;margin-bot
 .commits li{padding:4px 0}
 .commits code{color:var(--suave);margin-right:6px}
 @media print{.rodape,.faixa-aviso{display:none}}
+.form p.nota+button{margin-top:14px}
