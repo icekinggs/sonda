@@ -725,7 +725,8 @@ export function telaRelatorio(c, v, quem, { anterior = null, sistema = null } = 
   const excluir = admin ? confirmar(c, `/varreduras/${v.id}/excluir`, `${ic('lixo')}Excluir`, '<strong>Excluir este relatório?</strong> Ele some do histórico e da visão geral. A exclusão fica registrada na auditoria e não pode ser desfeita.', 'Excluir relatório', 'botao botao--fantasma') : '';
   const meta = [['Executada por', esc(quem)], ['Início', `${dataCompleta(v.inicio)} <span class="texto-3">${relativa(v.inicio)}</span>`], ['Fim', v.fim ? dataCompleta(v.fim) : '—'],
     ['Duração', v.fim ? duracao(v.inicio, v.fim) : '—'], ['Login', descLogin(v, sistema)], ['Páginas visitadas', v.paginas ?? '—'], ['Parâmetros testados', v.parametros ?? '—'],
-    ['Nuclei', v.usouNuclei === true ? 'Rodou' : v.usouNuclei === false ? 'Não instalado' : '—']];
+    ['Nuclei', v.usouNuclei === true ? 'Rodou' : v.usouNuclei === false ? 'Não instalado' : '—'],
+    ...(v.api ? [['API (Swagger)', esc(v.api.detalhe)]] : []), ...(v.navegador ? [['Navegador', esc(v.navegador.detalhe)]] : [])];
   const deNovo = `<a class="botao botao--secundario botao--pequeno" href="/varreduras${v.sistemaId ? '?sistema=' + encodeURIComponent(v.sistemaId) : ''}">${ic('atualizar')}Iniciar de novo</a>`;
   const iniciarDeNovo = `<span class="alerta-acao">${deNovo}</span>`;
   let estado = '';
@@ -901,6 +902,12 @@ export function telaSistemaForm(c, s = {}) {
     </div>
     <p class="campo-dica">Com um usuário de perfil menor, a Sonda confere se ele abre, digitando o endereço, as páginas que só aparecem para o usuário principal. Apague o usuário para desligar.</p>
     <p class="alerta alerta--info alerta--sem-margem" id="login-nota">${ic('info')}<span>Use usuários criados só para testes. As senhas ficam cifradas no servidor e nunca voltam para a tela.</span></p>
+  </fieldset>
+  <fieldset class="formulario-grupo">
+    <legend class="visualmente-oculto">API e sistemas modernos</legend>
+    <p class="formulario-grupo-titulo" aria-hidden="true">API e sistemas modernos ${opcional}</p>
+    ${campo('campo-openapi', 'Especificação da API (Swagger/OpenAPI)', `<input class="entrada entrada--mono" name="openapi" type="url" maxlength="300" placeholder="https://…/swagger/v1/swagger.json" spellcheck="false" autocapitalize="none" inputmode="url" value="${esc(s.openapi)}">`, { dica: 'Em JSON, no mesmo endereço do sistema. Em branco, a Sonda procura nos endereços mais comuns. Cada rota vira um teste, inclusive os campos do corpo JSON.' })}
+    <label class="caixa-selecao"><input type="checkbox" name="navegador" value="1"${s.navegador ? ' checked' : ''}><span class="caixa-selecao-texto">Abrir as páginas num navegador</span><span class="campo-dica">Para sistemas em React, Angular ou Vue: a Sonda abre as telas num navegador sem janela e testa as chamadas de API que elas fazem. Sem marcar, ela faz isso sozinha quando percebe uma tela assim. ${c.navegadorServidor ? `Navegador neste servidor: <span class="mono">${esc(c.navegadorServidor)}</span>.` : '<strong>Nenhum navegador (Edge ou Chrome) encontrado neste servidor</strong>: veja o tutorial de instalação.'}</span></label>
   </fieldset>
   <fieldset class="formulario-grupo" aria-describedby="bloqueio-nota">
     <legend class="visualmente-oculto">Horário proibido</legend>

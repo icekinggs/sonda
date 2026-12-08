@@ -5,7 +5,7 @@ import { readFile, writeFile, unlink, rename } from 'node:fs/promises';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
-import { varrer, CATALOGO } from './scanner.js';
+import { varrer, CATALOGO, acharNavegador } from './scanner.js';
 import * as atu from './atualizacao.js';
 
 const REINICIAR = 75; // combinado com o iniciar.js: "reinicie com a versão nova"
@@ -232,7 +232,7 @@ function iniciarVarredura(c, f, ip, agendada = false) {
   db.auditar(c.u.login, 'varredura_iniciada', `${sis.nome}: ${alvo}${v.logado ? ' (com login)' : ''}`, ip);
   const max = Math.min(Math.max(parseInt(f.get('max'), 10) || 80, 1), 500);
   varrer({
-    alvo, base: sis.url, login: usarLogin ? loginDe(sis) : null, login2: usarLogin ? loginDe2(sis) : null,
+    alvo, base: sis.url, login: usarLogin ? loginDe(sis) : null, login2: usarLogin ? loginDe2(sis) : null, openapi: sis.openapi || null, navegador: sis.navegador ? true : 'auto',
     cabecalhos, maxPaginas: max, testarPost: f.get('post') === '1', testarForca: f.get('forca') === '1', inseguro: !!sis.inseguro, sinal: controle.signal,
     aoProgredir: (fase, achados) => { v.fase = fase; v.achados = achados; },
   }).then(r => Object.assign(v, r, { situacao: 'concluída' }),
@@ -421,6 +421,7 @@ async function rotear(req, res) {
   if (admin && s.u.papel !== 'admin') return responder(res, 403, P.telaErro(c, 403, 'Só administradores acessam esta página.', 'Sua conta é de analista. Se você precisa deste acesso, fale com um administrador da Sonda.'));
 
   // --- Sistemas: o escopo do que pode ser testado ---
+  c.navegadorServidor = acharNavegador();
   if (caminho === '/sistemas/novo' && !f) return responder(res, 200, P.telaSistemaForm(c));
   const ms = /^\/sistemas(?:\/([0-9a-f-]{36}))?(?:\/(remover|testar))?$/.exec(caminho);
   if (ms) {
@@ -449,12 +450,18 @@ async function rotear(req, res) {
     const freq = f.get('agendaFreq') || '';
     const diaAgenda = freq === 'semanal' ? Number(f.get('agendaDiaSemana')) : freq === 'mensal' ? Number(f.get('agendaDiaMes')) : undefined;
     const agendaForm = freq ? { freq, hora: f.get('agendaHora') || '', dia: diaAgenda, max: Number(f.get('agendaMax') || 80), post: f.get('agendaPost') === '1' } : null;
-    const rascunho = { ...atual, nome, url: f.get('url'), obs: f.get('obs'), inseguro: f.get('inseguro') === '1', login: loginUrl ? { url: loginUrl, usuario: f.get('loginUsuario') } : null, login2: f.get('login2Usuario') ? { usuario: f.get('login2Usuario') } : null, agenda: agendaForm };
+    const rascunho = { ...atual, nome, url: f.get('url'), obs: f.get('obs'), inseguro: f.get('inseguro') === '1', login: loginUrl ? { url: loginUrl, usuario: f.get('loginUsuario') } : null, login2: f.get('login2Usuario') ? { usuario: f.get('login2Usuario') } : null, agenda: agendaForm, openapi: f.get('openapi'), navegador: f.get('navegador') === '1' };
     const erro = m => responder(res, 400, P.telaSistemaForm({ ...c, erro: m }, rascunho));
     if (!nome) return erro('Dê um nome ao sistema.');
     if (!url) return erro('Endereço inválido. Use algo como https://homologacao.empresa.com.br/portal');
     if (db.sistemas.some(x => x.url === url && x.id !== atual?.id)) return erro('Já existe um sistema com esse endereço.');
     const HORA = /^([01]\d|2[0-3]):[0-5]\d$/;
+    let openapi = null;
+    if ((f.get('openapi') || '').trim()) {
+      let u = null; try { u = new URL(f.get('openapi').trim()); } catch { /* inválido */ }
+      if (!u || !/^https?:$/.test(u.protocol) || u.username || u.password || u.origin !== new URL(url).origin) return erro('A especificação da API precisa ser um endereço http(s) do mesmo site do sistema.');
+      u.hash = ''; openapi = u.href;
+    }
     const bDe = f.get('bloqueioDe') || ''; const bAte = f.get('bloqueioAte') || '';
     let bloqueio = null;
     rascunho.bloqueio = bDe || bAte ? { de: bDe, ate: bAte } : null;
@@ -496,7 +503,7 @@ async function rotear(req, res) {
       if (!senha2 && !senhaAntiga) return erro('Informe a senha do segundo usuário.');
       login2 = { usuario: usuario2, senha: senha2 ? db.cifrar(senha2) : senhaAntiga };
     }
-    const dados = { nome, url, obs: (f.get('obs') || '').trim().slice(0, 120), inseguro: f.get('inseguro') === '1', login, login2, agenda, bloqueio };
+    const dados = { nome, url, obs: (f.get('obs') || '').trim().slice(0, 120), inseguro: f.get('inseguro') === '1', login, login2, agenda, bloqueio, openapi, navegador: f.get('navegador') === '1' };
     if (atual) Object.assign(atual, dados);
     else db.sistemas.push({ id: randomUUID(), ...dados, criadoPor: s.u.id, criadoEm: new Date().toISOString() });
     await db.salvarSistemas();

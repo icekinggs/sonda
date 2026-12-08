@@ -1,6 +1,6 @@
 // Confere se a varredura acha cada falha do site vulnerável de mentira.
 import assert from 'node:assert/strict';
-import { varrer } from '../scanner.js';
+import { varrer, acharNavegador } from '../scanner.js';
 import { criarSite } from './site-vulneravel.js';
 
 const site = await criarSite();
@@ -44,6 +44,29 @@ assert.ok(!tem('sqli_cego', '/bool') && !tem('cmd_injection', '/lento'), 'detec�
   assert.ok(!s.visitados.includes('/secreto'), 'reteste não rastreia o site de novo');
   s.fechar();
   console.log('ok: reteste de uma falha (continua, corrigida e relatório antigo)');
+}
+
+// APIs (OpenAPI em JSON) e telas montadas por JavaScript (navegador sem janela).
+{
+  const s = await criarSite();
+  const r = await varrer({ alvo: s.url + 'spa', base: s.url, maxPaginas: 3, testarPost: true });
+  const tem2 = (id, trecho) => r.achados.some(a => a.id === id && a.url.includes(trecho));
+  assert.ok(r.api?.ok, 'acha e lê a especificação OpenAPI: ' + r.api?.detalhe);
+  assert.ok(tem2('api_doc_exposta', '/openapi.json'), 'avisa a documentação da API aberta');
+  assert.ok(tem2('sqli', '/api/busca'), 'testa parâmetro de query da API');
+  assert.ok(tem2('sqli', 'POST ') && tem2('sqli', '/api/pedidos'), 'testa campo do corpo JSON da API');
+  assert.ok(tem2('api_sem_autenticacao', '/api/conta'), 'rota que exige token mas responde sem nada');
+  assert.ok(!s.visitados.includes('/api/excluir-tudo'), 'não chama rota de API perigosa');
+  const pedido = r.achados.find(a => a.id === 'sqli' && a.url.includes('/api/pedidos'));
+  assert.ok(pedido.ponto?.json, 'guarda que o teste foi no corpo JSON');
+  assert.ok((await varrer({ alvo: s.url, reteste: { id: 'sqli', itens: [pedido] } })).achados.length, 'reteste de falha em corpo JSON');
+  if (acharNavegador() && typeof WebSocket !== 'undefined') {
+    assert.ok(r.navegador?.ok, 'usa o navegador: ' + r.navegador?.detalhe);
+    assert.ok(tem2('sqli', '/api/itens'), 'acha a API que só aparece quando o JavaScript roda');
+    assert.ok(s.visitados.includes('/spa/detalhe'), 'rastreia o link que o JavaScript criou');
+    console.log('ok: APIs (OpenAPI) e telas montadas por JavaScript no navegador');
+  } else console.log('ok: APIs (OpenAPI); sem Edge/Chrome nesta máquina: navegador não testado');
+  s.fechar();
 }
 
 console.log(`ok: ${achados.length} achados em ${paginas} páginas`);

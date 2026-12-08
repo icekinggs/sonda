@@ -190,6 +190,18 @@ try {
   assert.ok(linhaCf && !linhaCf.includes('203.0.113.9') && linhaCf.includes('127.0.0.1'), 'não confia em CF-Connecting-IP forjado');
   console.log('ok: IP real atrás da Cloudflare (cabeçalho forjado é ignorado)');
 
+  // --- API pelo Swagger/OpenAPI ---
+  assert.match((await admin('/sistemas', { csrf, nome: 'API', url: site.url + 'api', openapi: 'http://outro.exemplo/openapi.json' })).html, /mesmo site do sistema/, 'especificação de outro site é recusada');
+  await admin('/sistemas', { csrf, nome: 'API de teste', url: site.url + 'api', openapi: site.url + 'openapi.json' });
+  const telaApi = (await admin('/sistemas')).html;
+  const idApi = [...telaApi.matchAll(/id="s-([0-9a-f-]{36})"/g)].find(m => telaApi.slice(m.index, m.index + 300).includes('API de teste'))[1];
+  const va = await admin('/varreduras', { csrf, sistema: idApi, caminho: '', max: '5' });
+  assert.ok(await esperar(async () => !/class="atualizacao-viva/.test((await admin(va.local)).html), 120000), 'varredura da API termina');
+  const relApi = (await admin(va.local)).html;
+  assert.ok(relApi.includes('API (Swagger)') && relApi.includes('rotas lidas de'), 'relatório diz que leu a especificação');
+  assert.ok(relApi.includes('/api/busca') && relApi.includes('Rota da API responde sem autenticação'), 'acha as falhas da API');
+  console.log('ok: API pelo Swagger/OpenAPI');
+
   // --- Acesso só pela Cloudflare ---
   assert.ok((await admin('/endereco')).html.includes('Acesso só pela Cloudflare'));
   assert.match((await admin('/endereco/so-cloudflare', { csrf, ligar: '1' })).html, /só aceita conexões que venham da Cloudflare/);

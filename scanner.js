@@ -6,6 +6,10 @@ import http from 'node:http';
 import https from 'node:https';
 import { spawn } from 'node:child_process';
 import { randomBytes, createHmac } from 'node:crypto';
+import { existsSync } from 'node:fs';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
 export const SEVERIDADES = ['crítica', 'alta', 'média', 'baixa', 'info'];
 const c = (sev, titulo, risco, correcao) => ({ sev, titulo, risco, correcao });
@@ -56,6 +60,8 @@ export const CATALOGO = {
   crlf_injection: c('média', 'Injeção de cabeçalho (CRLF)', 'Foi possível injetar uma quebra de linha no parâmetro e criar um cabeçalho de resposta novo. Permite envenenar cache e forjar cookies.', 'Rejeitar quebras de linha nos valores que vão para cabeçalhos de resposta.'),
   sem_autenticacao: c('crítica', 'Página da área logada abre sem login', 'Uma página que deveria exigir login abre para qualquer pessoa, com o conteúdo da área logada. Basta saber o endereço.', 'Exigir sessão válida em todas as páginas da área logada, de preferência num filtro central (middleware), e não página por página.'),
   acesso_indevido: c('alta', 'Usuário comum abre página restrita', 'Um usuário sem privilégios abriu, digitando o endereço, uma página que só aparece no menu de um usuário com mais permissões. Esconder o link não protege: a página precisa conferir o perfil.', 'Conferir no servidor, em cada página e em cada ação, se o perfil do usuário logado pode acessá-la (controle de acesso no backend, negando por padrão).'),
+  api_doc_exposta: c('info', 'Documentação da API publicada', 'A especificação Swagger/OpenAPI está aberta: lista todas as rotas da API e os campos de cada uma. Ajuda quem ataca a encontrar o que testar.', 'Se a API não é pública, exigir login para ver a documentação ou publicá-la só no ambiente de desenvolvimento.'),
+  api_sem_autenticacao: c('alta', 'Rota da API responde sem autenticação', 'A especificação da API diz que esta rota exige autenticação, mas ela respondeu normalmente sem credencial nenhuma.', 'Exigir o token ou a sessão em todas as rotas protegidas, num filtro central da API, negando por padrão.'),
   sem_csrf: c('média', 'Formulário sem proteção contra CSRF', 'Um formulário que altera dados não tem token anti-CSRF nem cookie SameSite. Outro site consegue disparar a ação em nome do usuário logado.', 'Incluir um token CSRF em cada formulário que altera dados e marcar o cookie de sessão com SameSite=Lax ou Strict.'),
   cache_logado: c('média', 'Página com dados do usuário pode ser cacheada', 'Uma página da área logada não proíbe o cache: pode ficar guardada no navegador ou num proxy e ser vista por outra pessoa.', 'Enviar Cache-Control: no-store (ou private, no-cache) nas páginas autenticadas.'),
   lib_desatualizada: c('média', 'Biblioteca JavaScript desatualizada', 'O site carrega uma biblioteca com falha de segurança conhecida (CVE).', 'Atualizar a biblioteca para a versão corrigida mais recente.'),
@@ -279,9 +285,148 @@ function nuclei(alvo, cabecalhos, add, sinal, template = null) {
   });
 }
 
+// ---------- APIs: Swagger / OpenAPI (JSON) ----------
+// Endereços onde as ferramentas mais comuns publicam a especificação.
+const CAMINHOS_API = ['openapi.json', 'swagger.json', 'v3/api-docs', 'v2/api-docs', 'swagger/v1/swagger.json', 'api-docs', 'api/openapi.json', 'api/swagger.json'];
+const resolverRef = (spec, x, prof = 0) => {
+  if (!x?.$ref || prof > 8) return x;
+  const alvo = x.$ref.replace(/^#\//, '').split('/').reduce((o, k) => o?.[k.replace(/~1/g, '/').replace(/~0/g, '~')], spec);
+  return resolverRef(spec, alvo, prof + 1);
+};
+// Valor de exemplo para um esquema: o exemplo da própria especificação, ou algo do tipo certo.
+function exemploDe(spec, esquema, prof = 0) {
+  const s = resolverRef(spec, esquema) || {};
+  if (prof > 4) return null;
+  if (s.example !== undefined) return s.example;
+  if (s.default !== undefined) return s.default;
+  if (s.enum?.length) return s.enum[0];
+  const tipo = s.type || (s.properties ? 'object' : s.items ? 'array' : 'string');
+  if (s.allOf) return Object.assign({}, ...s.allOf.map(x => exemploDe(spec, x, prof + 1)).filter(o => o && typeof o === 'object'));
+  if (s.oneOf || s.anyOf) return exemploDe(spec, (s.oneOf || s.anyOf)[0], prof + 1);
+  if (tipo === 'object') return Object.fromEntries(Object.entries(s.properties || {}).slice(0, 30).map(([k, v]) => [k, exemploDe(spec, v, prof + 1)]));
+  if (tipo === 'array') return [exemploDe(spec, s.items, prof + 1)];
+  if (tipo === 'integer' || tipo === 'number') return 1;
+  if (tipo === 'boolean') return true;
+  return { email: 'teste@exemplo.com', date: '2026-01-01', 'date-time': '2026-01-01T00:00:00Z', uuid: '00000000-0000-4000-8000-000000000000', uri: 'https://exemplo.com' }[s.format] || 'teste';
+}
+// Rotas da especificação: { metodo, url, query, corpo, seguranca }. Só o que dá para montar com exemplos.
+export function rotasDaApi(spec, urlSpec) {
+  let base;
+  try {
+    if (spec.openapi) base = new URL(String(spec.servers?.[0]?.url || '/').replace(/\{[^}]*\}/g, ''), urlSpec);
+    else base = new URL((spec.basePath || '/'), spec.host ? `${spec.schemes?.[0] || new URL(urlSpec).protocol.slice(0, -1)}://${spec.host}` : urlSpec);
+  } catch { return []; }
+  const raiz = base.href.replace(/\/$/, '');
+  const rotas = [];
+  for (const [caminho, item] of Object.entries(spec.paths || {}).slice(0, 300)) {
+    for (const metodo of ['get', 'post', 'put', 'patch']) {
+      const op = item?.[metodo]; if (!op) continue;
+      const params = [...(item.parameters || []), ...(op.parameters || [])].map(p => resolverRef(spec, p)).filter(Boolean);
+      const valor = p => { const v = exemploDe(spec, p.schema || p); return v == null || typeof v === 'object' ? '1' : String(v); };
+      const urlCaminho = caminho.replace(/\{([^}]+)\}/g, (_, n) => encodeURIComponent(valor(params.find(p => p.in === 'path' && p.name === n) || {})));
+      const query = Object.fromEntries(params.filter(p => p.in === 'query').map(p => [p.name, valor(p)]));
+      let corpo = null;
+      const esquema = spec.openapi ? resolverRef(spec, op.requestBody)?.content?.['application/json']?.schema : params.find(p => p.in === 'body')?.schema;
+      if (esquema) { const c = exemploDe(spec, esquema); if (c && typeof c === 'object' && !Array.isArray(c)) corpo = c; }
+      const seguranca = (op.security ?? spec.security ?? []).some(s => Object.keys(s).length);
+      rotas.push({ metodo: metodo.toUpperCase(), url: raiz + urlCaminho, query, corpo, seguranca });
+    }
+  }
+  return rotas;
+}
+
+// ---------- Navegador sem janela (Edge ou Chrome), para sistemas em React, Angular, Vue... ----------
+const NAVEGADORES = process.platform === 'win32'
+  ? [[process.env['ProgramFiles(x86)'], 'Microsoft\\Edge\\Application\\msedge.exe'], [process.env.ProgramFiles, 'Microsoft\\Edge\\Application\\msedge.exe'],
+    [process.env.ProgramFiles, 'Google\\Chrome\\Application\\chrome.exe'], [process.env['ProgramFiles(x86)'], 'Google\\Chrome\\Application\\chrome.exe']].filter(([a]) => a).map(([a, b]) => join(a, b))
+  : ['/usr/bin/google-chrome', '/usr/bin/google-chrome-stable', '/usr/bin/chromium', '/usr/bin/chromium-browser', '/usr/bin/microsoft-edge', '/usr/bin/microsoft-edge-stable'];
+export const acharNavegador = () => process.env.SONDA_NAVEGADOR || NAVEGADORES.find(p => existsSync(p)) || null;
+// Sinais de página montada por JavaScript.
+const SPA = /<app-root|ng-version=|data-reactroot|id=["'](root|app|__next|__nuxt)["'][^>]*>\s*<\/div>|__NEXT_DATA__|window\.__NUXT__/i;
+
+// Abre o navegador, visita as páginas e devolve os links e as chamadas de API que o JavaScript fez.
+async function navegar({ paginas, cookies, inseguro, dentro, aoVisitar, sinal }) {
+  const exe = acharNavegador();
+  if (!exe) return { ok: false, detalhe: 'Nenhum navegador (Edge ou Chrome) encontrado no servidor da Sonda.' };
+  if (typeof WebSocket === 'undefined') return { ok: false, detalhe: 'O Node do servidor é antigo para controlar o navegador (precisa da versão 22 ou mais nova).' };
+  const pasta = await mkdtemp(join(tmpdir(), 'sonda-navegador-'));
+  const args = ['--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check', '--disable-extensions', '--disable-sync',
+    '--disable-background-networking', '--disable-dev-shm-usage', '--mute-audio', '--remote-debugging-port=0', `--user-data-dir=${pasta}`, 'about:blank'];
+  // Primeiro com a sandbox do navegador. No Linux, se o sistema não deixar (serviço, root, AppArmor), tenta sem ela.
+  let proc = null; let semSandbox = false;
+  const abrir = async extra => {
+    let saiu = false;
+    proc = spawn(exe, [...extra, ...args], { stdio: 'ignore', env: { ...process.env, HOME: process.env.HOME || pasta } });
+    proc.on('exit', () => { saiu = true; }); proc.on('error', () => { saiu = true; });
+    for (let i = 0; i < 100 && !saiu; i++) {
+      const p = (await readFile(join(pasta, 'DevToolsActivePort'), 'utf8').catch(() => '')).split('\n')[0];
+      if (p) return p;
+      await new Promise(r => setTimeout(r, 150));
+    }
+    proc.kill(); return null;
+  };
+  const chamadas = new Map(); const links = new Set(); const htmls = [];
+  let ws;
+  try {
+    let porta = await abrir([]);
+    if (!porta && process.platform === 'linux') { semSandbox = true; porta = await abrir(['--no-sandbox']); }
+    if (!porta) return { ok: false, detalhe: 'O navegador não abriu.' };
+    const versao = await (await fetch(`http://127.0.0.1:${porta}/json/version`)).json();
+    ws = new WebSocket(versao.webSocketDebuggerUrl);
+    await new Promise((ok, falha) => { ws.onopen = ok; ws.onerror = () => falha(new Error('não conectou no navegador')); });
+    let seq = 0; const pendentes = new Map(); const eventos = [];
+    ws.onmessage = e => {
+      const m = JSON.parse(e.data);
+      if (m.id && pendentes.has(m.id)) { const p = pendentes.get(m.id); pendentes.delete(m.id); if (m.error) p.falha(new Error(m.error.message)); else p.ok(m.result); }
+      else eventos.forEach(f => f(m));
+    };
+    const cmd = (method, params = {}, sessionId) => new Promise((ok, falha) => {
+      const id = ++seq; pendentes.set(id, { ok, falha });
+      ws.send(JSON.stringify({ id, method, params, ...(sessionId && { sessionId }) }));
+      setTimeout(() => { if (pendentes.delete(id)) falha(new Error('o navegador não respondeu: ' + method)); }, 20000);
+    });
+    const { targetId } = await cmd('Target.createTarget', { url: 'about:blank' });
+    const { sessionId } = await cmd('Target.attachToTarget', { targetId, flatten: true });
+    const s = (m, p) => cmd(m, p, sessionId);
+    let carregou = () => {};
+    eventos.push(m => {
+      if (m.sessionId !== sessionId) return;
+      if (m.method === 'Page.loadEventFired') carregou();
+      if (m.method === 'Network.requestWillBeSent' && ['XHR', 'Fetch'].includes(m.params.type)) {
+        const q = m.params.request; let u; try { u = new URL(q.url); } catch { return; }
+        if (!dentro(u)) return;
+        const k = q.method + ' ' + u.href;
+        if (!chamadas.has(k) && chamadas.size < 200) chamadas.set(k, { metodo: q.method, url: u.href, corpo: q.postData || null, tipo: q.headers?.['Content-Type'] || q.headers?.['content-type'] || '' });
+      }
+    });
+    await s('Page.enable'); await s('Network.enable');
+    if (inseguro) await s('Security.setIgnoreCertificateErrors', { ignore: true });
+    // Nada de sair, apagar ou excluir enquanto navega.
+    await s('Network.setBlockedURLs', { urls: ['*logout*', '*logoff*', '*signout*', '*sign-out*', '*/sair*', '*excluir*', '*delete*', '*remover*'] });
+    if (cookies.length) await s('Network.setCookies', { cookies });
+    for (const url of paginas) {
+      if (sinal?.aborted) break;
+      aoVisitar?.(url);
+      await Promise.race([new Promise(r => { carregou = r; s('Page.navigate', { url }).catch(r); }), new Promise(r => setTimeout(r, 15000))]);
+      await new Promise(r => setTimeout(r, 1500)); // as chamadas de API que a tela faz logo depois de abrir
+      const { result } = await s('Runtime.evaluate', { expression: 'JSON.stringify({ l: [...document.querySelectorAll("a[href]")].map(a => a.href).slice(0, 500), h: document.documentElement.outerHTML.slice(0, 500000), u: location.href })', returnByValue: true }).catch(() => ({}));
+      const r = result?.value ? JSON.parse(result.value) : null;
+      if (r) { r.l.forEach(l => links.add(l)); htmls.push({ url: r.u, html: r.h }); }
+    }
+    return { ok: true, detalhe: `${paginas.length} ${paginas.length === 1 ? 'página aberta' : 'páginas abertas'} no navegador${semSandbox ? ' (sem a sandbox, que o servidor não permitiu)' : ''}; ${chamadas.size} ${chamadas.size === 1 ? 'chamada' : 'chamadas'} de API encontradas.`, chamadas: [...chamadas.values()], links: [...links], htmls };
+  } catch (e) {
+    return { ok: false, detalhe: `Não consegui usar o navegador: ${e.message}` };
+  } finally {
+    try { ws?.close(); } catch { /* já fechado */ }
+    proc?.kill();
+    await new Promise(r => setTimeout(r, 300));
+    await rm(pasta, { recursive: true, force: true }).catch(() => {});
+  }
+}
+
 // base: endereço do sistema (ex.: https://homologacao.empresa.com.br/portal). A varredura não sai desse caminho.
 // login: { url, usuario, senha } para entrar sozinho pelo formulário de login e manter a sessão.
-export async function varrer({ alvo, base = alvo, login = null, cabecalhos = {}, maxPaginas = 80, testarPost = false, testarForca = false, inseguro = false, soLogin = false, reteste = null, login2 = null, sinal, aoProgredir = () => {} }) {
+export async function varrer({ alvo, base = alvo, login = null, cabecalhos = {}, maxPaginas = 80, testarPost = false, testarForca = false, inseguro = false, soLogin = false, reteste = null, login2 = null, openapi = null, navegador = 'auto', sinal, aoProgredir = () => {} }) {
   const inicio = new URL(alvo); const origem = inicio.origin; const https = inicio.protocol === 'https:';
   const caminhoBase = new URL(base).pathname;
   const prefixo = caminhoBase.endsWith('/') ? caminhoBase : caminhoBase + '/';
@@ -432,6 +577,13 @@ export async function varrer({ alvo, base = alvo, login = null, cabecalhos = {},
     const nomes = Object.keys(params); if (!nomes.length) return;
     pontos.set(metodo + u.href + nomes.sort(), { metodo, url: u.href, params });
   };
+  // Chamada de API com corpo JSON: testa cada campo simples (texto, número, sim/não) do corpo.
+  const registrarJson = (metodo, url, corpo) => {
+    if (reteste || (metodo !== 'GET' && !testarPost)) return;
+    const params = Object.fromEntries(Object.entries(corpo).filter(([, v]) => v == null || ['string', 'number', 'boolean'].includes(typeof v)).map(([k, v]) => [k, v == null ? '' : String(v)]));
+    if (!Object.keys(params).length) return;
+    pontos.set('json' + metodo + url + Object.keys(params).sort(), { metodo, url, params, corpo, json: true });
+  };
   const enfileirar = href => {
     let u; try { u = new URL(href); } catch { return; }
     u.hash = '';
@@ -459,6 +611,21 @@ export async function varrer({ alvo, base = alvo, login = null, cabecalhos = {},
   };
   if (!reteste) for (const pth of new Set(['/robots.txt', '/sitemap.xml', prefixo + 'robots.txt', prefixo + 'sitemap.xml'])) await semear(pth);
 
+  // Formulários de uma página (do HTML baixado ou do que o navegador montou).
+  function lerFormularios(html, url) {
+    for (const m of html.matchAll(/<form\b([^>]*)>([\s\S]*?)<\/form>/gi)) {
+      const f = formularios('<form' + m[1] + '>' + m[2] + '</form>', url)[0];
+      if (!f) continue;
+      if (f.temSenha && (f.acao.startsWith('http:') || url.startsWith('http:'))) add('senha_sem_https', url, 'Formulário envia para ' + f.acao);
+      if (dentro(new URL(f.acao)) && !PERIGOSO.test(f.acao) && !(login && f.temSenha)) registrar(f.metodo, f.acao, f.campos);
+      // CSRF: formulário que altera dados (POST), na área logada, sem campo de token anti-CSRF.
+      if (login && f.metodo === 'POST' && !f.temSenha && dentro(new URL(f.acao)) && !TOKEN_CSRF.test(m[2]) && !formasCsrf.has(f.acao)) {
+        formasCsrf.add(f.acao); add('sem_csrf', f.acao, 'Formulário POST sem token anti-CSRF; confira também o SameSite do cookie de sessão');
+      }
+    }
+  }
+  let spaVisto = false;
+  async function rastrear() {
   while (fila.length && vistas.size < maxPaginas) {
     const lote = fila.splice(0, Math.min(4, maxPaginas - vistas.size));
     lote.forEach(u => vistas.add(u));
@@ -472,19 +639,13 @@ export async function varrer({ alvo, base = alvo, login = null, cabecalhos = {},
       if (r.status === 200 && login && sessao?.ok && !reteste && SAIR.test(r.corpo) && paginasLogadas.size < 200) paginasLogadas.set(r.url, r.corpo.length);
       if (r.status === 200 && !cabecalhosVistos) { cabecalhosVistos = true; checarCabecalhos(r); }
       if (!reteste) for (const l of links(r.corpo, r.url)) enfileirar(l);
+      if (r.status === 200 && SPA.test(r.corpo)) spaVisto = true;
       coletarRecursos(r);
-      for (const m of r.corpo.matchAll(/<form\b([^>]*)>([\s\S]*?)<\/form>/gi)) {
-        const f = formularios('<form' + m[1] + '>' + m[2] + '</form>', r.url)[0];
-        if (!f) continue;
-        if (f.temSenha && (f.acao.startsWith('http:') || r.url.startsWith('http:'))) add('senha_sem_https', r.url, 'Formulário envia para ' + f.acao);
-        if (dentro(new URL(f.acao)) && !PERIGOSO.test(f.acao) && !(login && f.temSenha)) registrar(f.metodo, f.acao, f.campos);
-        // CSRF: formulário que altera dados (POST), na área logada, sem campo de token anti-CSRF.
-        if (login && f.metodo === 'POST' && !f.temSenha && dentro(new URL(f.acao)) && !TOKEN_CSRF.test(m[2]) && !formasCsrf.has(f.acao)) {
-          formasCsrf.add(f.acao); add('sem_csrf', f.acao, 'Formulário POST sem token anti-CSRF; confira também o SameSite do cookie de sessão');
-        }
-      }
+      lerFormularios(r.corpo, r.url);
     }
   }
+  }
+  await rastrear();
 
   // Scripts/estilos de outro domínio sem integrity (SRI), e arquivos .js do próprio site para análise.
   function coletarRecursos(r) {
@@ -530,6 +691,60 @@ export async function varrer({ alvo, base = alvo, login = null, cabecalhos = {},
     if (/<title>\s*(Index of \/|Directory listing for)/i.test(r.corpo)) add('listagem_diretorio', r.url);
     const misto = https && ehHtml(r) && r.corpo.match(/<(?:script|iframe)[^>]+src\s*=\s*["'](http:\/\/[^"']+)/i);
     if (misto) add('conteudo_misto', r.url, misto[1]);
+  }
+
+  // APIs descritas por Swagger/OpenAPI: cada rota vira um ponto de teste.
+  let infoApi = null; let infoNavegador = null;
+  if (!reteste) {
+    fase('Procurando a especificação da API (Swagger/OpenAPI)');
+    let spec = null; let urlSpec = null;
+    const candidatos = openapi ? [openapi] : [...new Set([origem + '/', origem + prefixo])].flatMap(r => CAMINHOS_API.map(c => r + c));
+    for (const c of candidatos) {
+      const r = await req(c, { headers: { accept: 'application/json' } });
+      if (r?.status !== 200 || !r.corpo) continue;
+      try { const j = JSON.parse(r.corpo); if (j && (j.openapi || j.swagger) && j.paths) { spec = j; urlSpec = c; break; } }
+      catch { if (openapi) infoApi = { ok: false, detalhe: 'A especificação não está em JSON. A Sonda lê só JSON (a maioria das ferramentas também publica nesse formato).' }; }
+    }
+    if (spec) {
+      if (!openapi) add('api_doc_exposta', urlSpec, `${spec.openapi ? 'OpenAPI ' + spec.openapi : 'Swagger ' + spec.swagger}, ${Object.keys(spec.paths).length} rotas`);
+      const rotas = rotasDaApi(spec, urlSpec).filter(r => { try { const u = new URL(r.url); return dentro(u) && !PERIGOSO.test(u.pathname); } catch { return false; } });
+      infoApi = { ok: true, detalhe: `${rotas.length} ${rotas.length === 1 ? 'rota lida' : 'rotas lidas'} de ${urlSpec}` };
+      const comQuery = r => { const u = new URL(r.url); u.search = new URLSearchParams(r.query); return u.href; };
+      for (const r of rotas) {
+        if (r.metodo === 'GET' && Object.keys(r.query).length) registrar('GET', comQuery(r), {});
+        if (r.corpo) registrarJson(r.metodo, comQuery(r), r.corpo);
+      }
+      // Rota que a especificação diz exigir autenticação, mas responde sem credencial nenhuma.
+      await Promise.all(rotas.filter(r => r.seguranca && r.metodo === 'GET').slice(0, 30).map(async r => {
+        const x = await lim(() => pedir(comQuery(r), { inseguro, sinal, headers: { accept: 'application/json' } }));
+        if (x?.status === 200 && x.corpo && !ehHtml(x)) add('api_sem_autenticacao', `GET ${comQuery(r)}`, `Respondeu HTTP 200 sem credencial nenhuma (${x.corpo.length} bytes)`);
+      }));
+    } else if (openapi && !infoApi) infoApi = { ok: false, detalhe: `Não achei a especificação em ${openapi}.` };
+
+    // Sistemas montados por JavaScript: abre as páginas num navegador e pega as chamadas de API que a tela faz.
+    if (navegador === true || (navegador === 'auto' && spaVisto)) {
+      const host = inicio.hostname;
+      const cookies = [...pote].map(([name, value]) => ({ name, value, domain: host, path: '/' }));
+      for (const par of String(cookieFixo || '').split(';')) { const i = par.indexOf('='); if (i > 0) cookies.push({ name: par.slice(0, i).trim(), value: par.slice(i + 1).trim(), domain: host, path: '/' }); }
+      const paginasNav = [...new Set([inicio.href, ...[...vistas].filter(u => { try { const x = new URL(u); return dentro(x) && !ESTATICO.test(x.pathname); } catch { return false; } })])].slice(0, Math.min(maxPaginas, 20));
+      let abertas = 0;
+      const nav = await navegar({ paginas: paginasNav, cookies, inseguro, dentro, sinal, aoVisitar: () => fase(`Abrindo as páginas num navegador (${++abertas} de ${paginasNav.length})`) });
+      infoNavegador = { ok: nav.ok, detalhe: nav.detalhe };
+      if (nav.ok) {
+        for (const h of nav.htmls) { try { lerFormularios(h.html, h.url); } catch { /* HTML estranho */ } }
+        for (const c of nav.chamadas) {
+          if (c.metodo === 'GET') { if (new URL(c.url).search) registrar('GET', c.url, {}); continue; }
+          if (/json/i.test(c.tipo) && c.corpo) { try { const corpo = JSON.parse(c.corpo); if (corpo && typeof corpo === 'object' && !Array.isArray(corpo)) registrarJson(c.metodo, c.url, corpo); } catch { /* não é JSON */ } }
+          else if (c.corpo && /form-urlencoded/i.test(c.tipo)) registrar(c.metodo, c.url, Object.fromEntries(new URLSearchParams(c.corpo)));
+        }
+        // Links que só existem depois do JavaScript: rastreia também.
+        const antes = vistas.size;
+        for (const l of nav.links) enfileirar(l);
+        maxPaginas = Math.max(maxPaginas, vistas.size + 20);
+        await rastrear();
+        if (vistas.size > antes) infoNavegador.detalhe += ` ${vistas.size - antes} páginas novas rastreadas.`;
+      }
+    }
   }
 
   // Controle de acesso: (a) página da área logada que abre sem login; (b) usuário comum que abre página restrita.
@@ -643,6 +858,7 @@ export async function varrer({ alvo, base = alvo, login = null, cabecalhos = {},
 
   // 4. Testes ativos em cada parâmetro encontrado
   const enviar = (p, nome, valor) => {
+    if (p.json) return req(p.url, { method: p.metodo, body: JSON.stringify({ ...p.corpo, ...p.params, [nome]: valor }), headers: { 'content-type': 'application/json', accept: 'application/json' } });
     const params = { ...p.params, [nome]: valor };
     if (p.metodo === 'GET') { const u = new URL(p.url); u.search = new URLSearchParams(params); return req(u.href); }
     return req(p.url, { method: p.metodo, body: new URLSearchParams(params) });
@@ -650,7 +866,7 @@ export async function varrer({ alvo, base = alvo, login = null, cabecalhos = {},
   async function testar(p, nome) {
     const orig = p.params[nome] ?? '';
     const onde = `${p.metodo} ${p.url}  ·  parâmetro "${nome}"`;
-    const addP = (id, ev) => add(id, onde, ev, undefined, { metodo: p.metodo, url: p.url, params: p.params, nome });
+    const addP = (id, ev) => add(id, onde, ev, undefined, { metodo: p.metodo, url: p.url, params: p.params, nome, ...(p.json && { json: true, corpo: p.corpo }) });
     const base = await enviar(p, nome, orig);
     const corpoBase = base?.corpo || '';
 
@@ -717,7 +933,7 @@ export async function varrer({ alvo, base = alvo, login = null, cabecalhos = {},
   let cegos = 0;
   // No reteste, só os pontos onde a falha apareceu (relatórios antigos: lidos do texto "GET url · parâmetro \"x\"").
   const doItem = a => {
-    if (a.ponto) return [{ metodo: a.ponto.metodo, url: a.ponto.url, params: a.ponto.params }, a.ponto.nome];
+    if (a.ponto) return [{ metodo: a.ponto.metodo, url: a.ponto.url, params: a.ponto.params, json: a.ponto.json, corpo: a.ponto.corpo }, a.ponto.nome];
     const m = /^(GET|POST|PUT|PATCH|DELETE) (\S+)\s+·\s+parâmetro "([^"]+)"/.exec(a.url || '');
     return m && [{ metodo: m[1], url: m[2], params: { [m[3]]: '' } }, m[3]];
   };
@@ -737,5 +953,5 @@ export async function varrer({ alvo, base = alvo, login = null, cabecalhos = {},
 
   const ordem = a => SEVERIDADES.indexOf((a.info || CATALOGO[a.id]).sev);
   achados.sort((a, b) => ordem(a) - ordem(b));
-  return { achados, paginas: vistas.size, parametros: tarefas.length, usouNuclei, sessao, ...(login2 && { sessao2 }) };
+  return { achados, paginas: vistas.size, parametros: tarefas.length, usouNuclei, sessao, ...(login2 && { sessao2 }), ...(infoApi && { api: infoApi }), ...(infoNavegador && { navegador: infoNavegador }) };
 }

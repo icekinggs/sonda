@@ -40,6 +40,25 @@ Confira a versão. Tem que aparecer `v20.11` ou um número maior:
 node --version
 ```
 
+### Opcional: Chrome, para sistemas em React, Angular ou Vue
+
+Esses sistemas montam as telas com JavaScript. Com o Chrome no servidor, a Sonda abre as telas num navegador sem janela e testa as chamadas de API que elas fazem. Sem ele, a Sonda testa só o HTML (e avisa no relatório). Precisa do Node 22 ou mais novo.
+
+**Ubuntu e Debian:**
+
+```bash
+curl -fsSLO https://dl.google.com/linux/direct/google-chrome-stable_current_amd64.deb
+sudo apt-get install -y ./google-chrome-stable_current_amd64.deb
+```
+
+**RHEL, Rocky e AlmaLinux:**
+
+```bash
+sudo dnf install -y https://dl.google.com/linux/direct/google-chrome-stable_current_x86_64.rpm
+```
+
+Não precisa reiniciar a Sonda: ela procura o navegador a cada varredura. Em **Sistemas → Editar**, a parte "API e sistemas modernos" mostra se ele foi encontrado.
+
 ## 2. Baixar e instalar a Sonda
 
 ```bash

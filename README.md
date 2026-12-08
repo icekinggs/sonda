@@ -51,6 +51,10 @@ Abra o endereço, informe o código do primeiro acesso e crie o administrador.
    - **Controle de acesso:** com login automático, a Sonda confere se as páginas da área logada abrem **sem login**. Informe
      também um **segundo usuário, sem privilégios**: a Sonda navega com ele e tenta abrir, digitando o endereço, as páginas que
      só aparecem para o usuário principal (por exemplo, a administração).
+   - **APIs e sistemas modernos:** a Sonda procura a especificação Swagger/OpenAPI (em JSON) ou usa o endereço informado no
+     cadastro, e testa cada rota, inclusive os campos do corpo JSON e as rotas que deveriam exigir token. Em sistemas feitos em
+     React, Angular ou Vue, ela abre as telas num **navegador sem janela** (Edge ou Chrome do servidor) e testa as chamadas de
+     API que elas fazem.
    - Marque "aceitar certificado interno" para sistemas com HTTPS autoassinado.
 2. **Usuários** (admin): crie as contas da equipe. A senha provisória aparece uma vez e a pessoa troca no primeiro acesso.
    O **analista** faz varreduras. O **administrador** também gerencia sistemas, usuários, atualizações e vê a auditoria.

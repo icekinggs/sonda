@@ -14,6 +14,8 @@ const srv = http.createServer(async (req, res) => {
   visitados.push(u.pathname);
   if (req.headers.origin) res.setHeader('access-control-allow-origin', req.headers.origin), res.setHeader('access-control-allow-credentials', 'true');
   const html = (b, h = {}) => { res.writeHead(200, { 'content-type': 'text/html', ...h }); res.end(`<html><body>${b}</body></html>`); };
+  const json = o => { res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify(o)); };
+  const erroSql = () => { res.writeHead(500, { 'content-type': 'application/json' }); res.end('{"erro":"SQLSTATE[42000]: Syntax error or access violation near \'\'\'"}'); };
   // Sistema com login em /app/ (como homologacao.empresa.com.br/portal)
   const sid = /sid=(\w+)/.exec(req.headers.cookie || '')?.[1];
   const formLogin = erro => html(`${erro ? '<p>Senha incorreta</p>' : ''}<form method="post" action="/app/login"><input type="hidden" name="csrf" value="tok123">
@@ -88,6 +90,28 @@ const srv = http.createServer(async (req, res) => {
     case '/ir': res.writeHead(302, { location: q('url').replace(/[\r\n]/g, '') }); return res.end();
     case '/ver': return html(q('arquivo').includes('etc/passwd') ? 'root:x:0:0:root:/root:/bin/bash' : 'conteudo');
     case '/.env': res.writeHead(200, { 'content-type': 'text/plain' }); return res.end('APP_KEY=base64:abc\nDB_PASSWORD=segredo');
+    // API documentada em OpenAPI: busca e pedido com erro de SQL; "conta" diz exigir token, mas não confere.
+    case '/openapi.json': return json({
+      openapi: '3.0.3', info: { title: 'API de teste', version: '1' }, servers: [{ url: '/' }],
+      components: { securitySchemes: { token: { type: 'http', scheme: 'bearer' } }, schemas: { Pedido: { type: 'object', properties: { cliente: { type: 'string', example: 'Maria' }, quantidade: { type: 'integer' } } } } },
+      paths: {
+        '/api/busca': { get: { parameters: [{ name: 'termo', in: 'query', schema: { type: 'string' } }] } },
+        '/api/pedidos': { post: { requestBody: { content: { 'application/json': { schema: { $ref: '#/components/schemas/Pedido' } } } } } },
+        '/api/conta': { get: { security: [{ token: [] }] } },
+        '/api/excluir-tudo': { post: { } },
+      },
+    });
+    case '/api/busca': return q('termo').includes("'") ? erroSql() : json({ itens: [] });
+    case '/api/pedidos': {
+      let corpo = ''; for await (const p of req) corpo += p;
+      let c = {}; try { c = JSON.parse(corpo || '{}'); } catch { /* corpo inválido */ }
+      return String(c.cliente ?? '').includes("'") ? erroSql() : json({ ok: true });
+    }
+    case '/api/conta': return json({ titular: 'Maria', saldo: 1000 });
+    // Tela montada por JavaScript: os dados vêm de uma API que só aparece quando o navegador roda o script.
+    case '/spa': return html('<div id="root"></div><script>fetch("/api/itens?id=1").then(r => r.json()).then(d => { document.getElementById("root").innerHTML = \'<a href="/spa/detalhe">\' + d.nome + "</a>"; });</script>');
+    case '/spa/detalhe': return html('Detalhe do item');
+    case '/api/itens': return q('id').includes("'") ? erroSql() : json({ id: q('id'), nome: 'Item 1' });
     default: res.writeHead(404, { 'content-type': 'text/html' }); res.end('<h1>Página não encontrada</h1>');
   }
 });
