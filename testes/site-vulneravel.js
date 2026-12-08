@@ -13,12 +13,15 @@ const srv = http.createServer(async (req, res) => {
   // Sistema com login em /app/ (como homologacao.empresa.com.br/motociclo)
   const sid = /sid=(\w+)/.exec(req.headers.cookie || '')?.[1];
   const formLogin = erro => html(`${erro ? '<p>Senha incorreta</p>' : ''}<form method="post" action="/app/login"><input type="hidden" name="csrf" value="tok123">
-    <input type="text" name="usuario"><input type="password" name="senha"><button>Entrar</button></form>`);
+    <input type="text" name="usuario"><input type="password" name="senha"><input type="checkbox" name="manterConectado" value="true"><button>Entrar</button></form>`);
   if (u.pathname === '/app/login') {
     if (req.method !== 'POST') return formLogin();
     let corpo = ''; for await (const p of req) corpo += p;
     const f = new URLSearchParams(corpo);
-    if (f.get('csrf') !== 'tok123' || !['teste', 'teste500'].includes(f.get('usuario')) || f.get('senha') !== 'segredo123') { logins.errado++; return formLogin(true); }
+    if (f.get('csrf') !== 'tok123' || !['teste', 'teste500', 'quebra'].includes(f.get('usuario')) || f.get('senha') !== 'segredo123') { logins.errado++; return formLogin(true); }
+    // Como o sistema real em IIS: com usuário e senha certos, quebra (500, sem sessão) se o pedido não parecer de navegador
+    const naoNavegador = f.has('manterConectado') || !req.headers.referer || !/Mozilla/.test(req.headers['user-agent'] || '');
+    if (naoNavegador || f.get('usuario') === 'quebra') { res.writeHead(500, { 'content-type': 'text/html' }); return res.end('<html><head><title>NullReferenceException em LoginController</title></head><body>Erro</body></html>'); }
     const t = Math.random().toString(36).slice(2); sessoes.add(t); logins.ok++;
     // "teste500": entra, mas a página depois do login quebra (aconteceu num sistema real em IIS)
     res.writeHead(302, { location: f.get('usuario') === 'teste500' ? '/app/quebrada' : '/app/painel', 'set-cookie': `sid=${t}; Path=/app; HttpOnly` }); return res.end();

@@ -45,3 +45,10 @@ const r4 = await varrer({ alvo: s4.url + 'app/painel', base: s4.url + 'app', log
 s4.fechar();
 assert.ok(r4.sessao.ok && /HTTP 500/.test(r4.sessao.detalhe), 'entrou mesmo com erro 500 depois do login: ' + r4.sessao.detalhe);
 console.log('ok: login com erro 500 na página seguinte');
+
+// Quando o login quebra de verdade, o relatório mostra a pista da página de erro.
+const s5 = await criarSite();
+const r5 = await varrer({ alvo: s5.url + 'app/painel', base: s5.url + 'app', login: { url: s5.url + 'app/login', usuario: 'quebra', senha: 'segredo123' }, soLogin: true });
+s5.fechar();
+assert.ok(!r5.sessao.ok && /NullReferenceException em LoginController/.test(r5.sessao.detalhe), 'mostra a pista do erro: ' + r5.sessao.detalhe);
+console.log('ok: login igual ao de navegador e pista do erro');

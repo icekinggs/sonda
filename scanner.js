@@ -42,7 +42,9 @@ export const CATALOGO = {
   documentacao_api: c('baixa', 'Documentação da API pública', 'Entrega o mapa completo da API para quem quiser atacar.', 'Proteger com login ou desativar em produção, se não for uma API pública.'),
 };
 
-const UA = 'Sonda/1.0 (varredura autorizada)';
+// Navegador comum + "Sonda" no fim: sistemas que registram o navegador no login quebram com nomes estranhos,
+// e o "Sonda" continua aparecendo nos logs do servidor para identificar a varredura.
+const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36 Sonda/1.0';
 const ESTATICO = /\.(png|jpe?g|gif|svg|ico|webp|avif|css|woff2?|ttf|eot|otf|mp4|webm|mp3|wav|pdf|zip|gz|rar|7z|exe|msi|dmg|apk|docx?|xlsx?|pptx?)$/i;
 // Não seguir links que encerram a sessão ou apagam coisas.
 const PERIGOSO = /log-?out|sign-?out|sair|deslogar|encerrar|excluir|delete|remove|remover|destroy|apagar/i;
@@ -149,7 +151,9 @@ function formularios(html, base) {
       const nome = attr(i[1], 'name'); if (!nome) continue;
       const tipo = (attr(i[1], 'type') || 'text').toLowerCase();
       if (['submit', 'button', 'image', 'file', 'reset'].includes(tipo)) continue;
-      campos[nome] = attr(i[1], 'value') ?? (tipo === 'email' ? 'teste@exemplo.com' : tipo === 'number' ? '1' : 'teste');
+      if (['checkbox', 'radio'].includes(tipo) && !/(?:^|\s)checked\b/i.test(i[1])) continue; // desmarcado: o navegador não envia
+      if (tipo === 'radio' && nome in campos) continue;
+      campos[nome] = attr(i[1], 'value') ?? (['checkbox', 'radio'].includes(tipo) ? 'on' : tipo === 'email' ? 'teste@exemplo.com' : tipo === 'number' ? '1' : 'teste');
       if (tipo === 'password') senha ??= nome;
       // campo do usuário: o primeiro de texto, preferindo nomes como login/usuario/email/cpf
       if (['text', 'email', 'tel'].includes(tipo) && (!usuario || /user|login|email|cpf|usuario|matricula/i.test(nome) && !/user|login|email|cpf|usuario|matricula/i.test(usuario))) usuario = nome;
@@ -254,7 +258,7 @@ export async function varrer({ alvo, base = alvo, login = null, cabecalhos = {},
     const dados = new URLSearchParams({ ...f.campos, [f.usuario]: login.usuario, [f.senha]: login.senha });
     const r = f.metodo === 'GET'
       ? await seguir(Object.assign(new URL(f.acao), { search: dados }).href)
-      : await seguir(f.acao, { method: 'POST', body: dados });
+      : await seguir(f.acao, { method: 'POST', body: dados, headers: { origin: origem, referer: pg.url } });
     if (!r) return { ok: false, detalhe: 'O envio do login não teve resposta.' };
     if (formularios(r.corpo, r.url).some(x => x.temSenha)) return { ok: false, detalhe: 'O sistema voltou para a tela de login: usuário ou senha recusados (ou o login exige captcha/2 fatores).' };
     const ok = { ok: true, detalhe: `Entrou como ${login.usuario} (campos "${f.usuario}" e "${f.senha}").` };
@@ -262,7 +266,8 @@ export async function varrer({ alvo, base = alvo, login = null, cabecalhos = {},
     // Entrou (o servidor criou/trocou cookie de sessão), mas a página seguinte quebrou: segue logado e avisa.
     const sessaoNova = [...pote].some(([k, v]) => antes.get(k) !== v);
     if (sessaoNova) return { ...ok, detalhe: `${ok.detalhe} Atenção: a página aberta depois do login (${new URL(r.url).pathname}) respondeu HTTP ${r.status}, um erro do próprio sistema.` };
-    return { ok: false, detalhe: `O login respondeu HTTP ${r.status} e nenhuma sessão foi criada.` };
+    const pista = (r.corpo.match(/<title>([^<]{3,120})<\/title>/i)?.[1] || r.corpo.replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>|<[^>]+>/g, ' ')).replace(/\s+/g, ' ').trim().slice(0, 200);
+    return { ok: false, detalhe: `O login respondeu HTTP ${r.status} e nenhuma sessão foi criada.${pista ? ` Resposta do sistema: "${pista}"` : ''}` };
   }
   // Se a sessão cair no meio (redireciona para o login ou 401), entra de novo e repete a requisição.
   const caiu = r => {
