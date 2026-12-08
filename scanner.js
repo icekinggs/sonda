@@ -273,7 +273,7 @@ function nuclei(alvo, cabecalhos, add, sinal) {
   });
 }
 
-// base: endereço do sistema (ex.: https://homologacao.empresa.com.br/motociclo). A varredura não sai desse caminho.
+// base: endereço do sistema (ex.: https://homologacao.empresa.com.br/portal). A varredura não sai desse caminho.
 // login: { url, usuario, senha } para entrar sozinho pelo formulário de login e manter a sessão.
 export async function varrer({ alvo, base = alvo, login = null, cabecalhos = {}, maxPaginas = 80, testarPost = false, testarForca = false, inseguro = false, soLogin = false, sinal, aoProgredir = () => {} }) {
   const inicio = new URL(alvo); const origem = inicio.origin; const https = inicio.protocol === 'https:';
@@ -518,7 +518,7 @@ export async function varrer({ alvo, base = alvo, login = null, cabecalhos = {},
   // 3. Arquivos esquecidos, diagnóstico, listagem de pastas, CORS e métodos
   fase('Procurando arquivos expostos');
   const extras = [
-    // na raiz do servidor e na pasta do sistema (ex.: /.env e /motociclo/.env)
+    // na raiz do servidor e na pasta do sistema (ex.: /.env e /portal/.env)
     ...[...new Set([origem, origem + prefixo.slice(0, -1)])].flatMap(raiz => ARQUIVOS.map(async ([caminho, assinatura, id]) => {
       const r = await req(raiz + caminho);
       const m = r && r.status === 200 && r.corpo.match(assinatura);

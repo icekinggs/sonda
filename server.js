@@ -11,6 +11,11 @@ import * as atu from './atualizacao.js';
 const REINICIAR = 75; // combinado com o iniciar.js: "reinicie com a versão nova"
 import * as db from './banco.js';
 import * as P from './paginas.js';
+import { isIPv4 } from 'node:net';
+// Endereço e HTTPS (dominio.js). Import dinâmico: se um atualizador antigo não baixou o arquivo,
+// o sistema sobe mesmo assim, busca o que falta no GitHub e reinicia.
+let D = null;
+try { D = await import('./dominio.js'); } catch (e) { if (e.code !== 'ERR_MODULE_NOT_FOUND') throw e; }
 
 // Nuclei que o instalador baixa para ./bin (ou o do PATH)
 const nucleiLocal = join(import.meta.dirname, 'bin', process.platform === 'win32' ? 'nuclei.exe' : 'nuclei');
@@ -34,7 +39,7 @@ const responder = (res, status, corpo, h = {}) => { res.writeHead(status, { 'con
 const ir = (res, para, h = {}) => responder(res, 303, '', { location: para, ...h });
 const AVISOS = {
   senha: 'Senha alterada.', sistema: 'Sistema salvo.', removido: 'Sistema removido.', cancelada: 'Varredura cancelada.',
-  excluida: 'Varredura excluída.', tratada: 'Tratamento da falha salvo.', alterado: 'Usuário alterado.', instalado: 'Administrador criado. Entre com o usuário e a senha que você escolheu.',
+  excluida: 'Varredura excluída.', endereco: 'Configuração salva. Acompanhe abaixo.', continuando: 'Conferindo o TXT e pedindo o certificado.', tratada: 'Tratamento da falha salvo.', alterado: 'Usuário alterado.', instalado: 'Administrador criado. Entre com o usuário e a senha que você escolheu.',
 };
 
 const sessoes = new Map();
@@ -76,7 +81,7 @@ const NOME_ESTADO = { aberta: 'aberta', em_correcao: 'em correção', risco_acei
 const LOGIN_OK = /^[a-zA-Z0-9._-]{3,40}$/;
 // Nome da empresa: texto livre, sem quebras de linha nem caracteres de controle.
 const nomeEmpresa = t => String(t || '').replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60);
-// Endereço de sistema: http(s), sem usuário/senha, sem ?query nem #; sem barra no fim (https://host/motociclo).
+// Endereço de sistema: http(s), sem usuário/senha, sem ?query nem #; sem barra no fim (https://host/portal).
 function urlSistema(texto) {
   let u; try { u = new URL((texto || '').trim()); } catch { return null; }
   if (!/^https?:$/.test(u.protocol) || u.username || u.password) return null;
@@ -180,7 +185,8 @@ async function rotear(req, res) {
 
   const s = sessaoDe(req);
   if (!s) return ir(res, '/login');
-  const c = { u: s.u, csrf: s.csrf, aviso: AVISOS[url.searchParams.get('ok')], caminho: url.pathname + url.search };
+  const c = { u: s.u, csrf: s.csrf, aviso: AVISOS[url.searchParams.get('ok')], caminho: url.pathname + url.search,
+    alertaCertificado: s.u.papel === 'admin' && D?.renovacaoManualPendente() ? D.conf.certificado.validoAte : null };
   let f = null;
   if (req.method === 'POST') {
     f = await lerForm(req);
@@ -269,7 +275,7 @@ async function rotear(req, res) {
   }
 
   // --- Daqui para baixo, só administrador ---
-  const admin = ['/sistemas', '/usuarios', '/auditoria', '/atualizacoes', '/configuracoes'].some(p => caminho === p || caminho.startsWith(p + '/'));
+  const admin = ['/sistemas', '/usuarios', '/auditoria', '/atualizacoes', '/configuracoes', '/endereco'].some(p => caminho === p || caminho.startsWith(p + '/'));
   if (admin && s.u.papel !== 'admin') return responder(res, 403, P.telaErro(c, 403, 'Só administradores acessam esta página.', 'Sua conta é de analista. Se você precisa deste acesso, fale com um administrador da Sonda.'));
 
   // --- Sistemas: o escopo do que pode ser testado ---
@@ -297,7 +303,7 @@ async function rotear(req, res) {
     const rascunho = { ...atual, nome, url: f.get('url'), obs: f.get('obs'), inseguro: f.get('inseguro') === '1', login: loginUrl ? { url: loginUrl, usuario: f.get('loginUsuario') } : null };
     const erro = m => responder(res, 400, P.telaSistemaForm({ ...c, erro: m }, rascunho));
     if (!nome) return erro('Dê um nome ao sistema.');
-    if (!url) return erro('Endereço inválido. Use algo como https://homologacao.empresa.com.br/motociclo');
+    if (!url) return erro('Endereço inválido. Use algo como https://homologacao.empresa.com.br/portal');
     if (db.sistemas.some(x => x.url === url && x.id !== atual?.id)) return erro('Já existe um sistema com esse endereço.');
     let login = null;
     if (loginUrl) {
@@ -379,6 +385,29 @@ async function rotear(req, res) {
     return ir(res, '/usuarios?ok=alterado');
   }
 
+  // --- Endereço e HTTPS: nome no DNS e certificado ---
+  if (caminho.startsWith('/endereco')) {
+    const tela = (extra = {}, status = 200) => responder(res, status, P.telaEndereco({ ...c, ...extra }, {
+      D, porta: db.config.porta, https: !!servidor.setSecureContext, ips: D ? D.ipsDaMaquina() : [], conferencia: extra.conferencia,
+    }));
+    if (!D) return tela();
+    if (caminho === '/endereco' && !f) return tela();
+    try {
+      if (caminho === '/endereco' && f) {
+        const dados = lerEndereco(f);
+        if (typeof dados === 'string') return tela({ erro: dados, form: Object.fromEntries(f) }, 400);
+        await D.configurar(dados);
+        db.auditar(s.u.login, 'endereco_configurado', `${dados.nome} · DNS: ${dados.dnsTipo} · certificado: ${dados.certTipo}`, ip);
+        D.aplicarTudo(s.u.login);
+        return ir(res, '/endereco?ok=endereco');
+      }
+      if (caminho === '/endereco/conferir' && f) return tela({ conferencia: await D.conferir() });
+      if (caminho === '/endereco/certificado' && f) { D.gerarCertificado(s.u.login); return ir(res, '/endereco'); }
+      if (caminho === '/endereco/continuar' && f) { D.continuarGratuito(s.u.login); return ir(res, '/endereco?ok=continuando'); }
+      if (caminho === '/endereco/cancelar' && f) { D.cancelarManual(); return ir(res, '/endereco'); }
+    } catch (e) { return tela({ erro: e.message }, 409); }
+  }
+
   if (caminho === '/configuracoes') {
     if (!f) return responder(res, 200, P.telaConfiguracoes(c));
     const antes = db.preferencias.empresa;
@@ -408,14 +437,60 @@ const tratar = (req, res) => rotear(req, res).catch(e => {
   if (!res.headersSent) responder(res, e.status || 500, e.status === 413 ? 'Formulário grande demais.' : 'Erro interno.');
 });
 const tls = db.config.https;
+// Campos da tela Endereço e HTTPS → configuração validada (ou a mensagem de erro).
+function lerEndereco(f) {
+  const nome = (f.get('nome') || '').trim().toLowerCase().replace(/\.$/, '');
+  if (!D.nomeValido(nome)) return 'Informe um nome completo, como sonda.empresa.com.br.';
+  const ipCampo = f.get('ip') || 'auto';
+  const ipAuto = ipCampo === 'auto'; const ipDado = ipCampo === 'outro' ? (f.get('ipOutro') || '').trim() : ipCampo;
+  if (!ipAuto && !isIPv4(ipDado)) return 'Informe o IP desta máquina (IPv4, como 192.168.0.50).';
+  const dnsTipo = ['empresa', 'cloudflare', 'manual'].includes(f.get('dnsTipo')) ? f.get('dnsTipo') : 'manual';
+  const dnsServidor = (f.get('dnsServidor') || '').trim(); const dnsPorta = Number(f.get('dnsPorta') || 53);
+  if ((dnsTipo === 'empresa' || dnsServidor) && !isIPv4(dnsServidor)) return 'Informe o IP do servidor DNS (IPv4, como 192.168.0.10).';
+  if (!Number.isInteger(dnsPorta) || dnsPorta < 1 || dnsPorta > 65535) return 'Porta do servidor DNS inválida.';
+  const dnsZona = (f.get('dnsZona') || '').trim().toLowerCase().replace(/\.$/, '');
+  if (dnsZona && !(D.nomeValido(dnsZona) || /^[a-z0-9-]+$/.test(dnsZona))) return 'Zona inválida. Exemplo: empresa.com.br';
+  if (dnsZona && nome !== dnsZona && !nome.endsWith('.' + dnsZona)) return `O nome ${nome} não fica dentro da zona ${dnsZona}.`;
+  const tsigNome = (f.get('tsigNome') || '').trim().toLowerCase(); const tsigSegredo = (f.get('tsigSegredo') || '').trim();
+  const tsigAlg = ['hmac-sha256', 'hmac-sha512', 'hmac-sha1'].includes(f.get('tsigAlg')) ? f.get('tsigAlg') : 'hmac-sha256';
+  if (tsigNome && !/^[a-z0-9._-]{1,200}$/.test(tsigNome)) return 'Nome da chave TSIG inválido.';
+  if (tsigSegredo && !/^[A-Za-z0-9+/]+=*$/.test(tsigSegredo)) return 'O segredo da chave TSIG precisa estar em base64, como no arquivo da chave.';
+  if (tsigNome && !tsigSegredo && !D.conf.dns?.tsigSegredo) return 'Informe o segredo da chave TSIG.';
+  const certTipo = ['proprio', 'gratuito', 'cloudflare'].includes(f.get('certTipo')) ? f.get('certTipo') : 'proprio';
+  const validacao = ['cloudflare', 'empresa', 'manual'].includes(f.get('validacao')) ? f.get('validacao') : 'manual';
+  const email = (f.get('email') || '').trim().slice(0, 120);
+  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return 'E-mail inválido.';
+  if (certTipo === 'gratuito' && D.soInterno(nome)) return `O Let's Encrypt só emite para domínios públicos. ${nome} é um nome interno: use o certificado próprio.`;
+  if (certTipo === 'gratuito' && validacao === 'empresa' && dnsTipo !== 'empresa') return 'Para validar pelo DNS da empresa, escolha também "Servidor DNS da empresa" em onde criar o registro.';
+  if (certTipo === 'cloudflare' && dnsTipo !== 'cloudflare') return 'O proxy da Cloudflare só funciona com o registro criado na Cloudflare. Escolha Cloudflare em onde criar o registro.';
+  if (certTipo === 'cloudflare' && !D.PORTAS_PROXY_CLOUDFLARE.includes(db.config.porta)) return `O proxy da Cloudflare só repassa as portas ${D.PORTAS_PROXY_CLOUDFLARE.join(', ')}. A Sonda está na porta ${db.config.porta}.`;
+  const cfToken = f.getAll('cfToken').map(t => t.trim()).find(Boolean) || '';
+  if (cfToken && !/^[A-Za-z0-9_-]{20,200}$/.test(cfToken)) return 'Token da Cloudflare inválido.';
+  const usaCf = dnsTipo === 'cloudflare' || certTipo === 'cloudflare' || (certTipo === 'gratuito' && validacao === 'cloudflare');
+  if (usaCf && !cfToken && !D.conf.cfToken) return 'Informe o token de API da Cloudflare.';
+  return { nome, ip: ipAuto ? '' : ipDado, ipAuto, dnsTipo, dnsServidor, dnsPorta, dnsZona, tsigNome, tsigSegredo: tsigSegredo || undefined, tsigAlg,
+    cfToken: cfToken || undefined, certTipo, email, validacao, teste: f.get('teste') === '1' };
+}
 let opcoesTls;
 try {
-  opcoesTls = tls && (tls.pfx ? { pfx: readFileSync(tls.pfx), passphrase: tls.senha } : { cert: readFileSync(tls.cert), key: readFileSync(tls.key) });
+  opcoesTls = D?.tlsAtual() || tls && (tls.pfx ? { pfx: readFileSync(tls.pfx), passphrase: tls.senha } : { cert: readFileSync(tls.cert), key: readFileSync(tls.key) });
 } catch (e) {
   console.error(`Não consegui ler o certificado HTTPS (${e.path || e.message}). Confira o campo "https" em ${join(db.DIR, 'config.json')}.`);
   process.exit(1);
 }
-const servidor = tls ? https.createServer(opcoesTls, tratar) : http.createServer(tratar);
+const servidor = opcoesTls ? https.createServer(opcoesTls, tratar) : http.createServer(tratar);
+if (D) {
+  // Certificado novo: troca na hora, sem derrubar ninguém. Rodando em HTTP, reinicia para subir em HTTPS.
+  D.quandoTrocarCertificado(novo => {
+    if (servidor.setSecureContext) servidor.setSecureContext(novo);
+    else if (atu.rodandoComInicializador() && !emAndamento.size) setTimeout(() => process.exit(REINICIAR), 1500);
+  });
+  setTimeout(() => D.rotina().catch(e => console.error('Rotina de endereço:', e.message)), 60e3).unref();
+  setInterval(() => D.rotina().catch(e => console.error('Rotina de endereço:', e.message)), 6 * 3600e3).unref();
+} else {
+  // Falta o dominio.js: a versão veio de um atualizador antigo. Completa e reinicia.
+  atu.completarArquivos().then(ok => { if (ok && atu.rodandoComInicializador()) process.exit(REINICIAR); }, e => console.error('Não consegui completar a atualização:', e.message));
+}
 atu.carregarNotas();
 setTimeout(atu.verificar, 5000); setInterval(atu.verificar, 30 * 60e3).unref();
 // Rodando pelo iniciar.js: se ele morrer, o canal fecha e o servidor sai junto (não fica preso na porta).

@@ -2,6 +2,7 @@
 // com um GitHub de mentira, e usa como um navegador usaria.
 import assert from 'node:assert/strict';
 import http from 'node:http';
+import https from 'node:https';
 import { spawn } from 'node:child_process';
 import { mkdtemp, writeFile, readFile, rm, readdir } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
@@ -28,7 +29,7 @@ function tar(arquivos, pasta) {
   }
   return gzipSync(Buffer.concat([...partes, Buffer.alloc(1024)]));
 }
-const ARQS = ['server.js', 'scanner.js', 'banco.js', 'paginas.js', 'atualizacao.js', 'estilo.css', 'package.json', 'fontes/ibm-plex-sans-var.woff2'];
+const ARQS = ['server.js', 'scanner.js', 'banco.js', 'paginas.js', 'atualizacao.js', 'dominio.js', 'estilo.css', 'package.json', 'fontes/ibm-plex-sans-var.woff2'];
 const codigo = Object.fromEntries(await Promise.all(ARQS.map(async f => [f, await readFile(join(RAIZ, f))])));
 const SHA_BOM = 'a'.repeat(40); const SHA_QUEBRADO = 'b'.repeat(40);
 let publicado = { sha: SHA_BOM, mensagem: 'Versão nova de teste', arquivos: codigo };
@@ -42,10 +43,15 @@ const github = http.createServer((req, res) => {
 });
 await new Promise(r => github.listen(0, '127.0.0.1', r));
 
-const proc = spawn(process.execPath, [join(RAIZ, 'iniciar.js'), '--dados', dados], {
-  stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, SONDA_API_GITHUB: `http://127.0.0.1:${github.address().port}` },
-});
-let saida = ''; proc.stdout.on('data', d => saida += d); proc.stderr.on('data', d => saida += d);
+let saida = '';
+const subir = () => {
+  const p = spawn(process.execPath, [join(RAIZ, 'iniciar.js'), '--dados', dados], {
+    stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, SONDA_API_GITHUB: `http://127.0.0.1:${github.address().port}` },
+  });
+  p.stdout.on('data', d => saida += d); p.stderr.on('data', d => saida += d);
+  return p;
+};
+let proc = subir();
 const site = await criarSite();
 const BASE = `http://127.0.0.1:${PORTA}`;
 const esperar = async (cond, ms = 30000) => { const fim = Date.now() + ms; while (Date.now() < fim) { try { if (await cond()) return true; } catch { /* ainda subindo */ } await new Promise(r => setTimeout(r, 300)); } return false; };
@@ -183,6 +189,34 @@ try {
   assert.match((await admin('/atualizacoes')).html, /não conseguiu subir/, 'avisa o admin que voltou');
   assert.deepEqual((await readdir(join(dados, 'versoes'))).sort(), [SHA_BOM, SHA_QUEBRADO, SHA_NOTA].sort());
   console.log('ok: sistema completo funcionando (inclui login automático e atualização)');
+
+  // --- Versão baixada por um atualizador antigo, sem o dominio.js: completa sozinha e reinicia ---
+  publicado = { sha: SHA_NOTA, mensagem: 'Mais verificações no scanner', arquivos: codigo };
+  proc.kill(); await new Promise(r => proc.once('exit', r));
+  await rm(join(dados, 'versoes', SHA_NOTA, 'dominio.js'));
+  saida = ''; proc = subir();
+  assert.ok(await esperar(() => existsSync(join(dados, 'versoes', SHA_NOTA, 'dominio.js'))), 'baixa o arquivo que faltava');
+  assert.ok(await esperar(async () => (await fetch(BASE + '/login')).ok), 'volta a subir');
+  await entrar();
+  assert.ok((await admin('/endereco')).html.includes('Salvar e aplicar'), 'tela de endereço funciona depois de completar');
+
+  // --- Endereço e HTTPS ---
+  const end = { csrf, nome: 'sonda.empresa.com.br', ip: 'outro', ipOutro: '127.0.0.1', dnsTipo: 'manual', dnsServidor: '', certTipo: 'proprio', validacao: 'manual' };
+  assert.match((await admin('/endereco', { ...end, nome: 'sonda' })).html, /nome completo/, 'nome sem domínio é recusado');
+  assert.match((await admin('/endereco', { ...end, nome: 'sonda.empresa.local', certTipo: 'gratuito' })).html, /só emite para domínios públicos/, 'gratuito recusa nome interno');
+  assert.match((await admin('/endereco', { ...end, certTipo: 'cloudflare' })).html, /só funciona com o registro criado na Cloudflare/, 'proxy exige DNS na Cloudflare');
+  assert.match((await admin('/endereco', { ...end, dnsTipo: 'cloudflare' })).html, /token de API da Cloudflare/, 'Cloudflare exige token');
+  assert.match((await admin('/endereco', { ...end, nome: 'x<b>.com' })).html, /nome completo/);
+  assert.equal((await admin('/endereco', end)).local, '/endereco?ok=endereco', 'salva e aplica');
+  // Rodava em HTTP: com o certificado próprio instalado, reinicia já em HTTPS.
+  const certPem = () => readFile(join(dados, 'tls-sonda', 'cert.pem'), 'utf8');
+  assert.ok(await esperar(() => existsSync(join(dados, 'tls-sonda', 'cert.pem'))), 'gera o certificado próprio');
+  const viaHttps = async () => { const ca = await certPem(); return new Promise((ok, erro) => https.get(`https://localhost:${PORTA}/login`, { ca }, r => { r.resume(); ok(r.statusCode); }).on('error', erro)); };
+  assert.ok(await esperar(async () => (await viaHttps()) === 200), 'reinicia em HTTPS com o certificado novo, que vale para localhost');
+  assert.ok(!(await readFile(join(dados, 'dominio.json'), 'utf8')).includes('BEGIN'), 'nenhuma chave em texto puro no dominio.json');
+  const aud2 = await readFile(join(dados, 'auditoria.jsonl'), 'utf8');
+  assert.ok(aud2.includes('endereco_configurado') && aud2.includes('certificado_instalado'), 'auditoria registra endereço e certificado');
+  console.log('ok: endereço e HTTPS (certificado próprio, reinício em HTTPS e arquivo novo completado)');
 } catch (e) {
   console.error(saida.slice(-3000)); throw e;
 } finally {

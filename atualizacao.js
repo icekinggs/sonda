@@ -4,13 +4,13 @@ import { readFileSync } from 'node:fs';
 import { mkdir, writeFile, readdir, rm, stat } from 'node:fs/promises';
 import { gunzipSync } from 'node:zlib';
 import { spawnSync } from 'node:child_process';
-import { join, dirname } from 'node:path';
+import { join, dirname, resolve } from 'node:path';
 import { DIR, cifrar, decifrar } from './banco.js';
 
 const API = process.env.SONDA_API_GITHUB || 'https://api.github.com';
 const ARQ_CONFIG = join(DIR, 'atualizacao.json');
 // Arquivos que formam o sistema. Só estes são extraídos do pacote (nada de caminho arbitrário).
-const ARQUIVOS = ['server.js', 'scanner.js', 'banco.js', 'paginas.js', 'atualizacao.js', 'estilo.css', 'package.json',
+const ARQUIVOS = ['server.js', 'scanner.js', 'banco.js', 'paginas.js', 'atualizacao.js', 'dominio.js', 'estilo.css', 'package.json',
   'fontes/ibm-plex-sans-var.woff2', 'fontes/ibm-plex-mono-400.woff2', 'fontes/ibm-plex-mono-500.woff2'];
 const OBRIGATORIOS = ['server.js', 'scanner.js', 'banco.js', 'paginas.js', 'atualizacao.js', 'estilo.css'];
 
@@ -139,3 +139,22 @@ export async function aplicar() {
 }
 
 export const rodandoComInicializador = () => typeof process.send === 'function';
+
+// Versões antigas do atualizador só baixavam a lista de arquivos que conheciam. Se esta versão chegou
+// assim e falta um arquivo novo, baixa do mesmo commit só o que falta. Devolve true se completou.
+export async function completarArquivos() {
+  const sha = versaoAtual.commit; const aqui = import.meta.dirname;
+  if (!sha || !/^[0-9a-f]{40}$/.test(sha) || resolve(aqui).toLowerCase() !== resolve(DIR, 'versoes', sha).toLowerCase()) return false; // só na pasta baixada
+  const faltando = ARQUIVOS.filter(f => f.endsWith('.js')).filter(f => { try { readFileSync(join(aqui, f)); return false; } catch { return true; } });
+  if (!faltando.length) return false;
+  const pacote = gunzipSync(await github(`/repos/${config.repo}/tarball/${sha}`, 'bin'));
+  let gravados = 0;
+  for (const { nome, dados } of lerTar(pacote)) {
+    const relativo = nome.split('/').slice(1).join('/');
+    if (!faltando.includes(relativo)) continue;
+    await writeFile(join(aqui, relativo), dados);
+    if (spawnSync(process.execPath, ['--check', join(aqui, relativo)]).status !== 0) { await rm(join(aqui, relativo), { force: true }); continue; }
+    gravados++;
+  }
+  return gravados > 0;
+}

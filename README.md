@@ -60,7 +60,8 @@ Abra o endereço, informe o código do primeiro acesso e crie o administrador.
    número do chamado. O tratamento vale para o sistema nas próximas varreduras. Falso positivo e risco aceito saem das
    contas e ficam numa seção separada. Os prazos de cada gravidade ficam em **Configurações** (padrão: crítica 7 dias,
    alta 30, média 90, baixa 180). Falhas atrasadas aparecem no relatório e na visão geral.
-6. **Auditoria**: quem entrou, quem testou o quê, tentativas fora do escopo, alterações de sistemas e usuários.
+6. **Endereço e HTTPS** (admin): dá um nome à Sonda (ex.: `sonda.empresa.com.br`) e cria o registro no DNS sozinha: no servidor DNS da empresa pelo IP dele (atualização dinâmica, com chave TSIG opcional), na Cloudflare pela API, ou à mão, com conferência. O certificado pode ser **próprio**, **gratuito do Let's Encrypt** (validado pelo DNS, funciona com a máquina só na rede interna e renova sozinho) ou o **proxy da Cloudflare**. Troca o certificado sem reiniciar. Passo a passo nos tutoriais de instalação.
+7. **Auditoria**: quem entrou, quem testou o quê, tentativas fora do escopo, alterações de sistemas e usuários.
 
 ## Atualizações (com um clique)
 

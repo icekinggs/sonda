@@ -2572,3 +2572,23 @@ html.tema-escuro .novidades-fundo { background: rgba(0, 0, 0, 0.6); }
   .prazos-linha { grid-template-columns: 1fr 1fr; }
 }
 @media print { .falha-tratamento .tratamento-form, .falha-tratamento .campo-dica { display: none; } }
+
+/* Endereço e HTTPS ---------------------------------------------------------- */
+/* Cada escolha mostra só os campos dela. Sem suporte a :has, todos os campos ficam visíveis. */
+@supports selector(:has(a)) {
+  .form-endereco .so-ip-outro, .form-endereco .so-dns-servidor, .form-endereco .so-dns-empresa, .form-endereco .so-dns-cloudflare,
+  .form-endereco .so-cert-gratuito, .form-endereco .so-cert-cloudflare, .form-endereco .so-val-cloudflare { display: none; }
+  .form-endereco:has(#campo-ip option[value="outro"]:checked) .so-ip-outro,
+  .form-endereco:has(#dns-empresa:checked) .so-dns-servidor, .form-endereco:has(#dns-manual:checked) .so-dns-servidor,
+  .form-endereco:has(#dns-empresa:checked) .so-dns-empresa,
+  .form-endereco:has(#dns-cloudflare:checked) .so-dns-cloudflare,
+  .form-endereco:has(#cert-gratuito:checked) .so-cert-gratuito,
+  .form-endereco:has(#cert-cloudflare:checked) .so-cert-cloudflare { display: grid; gap: var(--e-4); }
+  /* o token já aparece no passo 2 quando o DNS também é a Cloudflare */
+  .form-endereco:has(#val-cloudflare:checked):not(:has(#dns-cloudflare:checked)) .so-val-cloudflare { display: grid; }
+}
+.so-cert-gratuito, .so-dns-empresa { padding-left: var(--e-4); border-left: 2px solid var(--borda); }
+.faixa-versao--aviso { background: var(--aviso-fundo); border-color: var(--aviso-borda); }
+.faixa-versao--aviso .icone { color: var(--aviso-texto); }
+.lista-corrigidas .icone--neutro { color: var(--texto-3); }
+.lista-corrigidas .icone--alerta { color: var(--aviso-texto); }

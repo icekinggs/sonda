@@ -100,7 +100,38 @@ Se existe um firewall da empresa entre os computadores e o servidor, peça a lib
 
 Pronto. Mande o endereço para a equipe.
 
+## Dar um nome e um certificado à Sonda (pela tela)
+
+Em vez de acessar pelo IP, a equipe pode usar um nome como `https://sonda.empresa.com.br:8443`. Entre como
+administrador e abra **Endereço e HTTPS**:
+
+1. **Nome:** informe o nome completo e escolha o IP desta máquina. Escolha o IP da placa de rede da empresa, não o
+   de uma VPN.
+2. **Onde criar o registro do nome:**
+   - **Servidor DNS da empresa:** informe o IP da máquina que roda o DNS. A Sonda cria o registro sozinha. No DNS do
+     Windows, a zona precisa aceitar atualização dinâmica: **Gerenciador DNS → Propriedades da zona → Atualizações
+     dinâmicas → "Não seguras e seguras"**. No BIND, use uma chave TSIG (campo em "Chave TSIG e porta").
+   - **Cloudflare:** a Sonda cria o registro pela API. No painel da Cloudflare, crie um token em **My Profile → API
+     Tokens → Create Token**, com o modelo **Edit zone DNS** e acesso só à zona do domínio.
+   - **Eu crio à mão:** você cria um registro **A** (nome → IP) no seu DNS. O botão **Conferir DNS** mostra o que o
+     DNS responde.
+3. **Certificado HTTPS:**
+   - **Próprio:** gerado pela Sonda na hora. Funciona em qualquer rede, mas o navegador avisa que não reconhece o
+     certificado.
+   - **Gratuito do Let's Encrypt:** reconhecido por todos os navegadores. Precisa de um domínio público
+     (`.com.br`, `.com`…), mas a máquina pode ficar só na rede interna. A validação é feita por um registro TXT no
+     DNS público: pela Cloudflare (a renovação também é automática) ou à mão (a Sonda mostra o registro e avisa
+     quando for a hora de renovar).
+   - **Proxy da Cloudflare:** a Cloudflare entrega o HTTPS na frente da Sonda. Só funciona se a máquina for
+     alcançável pela internet, numa das portas que a Cloudflare repassa (443, 2053, 2083, 2087, 2096 ou 8443).
+     Na Cloudflare, deixe o modo SSL/TLS em **Full**.
+4. Clique em **Salvar e aplicar**. O certificado troca na hora, sem derrubar quem está usando.
+
+O certificado escolhido nesta tela tem prioridade sobre o configurado no `config.json`.
+
 ## Usar o certificado da empresa
+
+Para um certificado emitido pela CA da própria empresa (o que a tela Endereço e HTTPS não gera):
 
 1. Peça à equipe de infraestrutura o certificado (`.pem` ou `.crt`) e a chave privada, com o nome ou o IP do servidor.
 2. Copie os dois arquivos para o servidor e deixe-os legíveis só para a Sonda:

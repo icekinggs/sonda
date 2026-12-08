@@ -1,1 +1,1 @@
-{"name":"sonda","version":"1.4.0","private":true,"type":"module","engines":{"node":">=20.11"},"scripts":{"start":"node server.js","test":"node testes/motor.js && node testes/sistema.js"}}
+{"name":"sonda","version":"1.5.0","private":true,"type":"module","engines":{"node":">=20.11"},"scripts":{"start":"node server.js","test":"node testes/motor.js && node testes/dominio.js && node testes/sistema.js"}}

@@ -20,6 +20,7 @@ const ACOES = {
   sistema_add: 'Cadastrou sistema', sistema_alterado: 'Alterou sistema', sistema_remove: 'Removeu sistema', login_testado: 'Testou login de sistema',
   usuario_criado: 'Criou usuário', usuario_alterado: 'Alterou usuário', senha_redefinida: 'Redefiniu senha', senha_trocada: 'Trocou a própria senha',
   falha_tratada: 'Tratou falha', atualizacao_config: 'Configurou atualização', atualizacao_aplicada: 'Atualizou o sistema', config_alterada: 'Alterou configurações',
+  endereco_configurado: 'Configurou endereço e HTTPS', dns_apontado: 'Apontou o nome no DNS', certificado_instalado: 'Instalou certificado HTTPS', certificado_falhou: 'Certificado HTTPS falhou',
 };
 const GRUPOS_AUDITORIA = {
   acessos: ['Acessos', ['login', 'login_falhou', 'sair', 'senha_trocada', 'instalar']],
@@ -28,8 +29,9 @@ const GRUPOS_AUDITORIA = {
   usuarios: ['Usuários', ['usuario_criado', 'usuario_alterado', 'senha_redefinida']],
   atualizacoes: ['Atualizações', ['atualizacao_config', 'atualizacao_aplicada']],
   configuracoes: ['Configurações', ['config_alterada']],
+  endereco: ['Endereço e HTTPS', ['endereco_configurado', 'dns_apontado', 'certificado_instalado', 'certificado_falhou']],
 };
-const RISCO = ['login_falhou', 'varredura_recusada'];
+const RISCO = ['login_falhou', 'varredura_recusada', 'certificado_falhou'];
 const curto = sha => sha ? sha.slice(0, 7) : 'desenvolvimento';
 const plural = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
 const semProtocolo = u => String(u || '').replace(/^https?:\/\//, '');
@@ -209,7 +211,7 @@ function navegacao(u, ativo, rodando, sufixo) {
   const item = (href, icone, texto, chave, extra = '') => `<li><a class="nav-item" href="${href}"${chave === ativo ? ' aria-current="page"' : ''}>${ic(icone)}<span>${texto}</span>${extra}</a></li>`;
   const contador = rodando ? `<span class="nav-contador" title="Varreduras rodando agora"><span class="pulso" aria-hidden="true"></span>${rodando}<span class="visualmente-oculto"> rodando</span></span>` : '';
   return `<nav class="nav-principal" aria-label="Principal${sufixo ? ' (celular)' : ''}"><div class="nav-grupo"><ul class="nav-grupo">${item('/', 'painel', 'Visão geral', 'visao')}${item('/varreduras', 'varredura', 'Varreduras', 'varreduras', contador)}</ul></div>${u.papel === 'admin'
-    ? `<div class="nav-grupo"><p class="nav-grupo-titulo" id="nav-admin${sufixo}">Administração</p><ul class="nav-grupo" aria-labelledby="nav-admin${sufixo}">${item('/sistemas', 'sistemas', 'Sistemas', 'sistemas')}${item('/usuarios', 'usuarios', 'Usuários', 'usuarios')}${item('/auditoria', 'auditoria', 'Auditoria', 'auditoria')}${item('/atualizacoes', 'atualizar', 'Atualizações', 'atualizacoes')}${item('/configuracoes', 'ajustes', 'Configurações', 'configuracoes')}</ul></div>` : ''}</nav>`;
+    ? `<div class="nav-grupo"><p class="nav-grupo-titulo" id="nav-admin${sufixo}">Administração</p><ul class="nav-grupo" aria-labelledby="nav-admin${sufixo}">${item('/sistemas', 'sistemas', 'Sistemas', 'sistemas')}${item('/usuarios', 'usuarios', 'Usuários', 'usuarios')}${item('/auditoria', 'auditoria', 'Auditoria', 'auditoria')}${item('/atualizacoes', 'atualizar', 'Atualizações', 'atualizacoes')}${item('/endereco', 'globo', 'Endereço e HTTPS', 'endereco')}${item('/configuracoes', 'ajustes', 'Configurações', 'configuracoes')}</ul></div>` : ''}</nav>`;
 }
 
 export function layout(titulo, corpo, c = {}, { ativo = '', refresh = 0 } = {}) {
@@ -221,6 +223,8 @@ export function layout(titulo, corpo, c = {}, { ativo = '', refresh = 0 } = {}) 
   const marca = empresa => `<a class="marca" href="/" aria-label="Sonda, ir para a visão geral">${MARCA}<span><span class="marca-nome">sonda</span>${empresa && preferencias.empresa ? `<span class="marca-empresa">${esc(preferencias.empresa)}</span>` : ''}</span></a>`;
   const faixa = u.papel === 'admin' && ativo !== 'atualizacoes' && temNovidade()
     ? `<div class="faixa-versao" role="region" aria-label="Atualização disponível">${ic('commit')}<span class="faixa-versao-msg"><strong>Nova versão disponível${estadoAtualizacao.ultimo.numero ? ` (${esc(estadoAtualizacao.ultimo.numero)})` : ''}:</strong> ${esc(estadoAtualizacao.ultimo.mensagem)}</span><a href="/atualizacoes">Ver e atualizar</a></div>` : '';
+  const faixaCert = c.alertaCertificado && ativo !== 'endereco'
+    ? `<div class="faixa-versao faixa-versao--aviso" role="region" aria-label="Certificado vencendo">${ic('cadeado')}<span class="faixa-versao-msg"><strong>O certificado HTTPS vence em ${fmt(c.alertaCertificado, { day: '2-digit', month: '2-digit' })}.</strong> A validação é à mão: renove para não aparecer aviso no navegador.</span><a href="/endereco">Renovar</a></div>` : '';
   return `${cabecaHtml(titulo, refresh)}
 <body${refresh ? ' class="estatica"' : ''}>
 <a class="pular-link" href="#conteudo">Pular para o conteúdo</a>
@@ -241,7 +245,7 @@ export function layout(titulo, corpo, c = {}, { ativo = '', refresh = 0 } = {}) 
       <div><div class="menu-movel-usuario">${pessoa}</div><div class="menu-movel-acoes"><a href="/conta">${ic('cadeado')}Minha senha</a>${sairForm}</div></div>
     </div></details>
 </header>
-${faixa}
+${faixa}${faixaCert}
 <main id="conteudo" class="conteudo" tabindex="-1">
 ${corpo}
 </main>
@@ -311,7 +315,7 @@ export const telaInstalar = (c, arquivoToken) => acesso('Primeiro acesso', `${ma
     ${campo('campo-codigo', 'Código de instalação', '<input class="entrada entrada--mono" name="token" type="text" autocomplete="off" required spellcheck="false">')}
     ${campo('campo-empresa', 'Nome da empresa', `<input class="entrada" name="empresa" type="text" autocomplete="organization" maxlength="60" placeholder="Ex.: Minha Empresa Ltda" value="${esc(c.empresa)}">`, { opc: true, dica: 'Aparece no menu, na tela de entrada e nos relatórios. Dá para mudar depois em Configurações.' })}
     ${campo('campo-nome', 'Seu nome', `<input class="entrada" name="nome" type="text" autocomplete="name" required maxlength="80" value="${esc(c.nome)}">`)}
-    ${campo('campo-usuario', 'Usuário', `<input class="entrada" name="login" type="text" autocomplete="username" required pattern="[a-zA-Z0-9._-]{3,40}" autocapitalize="none" spellcheck="false" value="${esc(c.login)}">`, { dica: 'É com ele que você vai entrar. Ex.: gustavo.alves' })}
+    ${campo('campo-usuario', 'Usuário', `<input class="entrada" name="login" type="text" autocomplete="username" required pattern="[a-zA-Z0-9._-]{3,40}" autocapitalize="none" spellcheck="false" value="${esc(c.login)}">`, { dica: 'É com ele que você vai entrar. Ex.: maria.silva' })}
     ${campo('campo-senha', 'Senha', '<input class="entrada" name="senha" type="password" autocomplete="new-password" required minlength="12">', { dica: 'Mínimo de 12 caracteres. Uma frase curta é mais fácil de lembrar.' })}
     ${campo('campo-senha2', 'Repita a senha', '<input class="entrada" name="senha2" type="password" autocomplete="new-password" required minlength="12">')}
     <button class="botao botao--primario botao--bloco" type="submit">Criar administrador</button>
@@ -994,4 +998,116 @@ export function telaErro(c, codigo, titulo, texto) {
   const corpo = `<div class="vazio"><p class="erro-codigo">Erro ${codigo}</p><h1 class="erro-titulo">${esc(titulo)}</h1><p class="vazio-texto">${esc(texto)}</p>
 <div class="acoes"><a class="botao botao--primario" href="/">Ir para a visão geral</a>${c.u ? '<a class="botao botao--secundario" href="/varreduras">Ver varreduras</a>' : ''}</div></div>`;
   return c.u && !c.u.trocarSenha ? layout(titulo, corpo, c) : acesso(titulo, `${marcaAcesso}<div class="acesso-cartao">${corpo}</div>`);
+}
+
+// ---------- Endereço e HTTPS ----------
+// Sem JavaScript: as partes de cada escolha aparecem pelo CSS (:has) conforme o botão marcado.
+export function telaEndereco(c, { D, porta, https, ips, conferencia }) {
+  const topo = cabecalho('Endereço e HTTPS', { sub: 'Um nome fácil para a equipe acessar a Sonda e o certificado do HTTPS.' });
+  if (!D) return layout('Endereço e HTTPS', `${topo}${avisos(c)}${alerta('aviso', '<strong>Falta um arquivo desta versão.</strong> Ela foi baixada por um atualizador antigo. A Sonda está buscando o arquivo no GitHub e reinicia sozinha; recarregue a página em um minuto.')}`, c, { ativo: 'endereco' });
+  const conf = D.conf; const t = D.tarefa; const f = c.form || {};
+  const v = (campo, padrao = '') => esc(f[campo] ?? padrao ?? '');
+  const marcado = (campo, valor, padrao) => (f[campo] ?? padrao) === valor ? ' checked' : '';
+  const cert = conf.certificado; const endereco = conf.nome ? `https://${conf.nome}${porta === 443 ? '' : ':' + porta}` : '';
+  const TIPO_CERT = { proprio: 'Próprio (gerado pela Sonda)', gratuito: "Gratuito (Let's Encrypt)", cloudflare: 'Próprio, atrás do proxy da Cloudflare' };
+
+  // Situação
+  const diasCert = cert?.validoAte ? Math.floor((new Date(cert.validoAte) - Date.now()) / 864e5) : null;
+  const situacao = `<section class="painel secao mb-6" aria-labelledby="t-situacao"><div class="painel-corpo">
+  <h2 class="secao-titulo mb-4" id="t-situacao">Situação</h2>
+  <dl class="metadados">
+    <div class="metadado"><dt>Endereço</dt><dd>${endereco ? `<span class="mono">${esc(endereco)}</span>` : '<span class="texto-3">nenhum nome configurado</span>'}</dd></div>
+    <div class="metadado"><dt>DNS</dt><dd>${conf.apontado ? `${esc(conf.nome)} → <span class="mono">${esc(conf.apontado.ip)}</span>${conf.apontado.proxy ? ' (proxy da Cloudflare)' : ''} <span class="texto-3">${relativa(conf.apontado.em)}</span>` : conf.dns?.tipo === 'manual' ? 'criado à mão (use Conferir)' : '<span class="texto-3">ainda não apontado</span>'}</dd></div>
+    <div class="metadado"><dt>Certificado</dt><dd>${cert?.ativo ? `${TIPO_CERT[cert.tipo] || 'Próprio'}<span class="texto-3"> · emitido por ${esc(cert.emissor)}</span>` : https ? 'O do instalador (próprio)' : '<span class="texto-3">sem HTTPS</span>'}</dd></div>
+    <div class="metadado"><dt>Vale até</dt><dd>${cert?.validoAte ? `${fmt(cert.validoAte, { day: '2-digit', month: '2-digit', year: 'numeric' })} <span class="${diasCert < 30 ? 'atraso atraso--erro' : 'texto-3'}">${diasCert < 0 ? 'vencido' : plural(diasCert, 'dia', 'dias')}</span>` : '—'}</dd></div>
+  </dl>
+  ${cert?.nomes?.length ? `<p class="minimo texto-3 mt-2">Vale para: <span class="mono">${cert.nomes.map(esc).join(', ')}</span></p>` : ''}
+  ${conferencia ? `<div class="conferencia mt-4"><h3 class="lado-titulo">O que o DNS responde para ${esc(conf.nome)}</h3><ul class="lista-corrigidas">
+    ${conferencia.empresa ? `<li>${conferencia.empresa.includes(conferencia.esperado) ? ic('check') : ic('aviso', 'icone--alerta')}<span>Servidor DNS ${esc(conf.dns.servidor)}: <span class="mono">${conferencia.empresa.map(esc).join(', ') || 'nada'}</span></span></li>` : ''}
+    <li>${conferencia.publico.includes(conferencia.esperado) ? ic('check') : ic('info', 'icone--neutro')}<span>DNS público: <span class="mono">${conferencia.publico.map(esc).join(', ') || 'nada'}</span>${conf.cert?.tipo === 'cloudflare' ? ' (com o proxy ligado, aparecem os IPs da Cloudflare)' : ''}</span></li>
+    <li>${ic('info', 'icone--neutro')}<span>IP esperado: <span class="mono">${esc(conferencia.esperado || '—')}</span></span></li></ul></div>` : ''}
+  </div>
+  ${conf.nome ? `<div class="painel-rodape"><div class="formulario-acoes">${formBotao(c, '/endereco/conferir', `${ic('globo')}Conferir DNS`)}${cert?.ativo || conf.cert ? formBotao(c, '/endereco/certificado', `${ic('atualizar')}${conf.cert?.tipo === 'gratuito' ? 'Renovar certificado agora' : 'Gerar o certificado de novo'}`) : ''}</div></div>` : ''}
+</section>`;
+
+  // Tarefa em andamento / resultado / TXT manual
+  let andamento = '';
+  if (t.rodando) andamento = alerta('info', `<strong>${esc(t.fase)}…</strong> Esta página se atualiza sozinha.`);
+  else if (t.aguardando) andamento = `<section class="painel secao" aria-labelledby="t-txt"><div class="painel-corpo prosa">
+  <h2 class="secao-titulo" id="t-txt">Crie ${t.registros.length > 1 ? 'estes registros' : 'este registro'} no DNS público do domínio</h2>
+  <p>O Let's Encrypt confere se você controla o domínio procurando um registro TXT. Crie no painel do DNS público de <strong>${esc(conf.nome)}</strong>:</p>
+  <div class="tabela-envoltorio"><table class="tabela tabela--densa"><thead><tr><th scope="col">Tipo</th><th scope="col">Nome</th><th scope="col">Valor</th></tr></thead><tbody>${t.registros.map(r => `<tr><td>TXT</td><td class="mono quebra">${esc(r.nome)}</td><td class="mono quebra">${esc(r.valor)}</td></tr>`).join('')}</tbody></table></div>
+  <p class="pequeno texto-2">Alguns painéis pedem só a parte antes do domínio (por exemplo <span class="mono">_acme-challenge.sonda</span>). Use um TTL baixo, como 60 ou 300 segundos. Depois de criar, espere um ou dois minutos e clique em continuar. O registro pode ser apagado depois que o certificado sair.</p>
+  </div><div class="painel-rodape"><div class="formulario-acoes">${formBotao(c, '/endereco/continuar', 'Já criei, continuar', 'botao botao--primario')}${formBotao(c, '/endereco/cancelar', 'Cancelar', 'botao botao--fantasma')}</div></div></section>`;
+  else if (t.erro) andamento = alerta('erro', `<strong>Não deu certo:</strong> ${esc(t.erro)}`);
+  else if (t.ok) andamento = alerta('sucesso', esc(t.ok));
+
+  // Formulário
+  const ipAtual = conf.ipAuto === true ? 'auto' : conf.ip || ips[0]?.ip || 'outro';
+  const ipSel = f.ip ?? (ipAtual && ipAtual !== 'auto' && !ips.some(x => x.ip === ipAtual) ? 'outro' : ipAtual);
+  const opcao = (nome, valor, titulo, texto, padrao, id) => `<label class="papel-opcao"><input type="radio" name="${nome}" value="${valor}" id="${id}"${marcado(nome, valor, padrao)}><span class="papel-opcao-nome">${titulo}</span><span class="papel-opcao-texto">${texto}</span></label>`;
+  const dnsPadrao = conf.dns?.tipo || 'empresa'; const certPadrao = conf.cert?.tipo || 'proprio'; const valPadrao = conf.cert?.validacao || 'cloudflare';
+  const tokenCampo = id => campo(id, 'Token de API da Cloudflare', `<input class="entrada" name="cfToken" type="password" autocomplete="off" maxlength="200"${conf.cfToken ? ' placeholder="••••••••••••  (salvo)"' : ''}>`, { dica: `${conf.cfToken ? 'Salvo. Deixe em branco para manter. ' : ''}No painel da Cloudflare: My Profile → API Tokens → Create Token → modelo "Edit zone DNS", só na zona do domínio. Fica cifrado no servidor.` });
+  const form = `<form class="formulario form-endereco" method="post" action="/endereco">${campoCsrf(c)}
+  <h2 class="secao-titulo">1. Nome</h2>
+  ${campo('campo-nome', 'Nome da Sonda', `<input class="entrada entrada--mono" name="nome" type="text" required maxlength="253" placeholder="sonda.empresa.com.br" spellcheck="false" autocapitalize="none" value="${v('nome', conf.nome)}">`, { dica: `A equipe vai acessar https://nome:${porta}.` })}
+  <div class="campo"><label class="campo-rotulo" for="campo-ip">IP desta máquina</label>
+    <span class="selecao"><select class="entrada" id="campo-ip" name="ip">
+      ${ips.map(x => `<option value="${esc(x.ip)}"${ipSel === x.ip ? ' selected' : ''}>${esc(x.ip)} (${esc(x.rede)})</option>`).join('')}
+      <option value="auto"${ipSel === 'auto' ? ' selected' : ''}>Automático: o primeiro IP da máquina, e reaponta se ele mudar</option>
+      <option value="outro"${ipSel === 'outro' ? ' selected' : ''}>Outro (por exemplo, o IP público do roteador)</option>
+    </select>${ic('baixo')}</span></div>
+  <div class="so-ip-outro">${campo('campo-ip-outro', 'Outro IP', `<input class="entrada entrada--mono" name="ipOutro" type="text" maxlength="15" inputmode="decimal" placeholder="200.100.50.10" value="${v('ipOutro', conf.ipAuto === false ? conf.ip : '')}">`)}</div>
+
+  <fieldset class="formulario-grupo"><legend class="visualmente-oculto">Onde criar o registro</legend><h2 class="secao-titulo" aria-hidden="true">2. Onde criar o registro do nome</h2>
+  <div class="papel-opcoes">
+    ${opcao('dnsTipo', 'empresa', 'Servidor DNS da empresa', 'A Sonda cria o registro sozinha no servidor DNS (Windows Server DNS, BIND…) pelo IP dele.', dnsPadrao, 'dns-empresa')}
+    ${opcao('dnsTipo', 'cloudflare', 'Cloudflare', 'A Sonda cria o registro pela API da Cloudflare.', dnsPadrao, 'dns-cloudflare')}
+    ${opcao('dnsTipo', 'manual', 'Eu crio à mão', 'Você cria o registro A no painel do seu DNS. A Sonda só confere se ele já responde.', dnsPadrao, 'dns-manual')}
+  </div>
+  <div class="so-dns-servidor">${campo('campo-dns', 'IP do servidor DNS', `<input class="entrada entrada--mono" name="dnsServidor" type="text" maxlength="15" inputmode="decimal" placeholder="192.168.0.10" value="${v('dnsServidor', conf.dns?.servidor)}">`, { dica: 'O IP da máquina que roda o DNS. No modo à mão é opcional: serve para conferir.' })}</div>
+  <div class="so-dns-empresa">
+    ${campo('campo-zona', 'Zona', `<input class="entrada entrada--mono" name="dnsZona" type="text" maxlength="253" placeholder="empresa.com.br" spellcheck="false" value="${v('dnsZona', conf.dns?.zona)}">`, { opc: true, dica: 'Em branco: a Sonda descobre.' })}
+    <details class="opcoes-avancadas"><summary>${ic('direita', 'icone--14')}Chave TSIG e porta ${opcional}</summary><div class="opcoes-avancadas-corpo">
+      ${campo('campo-tsig-nome', 'Nome da chave', `<input class="entrada entrada--mono" name="tsigNome" type="text" maxlength="200" spellcheck="false" value="${v('tsigNome', conf.dns?.tsigNome)}">`)}
+      <div class="campo"><label class="campo-rotulo" for="campo-tsig-alg">Algoritmo</label><span class="selecao"><select class="entrada" id="campo-tsig-alg" name="tsigAlg">${['hmac-sha256', 'hmac-sha512', 'hmac-sha1'].map(a => `<option${(f.tsigAlg ?? conf.dns?.tsigAlg) === a ? ' selected' : ''}>${a}</option>`).join('')}</select>${ic('baixo')}</span></div>
+      ${campo('campo-dns-porta', 'Porta do DNS', `<input class="entrada num" name="dnsPorta" type="number" min="1" max="65535" value="${v('dnsPorta', conf.dns?.porta || 53)}">`)}
+      <div class="largura-total">${campo('campo-tsig-segredo', 'Segredo (base64)', `<input class="entrada entrada--mono" name="tsigSegredo" type="password" autocomplete="off" maxlength="200"${conf.dns?.tsigSegredo ? ' placeholder="••••••••••••  (salvo)"' : ''}>`, { dica: 'Do BIND (tsig-keygen). Sem chave, a zona precisa aceitar atualização dinâmica não segura: no DNS do Windows, Propriedades da zona → Atualizações dinâmicas → "Não seguras e seguras".' })}</div>
+    </div></details>
+  </div>
+  <div class="so-dns-cloudflare">${tokenCampo('campo-cf-token')}</div>
+  </fieldset>
+
+  <fieldset class="formulario-grupo"><legend class="visualmente-oculto">Certificado HTTPS</legend><h2 class="secao-titulo" aria-hidden="true">3. Certificado HTTPS</h2>
+  <div class="papel-opcoes">
+    ${opcao('certTipo', 'proprio', 'Próprio', 'Gerado pela Sonda na hora, funciona em qualquer rede. O navegador avisa que não reconhece o certificado.', certPadrao, 'cert-proprio')}
+    ${opcao('certTipo', 'gratuito', "Gratuito do Let's Encrypt", 'Reconhecido por todos os navegadores, sem aviso. Precisa de um domínio público; a máquina pode ficar só na rede interna. Renova sozinho a cada 60 dias.', certPadrao, 'cert-gratuito')}
+    ${opcao('certTipo', 'cloudflare', 'Proxy da Cloudflare', 'A Cloudflare entrega o HTTPS de graça na frente da Sonda. A máquina precisa ser alcançável pela internet nesse IP.', certPadrao, 'cert-cloudflare')}
+  </div>
+  <div class="so-cert-gratuito">
+    ${campo('campo-email', 'E-mail para avisos', `<input class="entrada" name="email" type="email" maxlength="120" autocomplete="email" placeholder="ti@empresa.com.br" value="${v('email', conf.cert?.email)}">`, { opc: true, dica: "O Let's Encrypt avisa nele se algo der errado com o certificado." })}
+    <p class="formulario-grupo-titulo">Como provar que o domínio é de vocês</p>
+    <div class="papel-opcoes">
+      ${opcao('validacao', 'cloudflare', 'Cloudflare, sozinho', 'A Sonda cria e apaga o registro TXT de validação pela API.', valPadrao, 'val-cloudflare')}
+      ${opcao('validacao', 'empresa', 'Servidor DNS da empresa, sozinho', 'Só se esse servidor também responde pelo domínio na internet.', valPadrao, 'val-empresa')}
+      ${opcao('validacao', 'manual', 'Eu crio o TXT à mão', 'A Sonda mostra o registro TXT e espera você criar. A renovação também é à mão: a Sonda avisa quando chegar a hora.', valPadrao, 'val-manual')}
+    </div>
+    <div class="so-val-cloudflare">${tokenCampo('campo-cf-token-2')}</div>
+    <label class="caixa-selecao"><input type="checkbox" name="teste" value="1"${(f.teste ?? (conf.cert?.teste ? '1' : '')) === '1' ? ' checked' : ''}><span class="caixa-selecao-texto">Usar o ambiente de teste do Let's Encrypt</span><span class="campo-dica">Para experimentar sem gastar o limite de pedidos. O certificado de teste não é reconhecido pelos navegadores.</span></label>
+  </div>
+  <div class="so-cert-cloudflare">${alerta('info', `Com o proxy ligado, a equipe acessa pela Cloudflare: ela precisa alcançar <strong>este IP na porta ${porta}</strong> pela internet${D.PORTAS_PROXY_CLOUDFLARE.includes(porta) ? '' : ` — e a Cloudflare só repassa as portas ${D.PORTAS_PROXY_CLOUDFLARE.join(', ')}; a Sonda está na ${porta}`}. A Sonda instala um certificado próprio por trás. Na Cloudflare, em SSL/TLS, deixe o modo <strong>Full</strong>.`)}</div>
+  </fieldset>
+  <div class="formulario-acoes"><button class="botao botao--primario" type="submit"${t.rodando ? ' disabled' : ''}>Salvar e aplicar</button><span class="pequeno texto-2">Aponta o nome e gera o certificado. O HTTPS troca na hora, sem derrubar quem está usando.</span></div>
+</form>`;
+  const lado = `<aside class="prosa pequeno">
+  <h2 class="lado-titulo">Qual certificado escolher</h2>
+  <p><strong>Rede interna com domínio público</strong> (como sonda.empresa.com.br, acessada só por dentro): gratuito do Let's Encrypt, validando pela Cloudflare ou com o TXT à mão.</p>
+  <p><strong>Nome só interno</strong> (.local, .corp): próprio. Nenhuma autoridade pública emite para esses nomes.</p>
+  <p><strong>Sonda aberta na internet:</strong> proxy da Cloudflare ou Let's Encrypt.</p>
+  <h2 class="lado-titulo mt-4">Segurança</h2>
+  <p>Token, chave TSIG e chave da conta do Let's Encrypt ficam cifrados no servidor e nunca voltam para a tela. Cada mudança fica na auditoria.</p>
+  ${https ? '' : '<p><strong>A Sonda está rodando sem HTTPS.</strong> Ao gerar o certificado, ela reinicia em HTTPS.</p>'}
+</aside>`;
+  return layout('Endereço e HTTPS', `${topo}${avisos(c)}${andamento}${situacao}
+<div class="grade-lateral grade-lateral--larga">${form}${lado}</div>`, c, { ativo: 'endereco', refresh: t.rodando ? 3 : 0 });
 }

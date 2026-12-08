@@ -14,7 +14,7 @@ const srv = http.createServer(async (req, res) => {
   visitados.push(u.pathname);
   if (req.headers.origin) res.setHeader('access-control-allow-origin', req.headers.origin), res.setHeader('access-control-allow-credentials', 'true');
   const html = (b, h = {}) => { res.writeHead(200, { 'content-type': 'text/html', ...h }); res.end(`<html><body>${b}</body></html>`); };
-  // Sistema com login em /app/ (como homologacao.empresa.com.br/motociclo)
+  // Sistema com login em /app/ (como homologacao.empresa.com.br/portal)
   const sid = /sid=(\w+)/.exec(req.headers.cookie || '')?.[1];
   const formLogin = erro => html(`${erro ? '<p>Senha incorreta</p>' : ''}<form method="post" action="/app/login"><input type="hidden" name="csrf" value="tok123">
     <input type="text" name="usuario"><input type="password" name="senha"><input type="checkbox" name="manterConectado" value="true"><button>Entrar</button></form>`);
