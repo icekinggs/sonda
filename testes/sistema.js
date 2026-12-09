@@ -275,6 +275,24 @@ try {
   await admin(`/sistemas/${idSis}`, sisBase);
   assert.ok(!(await admin('/sistemas')).html.includes('não testa das'), 'apagar o horário libera o dia todo');
   console.log('ok: testar de novo só uma falha e horário proibido');
+  // Janela de manutenção (o servidor de teste roda em UTC: o campo datetime-local é a hora UTC)
+  {
+    const campoData = ms => new Date(ms).toISOString().slice(0, 16);
+    assert.match((await admin(`/sistemas/${idSis}`, { ...sisBase, manutencaoAte: campoData(Date.now() + 40 * 864e5) })).html, /no máximo 30 dias/, 'janela longa demais é recusada');
+    assert.match((await admin(`/sistemas/${idSis}`, { ...sisBase, manutencaoDe: campoData(Date.now() + 7200e3), manutencaoAte: campoData(Date.now() + 3600e3) })).html, /terminar depois de começar/);
+    await admin(`/sistemas/${idSis}`, { ...sisBase, manutencaoDe: campoData(Date.now() + 864e5), manutencaoAte: campoData(Date.now() + 2 * 864e5), manutencaoMotivo: 'troca de servidor' });
+    assert.ok((await admin('/sistemas')).html.includes('manutenção marcada para'), 'lista mostra a manutenção marcada');
+    await admin(`/sistemas/${idSis}`, { ...sisBase, manutencaoAte: campoData(Date.now() + 2 * 3600e3), manutencaoMotivo: 'troca de servidor' });
+    const lista = (await admin('/sistemas')).html;
+    assert.ok(lista.includes('manutenção até'), 'lista mostra o sistema em manutenção');
+    assert.match((await admin('/varreduras', { csrf, sistema: idSis, caminho: '' })).html, /está em manutenção até [^<]+\(troca de servidor\)/, 'não inicia varredura na manutenção');
+    assert.match((await admin(r.local + '/retestar', { csrf, falha: 'sqli' })).html, /está em manutenção/, 'nem reteste');
+    assert.match((await admin(`/sistemas/${idSis}`)).html, /name="manutencaoMotivo"[^>]*value="troca de servidor"/, 'o formulário mostra a janela atual');
+    assert.ok((await readFile(join(dados, 'auditoria.jsonl'), 'utf8')).includes('manutenção até'), 'auditoria registra a janela');
+    await admin(`/sistemas/${idSis}`, sisBase);
+    assert.ok(!(await admin('/sistemas')).html.includes('manutenção até'), 'apagar a janela encerra a manutenção');
+    console.log('ok: janela de manutenção');
+  }
   // Evolução do sistema e relatório executivo (qualquer usuário vê)
   assert.ok((await ana('/')).html.includes(`/evolucao/${idSis}`), 'visão geral leva para a evolução');
   const evo = (await ana(`/evolucao/${idSis}`)).html;

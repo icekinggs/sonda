@@ -199,6 +199,20 @@ export function bloqueadoEm(s, d = new Date()) {
   return de <= ate ? m >= de && m < ate : m >= de || m < ate;
 }
 export const textoBloqueio = b => `não testa das ${b.de} às ${b.ate}`;
+// Janela de manutenção ({ de, ate, motivo } em ISO): nada de varredura nem aviso do sistema nesse período.
+// A agenda não muda: a varredura que caiu dentro da janela roda uma vez quando ela acaba.
+export const emManutencao = (s, d = new Date()) => { const m = s?.manutencao; return !!m && new Date(m.de) <= d && d < new Date(m.ate); };
+export const manutencaoFutura = (s, d = new Date()) => !!s?.manutencao && new Date(s.manutencao.de) > d;
+const diaHora = iso => fmt(iso, { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).replace(',', '');
+export const fimManutencao = m => diaHora(m.ate);
+// Por que o sistema não pode ser testado agora (ou '' se pode).
+export function impedimento(s, d = new Date()) {
+  if (emManutencao(s, d)) return `${s.nome} está em manutenção até ${diaHora(s.manutencao.ate)}${s.manutencao.motivo ? ` (${s.manutencao.motivo})` : ''}. Nada é testado nesse período.`;
+  if (bloqueadoEm(s, d)) return `${s.nome} não pode ser testado agora: o cadastro proíbe varreduras das ${s.bloqueio.de} às ${s.bloqueio.ate}.`;
+  return '';
+}
+// Data ISO → valor de <input type="datetime-local"> no fuso do servidor.
+const paraCampoData = iso => { if (!iso) return ''; const d = new Date(iso); const p = n => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`; };
 export const proximaDoSistema = s => s.agenda ? proximaExecucao(s.agenda, new Date(s.agenda.ultima || s.agenda.desde)) : null;
 export const descricaoAgenda = a => `${a.freq === 'diaria' ? 'todo dia' : a.freq === 'semanal' ? (a.dia === 0 || a.dia === 6 ? 'todo ' : 'toda ') + DIAS_SEMANA[a.dia] : `todo dia ${a.dia}`}, ${a.hora}`;
 const rotuloSev = sev => ROTULO[sev] || sev;
@@ -1088,8 +1102,8 @@ export function telaRelatorio(c, v, quem, { anterior = null, sistema = null } = 
   const deNovo = `<a class="botao botao--secundario botao--pequeno" href="/varreduras${v.sistemaId ? '?sistema=' + encodeURIComponent(v.sistemaId) : ''}">${ic('atualizar')}Iniciar de novo</a>`;
   const iniciarDeNovo = `<span class="alerta-acao">${deNovo}</span>`;
   let estado = '';
-  if (v.situacao === 'cancelada') estado = alerta('info', v.motivo === 'horario'
-    ? `<strong>Varredura parada sozinha</strong>${v.fim ? ` às ${hora(v.fim)}` : ''}: entrou no horário proibido do sistema. O relatório mostra só o que foi testado até ali.`
+  if (v.situacao === 'cancelada') estado = alerta('info', v.motivo === 'horario' || v.motivo === 'manutencao'
+    ? `<strong>Varredura parada sozinha</strong>${v.fim ? ` às ${hora(v.fim)}` : ''}: ${v.motivo === 'manutencao' ? 'começou a janela de manutenção do sistema' : 'entrou no horário proibido do sistema'}. O relatório mostra só o que foi testado até ali.`
     : `<strong>Varredura cancelada</strong>${v.fim ? ` às ${hora(v.fim)}` : ''}. O relatório mostra só o que foi testado até ali.`, iniciarDeNovo);
   if (v.situacao === 'interrompida') estado = alerta('aviso', '<strong>Varredura interrompida.</strong> A Sonda reiniciou durante a varredura (atualização ou desligamento do servidor). O relatório mostra o que foi testado até ali.', iniciarDeNovo);
   const cabeca = `<header class="relatorio-cabecalho">
@@ -1275,7 +1289,7 @@ export function telaSistemas(c, sistemas, nomes, lista) {
     const ultima = daqui[0]; const conc = daqui.find(v => v.situacao === 'concluída');
     const pior = conc && piorSev(contagem(abertos(conc)));
     return `<tr id="s-${s.id}">
-  <td class="celula-topo"><div class="celula-principal"><span class="nome">${esc(s.nome)}</span><span class="endereco">${esc(semProtocolo(s.url))}</span>${s.obs ? `<span class="minimo texto-3">${esc(s.obs)}</span>` : ''}${s.responsavel ? `<span class="minimo texto-2 sistema-responsavel" title="${esc(s.responsavel.emails.join(', '))}">${ic('usuarios', 'icone--14')}${esc(s.responsavel.nome || s.responsavel.emails[0])}${s.responsavel.ultimo?.ok === false ? ' <span class="texto-erro">· aviso falhou</span>' : ''}</span>` : ''}</div></td>
+  <td class="celula-topo"><div class="celula-principal"><span class="nome">${esc(s.nome)}${emManutencao(s) ? ` <span class="selo selo--aviso" title="${esc(s.manutencao.motivo || '')}">${ic('relogio', 'icone--14')}manutenção até ${fimManutencao(s.manutencao)}</span>` : manutencaoFutura(s) ? ` <span class="selo selo--contorno" title="${esc(s.manutencao.motivo || '')}">manutenção marcada para ${diaHora(s.manutencao.de)}</span>` : ''}</span><span class="endereco">${esc(semProtocolo(s.url))}</span>${s.obs ? `<span class="minimo texto-3">${esc(s.obs)}</span>` : ''}${s.responsavel ? `<span class="minimo texto-2 sistema-responsavel" title="${esc(s.responsavel.emails.join(', '))}">${ic('usuarios', 'icone--14')}${esc(s.responsavel.nome || s.responsavel.emails[0])}${s.responsavel.ultimo?.ok === false ? ' <span class="texto-erro">· aviso falhou</span>' : ''}</span>` : ''}</div></td>
   <td data-rotulo="Login">${s.login ? `<div class="celula-principal"><span>automático</span><span class="endereco">${esc(s.login.usuario)}</span>${formBotao(c, `/sistemas/${s.id}/testar`, `${ic('entrar')}Testar login`, 'botao botao--link pequeno')}</div>` : '<span class="texto-3">—</span>'}</td>
   <td data-rotulo="Certificado" class="sem-quebra">${s.inseguro ? '<span class="selo selo--contorno">interno aceito</span>' : 'exige válido'}</td>
   <td data-rotulo="Última varredura"><div class="celula-principal">${!ultima ? '<span class="texto-3">nunca</span>' : ultima.situacao === 'concluída' ? quando(ultima.inicio) : `<span>${selo(ultima.situacao)}<span class="situacao-detalhe">${ultima.situacao === 'rodando' ? relativa(ultima.inicio) : `${diaMes(ultima.inicio)} ${hora(ultima.inicio)}`}</span></span>`}${s.agenda ? (p => `<span class="agenda-proxima">${ic('relogio', 'icone--14')}<span>${descricaoAgenda(s.agenda)}<span class="texto-3"> · próxima ${diaMes(p)} ${hora(p)}</span></span></span>`)(proximaDoSistema(s).toISOString()) : ''}${s.bloqueio ? `<span class="agenda-proxima">${ic('proibido', 'icone--14')}<span>${textoBloqueio(s.bloqueio)}</span></span>` : ''}</div></td>
@@ -1380,6 +1394,16 @@ export function telaSistemaForm(c, s = {}) {
     </div>
     <p class="campo-dica" id="bloqueio-nota">Por exemplo, das 08:00 às 18:00, para não atrapalhar quem usa o sistema. Nesse horário ninguém inicia varredura nele, a agendada espera, e a que estiver rodando para sozinha. Deixe em branco para liberar o dia todo.</p>
   </fieldset>
+  ${(mt => `<fieldset class="formulario-grupo" aria-describedby="manutencao-nota">
+    <legend class="visualmente-oculto">Janela de manutenção</legend>
+    <p class="formulario-grupo-titulo" aria-hidden="true">Janela de manutenção ${opcional}</p>
+    <div class="duas-colunas">
+      ${campo('manutencao-de', 'Começa', `<input class="entrada num" name="manutencaoDe" type="datetime-local" value="${esc(paraCampoData(mt?.de))}">`, { dica: 'Em branco: agora.' })}
+      ${campo('manutencao-ate', 'Termina', `<input class="entrada num" name="manutencaoAte" type="datetime-local" value="${esc(paraCampoData(mt?.ate))}">`)}
+    </div>
+    ${campo('manutencao-motivo', 'Motivo', `<input class="entrada" name="manutencaoMotivo" type="text" maxlength="120" autocomplete="off" placeholder="Ex.: troca de servidor, versão nova em implantação" value="${esc(mt?.motivo)}">`, { opc: true })}
+    <p class="campo-dica" id="manutencao-nota">Para uma parada planejada, de até 30 dias. Durante a janela, ninguém inicia varredura no sistema, a que estiver rodando para e nenhum aviso dele é enviado (falhas novas, atrasadas, certificado). A agenda continua como está: a varredura que cair na janela roda uma vez quando ela acabar. Apague o fim para encerrar antes.</p>
+  </fieldset>`)(s.manutencao && !(new Date(s.manutencao.ate) <= new Date()) ? s.manutencao : null)}
   ${campoAgenda(s.agenda || {})}
   <div class="formulario-acoes">
     <button class="botao botao--primario" type="submit">${editar ? 'Salvar alterações' : 'Cadastrar sistema'}</button>

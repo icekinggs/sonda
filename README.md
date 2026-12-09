@@ -164,6 +164,9 @@ ser testado.
   mostra como.
 - **Agenda e horário proibido:** agende todo dia, toda semana ou todo mês. No horário proibido (ex.: das 08:00 às 18:00)
   ninguém inicia varredura, a agendada espera e a que estiver rodando para sozinha.
+- **Janela de manutenção:** para uma parada planejada (até 30 dias), informe quando começa e termina. Nesse período
+  ninguém varre o sistema, a varredura que estiver rodando para e nenhum aviso dele sai (falhas novas, atrasadas,
+  certificado). A agenda não muda: a varredura que cair na janela roda uma vez quando ela acabar.
 - Marque **aceitar certificado interno** para sistemas com HTTPS da própria empresa.
 
 **Descobrir sistemas:** em Sistemas → **Descobrir sistemas**, informe o domínio da empresa. A Sonda procura nos

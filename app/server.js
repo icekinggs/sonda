@@ -279,7 +279,7 @@ async function avisar(msg, so = null) {
 // Quem já está nos destinatários gerais não recebe duas vezes.
 async function avisarResponsavel(sis, msg) {
   const av = db.preferencias.avisos; const r = sis?.responsavel;
-  if (!A || !av?.email?.ativo || !r?.emails?.length) return;
+  if (!A || !av?.email?.ativo || !r?.emails?.length || P.emManutencao(sis)) return;
   const gerais = new Set(String(av.email.para || '').toLowerCase().split(/[,;\s]+/).filter(Boolean));
   const para = r.emails.filter(e => !gerais.has(e.toLowerCase()));
   if (!para.length) return;
@@ -312,7 +312,7 @@ function avisarFim(v) {
       linhas: [...novas.slice(0, 15).map(n => `• [${n.sev}] ${n.titulo}${n.paginas > 1 ? ` (${n.paginas} páginas)` : ''}`), ...(novas.length > 15 ? [`… e mais ${novas.length - 15}.`] : []), quando], link,
     };
   }
-  if (msg) {
+  if (msg && !P.emManutencao(sistemaDe(v.sistemaId))) {
     avisar(msg).catch(e => console.error('Aviso:', e.message));
     avisarResponsavel(sistemaDe(v.sistemaId), msg).catch(e => console.error('Aviso:', e.message));
   }
@@ -324,7 +324,7 @@ function resumoSemanal(agora) {
   if (!A || !av?.atrasadas || !av.desde) return;
   if (P.proximaExecucao(RESUMO, new Date(av.ultimoResumo || av.desde)) > agora) return;
   av.ultimoResumo = agora.toISOString();
-  const lista = P.atrasadasPorSistema(db.sistemas);
+  const lista = P.atrasadasPorSistema(db.sistemas.filter(s => !P.emManutencao(s, agora)));
   if (!lista.length) { db.salvarPreferencias(); return; }
   const total = lista.reduce((t, s) => t + s.itens.length, 0);
   avisar({
@@ -416,6 +416,7 @@ async function conferirCertificados(agora) {
     av.ultimaConferenciaCert = hoje;
     const alvos = new Map();
     for (const s of db.sistemas) {
+      if (P.emManutencao(s, agora)) continue; // em manutenção: confere quando voltar
       try {
         const u = new URL(s.url); if (u.protocol !== 'https:') continue;
         if (!alvos.has(u.origin)) alvos.set(u.origin, { nome: s.nome, sistemas: [] });
@@ -488,12 +489,12 @@ function verificarAgenda() {
   // Varredura que entrou no horário proibido do sistema: para sozinha.
   for (const [id, controle] of emAndamento) {
     const v = db.varreduras.get(id); const sis = v && db.sistemas.find(s => s.id === v.sistemaId);
-    if (sis && P.bloqueadoEm(sis, agora) && !controle.signal.aborted) { v.motivo = 'horario'; controle.abort(); }
+    if (sis && (P.bloqueadoEm(sis, agora) || P.emManutencao(sis, agora)) && !controle.signal.aborted) { v.motivo = P.emManutencao(sis, agora) ? 'manutencao' : 'horario'; controle.abort(); }
   }
   for (const sis of db.sistemas) {
     const a = sis.agenda;
     if (!a || P.proximaDoSistema(sis) > agora) continue;
-    if (P.bloqueadoEm(sis, agora)) continue; // espera o horário proibido acabar
+    if (P.impedimento(sis, agora)) continue; // espera o horário proibido ou a manutenção acabar
     if ([...db.varreduras.values()].some(v => v.sistemaId === sis.id && v.situacao === 'rodando')) continue; // espera a que está rodando
     if (emAndamento.size >= db.config.maxSimultaneas) break; // tenta de novo na próxima volta
     a.ultima = agora.toISOString(); db.salvarSistemas();
@@ -516,7 +517,7 @@ function iniciarVarredura(c, f, ip, agendada = false) {
   const caminho = (f.get('caminho') || '').trim();
   let alvo; try { alvo = new URL(caminho.replace(/^\/+/, ''), sis.url + '/').href; } catch { return 'Caminho inválido.'; }
   if (!dentroDoSistema(alvo, sis.url)) { db.auditar(c.u.login, 'varredura_recusada', alvo, ip); return 'O caminho precisa ficar dentro do endereço do sistema.'; }
-  if (P.bloqueadoEm(sis)) return `${sis.nome} não pode ser testado agora: o cadastro proíbe varreduras das ${sis.bloqueio.de} às ${sis.bloqueio.ate}.`;
+  if (P.impedimento(sis)) return P.impedimento(sis);
   const cabecalhos = {};
   for (const linha of (f.get('cabecalhos') || '').split(/\r?\n/)) {
     if (!linha.trim()) continue;
@@ -927,7 +928,7 @@ async function rotear(req, res) {
       const voltar = (extraC, status) => responder(res, status, P.telaRelatorio({ ...c, ...extraC }, v, nomes()[v.usuarioId] || '—', extra()));
       if (!itens.length || v.situacao !== 'concluída') return ir(res, `/varreduras/${v.id}`);
       if (!sis) return voltar({ erro: 'O sistema desta varredura não está mais cadastrado.' }, 409);
-      if (P.bloqueadoEm(sis)) return voltar({ erro: `${sis.nome} não pode ser testado agora: o cadastro proíbe varreduras das ${sis.bloqueio.de} às ${sis.bloqueio.ate}.` }, 409);
+      if (P.impedimento(sis)) return voltar({ erro: P.impedimento(sis) }, 409);
       if (retestando.has(v.id + fid)) return voltar({ erro: 'Esta falha já está sendo testada de novo. Aguarde um pouco e recarregue.' }, 409);
       if (retestando.size >= 3) return voltar({ erro: 'Já há 3 testes de falha rodando. Aguarde um pouco.' }, 409);
       retestando.add(v.id + fid);
@@ -1029,6 +1030,18 @@ async function rotear(req, res) {
       if (bDe === bAte) return erro('O horário proibido precisa terminar numa hora diferente da que começa.');
       bloqueio = { de: bDe, ate: bAte };
     }
+    // Janela de manutenção: datas no fuso do servidor (o mesmo do horário proibido e da agenda).
+    let manutencao = null;
+    const mDe = (f.get('manutencaoDe') || '').trim(); const mAte = (f.get('manutencaoAte') || '').trim(); const mMotivo = umaLinha(f.get('manutencaoMotivo'), 120);
+    rascunho.manutencao = mDe || mAte ? { de: mDe, ate: mAte, motivo: mMotivo } : null;
+    if (mAte || mDe) {
+      const DATA = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/;
+      if (!DATA.test(mAte) || (mDe && !DATA.test(mDe))) return erro('Informe quando a janela de manutenção termina (data e hora), ou deixe as duas datas em branco.');
+      const agora = new Date(); const de = mDe ? new Date(mDe) : agora; const ate = new Date(mAte);
+      if (ate <= de) return erro('A janela de manutenção precisa terminar depois de começar.');
+      if (ate - de > 30 * 864e5) return erro('A janela de manutenção pode ter no máximo 30 dias. Para tirar o sistema de vez, remova o cadastro.');
+      if (ate > agora) manutencao = { de: de.toISOString(), ate: ate.toISOString(), ...(mMotivo && { motivo: mMotivo }) };
+    }
     let agenda = null;
     if (agendaForm) {
       if (!['diaria', 'semanal', 'mensal'].includes(freq)) return erro('Escolha de quanto em quanto tempo a varredura se repete.');
@@ -1066,11 +1079,11 @@ async function rotear(req, res) {
       if (!senha2 && !senhaAntiga) return erro('Informe a senha do segundo usuário.');
       login2 = { usuario: usuario2, senha: senha2 ? db.cifrar(senha2) : senhaAntiga };
     }
-    const dados = { nome, url, obs: (f.get('obs') || '').trim().slice(0, 120), responsavel, inseguro: f.get('inseguro') === '1', login, login2, agenda, bloqueio, openapi, navegador: f.get('navegador') === '1', perfil: PERFIS[f.get('perfil')] && f.get('perfil') !== 'padrao' ? f.get('perfil') : undefined };
+    const dados = { nome, url, obs: (f.get('obs') || '').trim().slice(0, 120), responsavel, inseguro: f.get('inseguro') === '1', login, login2, agenda, bloqueio, manutencao, openapi, navegador: f.get('navegador') === '1', perfil: PERFIS[f.get('perfil')] && f.get('perfil') !== 'padrao' ? f.get('perfil') : undefined };
     if (atual) Object.assign(atual, dados);
     else db.sistemas.push({ id: randomUUID(), ...dados, criadoPor: s.u.id, criadoEm: new Date().toISOString() });
     await db.salvarSistemas();
-    db.auditar(s.u.login, atual ? 'sistema_alterado' : 'sistema_add', `${nome} (${url})${login ? ` com login automático${login.navegador ? ' pelo navegador' : ''}${login.totp ? ' e código de verificação' : ''}` : ''}${login2 ? ' e usuário comum' : ''}${responsavel ? `, responsável ${responsavel.emails.join(' ')}` : ''}${agenda ? `, agendada ${P.descricaoAgenda(agenda)}` : ''}`, ip);
+    db.auditar(s.u.login, atual ? 'sistema_alterado' : 'sistema_add', `${nome} (${url})${login ? ` com login automático${login.navegador ? ' pelo navegador' : ''}${login.totp ? ' e código de verificação' : ''}` : ''}${login2 ? ' e usuário comum' : ''}${responsavel ? `, responsável ${responsavel.emails.join(' ')}` : ''}${agenda ? `, agendada ${P.descricaoAgenda(agenda)}` : ''}${manutencao ? `, manutenção até ${P.fimManutencao(manutencao)}${manutencao.motivo ? ` (${manutencao.motivo})` : ''}` : ''}`, ip);
     return ir(res, '/sistemas?ok=sistema');
   }
 
