@@ -5,7 +5,7 @@ import http from 'node:http';
 import net from 'node:net';
 import https from 'node:https';
 import { spawn } from 'node:child_process';
-import { mkdtemp, writeFile, readFile, rm, readdir } from 'node:fs/promises';
+import { mkdtemp, mkdir, writeFile, readFile, rm, readdir } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -18,6 +18,11 @@ const APP = join(RAIZ, 'app'); // o sistema fica em app/; o package.json, na rai
 const dados = await mkdtemp(join(tmpdir(), 'sonda-teste-'));
 let PORTA = 18000 + Math.floor(Math.random() * 1000);
 await writeFile(join(dados, 'config.json'), JSON.stringify({ host: '127.0.0.1', porta: PORTA }));
+// Uma varredura de dois anos atrás, de um sistema já removido, para o teste da retenção.
+const ANTIGA = '0a1b2c3d-0000-4000-8000-00000000a001';
+await mkdir(join(dados, 'varreduras'), { recursive: true });
+await writeFile(join(dados, 'varreduras', ANTIGA + '.json'), JSON.stringify({ id: ANTIGA, sistema: 'Sistema antigo', sistemaId: 'removido', alvo: 'https://antigo.exemplo.com.br', usuarioId: 'x', inicio: new Date(Date.now() - 730 * 864e5).toISOString(), fim: new Date(Date.now() - 730 * 864e5).toISOString(), situacao: 'concluída', perfil: 'padrao',
+  achados: [{ id: 'sqli', url: 'GET https://antigo.exemplo.com.br/?cpf=12345678900', evidencia: 'erro SQL com o CPF 123.456.789-00' }, { id: 'sqli', url: 'GET https://antigo.exemplo.com.br/b?q=1', evidencia: 'outro' }] }));
 
 // --- GitHub de mentira: serve o último commit, a comparação e o pacote .tar.gz ---
 function tar(arquivos, pasta) {
@@ -377,6 +382,21 @@ try {
     assert.ok((await admin('/')).html.includes('action="/falhas.csv"') && (await admin(r.local)).html.includes('/falhas.csv?varredura='), 'botões na visão geral e no relatório');
     assert.ok((await readFile(join(dados, 'auditoria.jsonl'), 'utf8')).includes('falhas_exportadas'), 'exportação vai para a auditoria');
     console.log('ok: planilha das falhas');
+  }
+  // Retenção: detalhes de varreduras antigas são apagados, contagens ficam
+  {
+    const salvo = await admin('/configuracoes', { csrf, empresa: '', retencao: '12', ...prazosOk });
+    assert.match(salvo.html, /1 varredura antiga perdeu os detalhes/, 'ao ligar, já limpa o que passou do prazo');
+    const antiga = JSON.parse(await readFile(join(dados, 'varreduras', ANTIGA + '.json'), 'utf8'));
+    assert.ok(antiga.enxugada && antiga.achados.length === 1 && antiga.achados[0].id === 'sqli' && !JSON.stringify(antiga).includes('123'), 'fica um registro por tipo de falha, sem evidência nem endereço');
+    const recente = JSON.parse(await readFile(join(dados, 'varreduras', r.local.split('/').pop() + '.json'), 'utf8'));
+    assert.ok(!recente.enxugada && recente.achados.some(a => a.evidencia), 'varredura recente fica inteira');
+    const tela = (await admin('/varreduras/' + ANTIGA)).html;
+    assert.ok(tela.includes('Detalhes apagados em') && tela.includes('Possível SQL Injection') && tela.includes('Endereço e evidência apagados'), 'o relatório avisa e ainda mostra o tipo de falha');
+    assert.ok((await readFile(join(dados, 'auditoria.jsonl'), 'utf8')).includes('varreduras_enxugadas'), 'a limpeza vai para a auditoria');
+    assert.match((await admin('/configuracoes', { csrf, empresa: '', retencao: '5', ...prazosOk })).html, /quanto tempo guardar/, 'prazo fora da lista é recusado');
+    await admin('/configuracoes', { csrf, empresa: '', retencao: '0', ...prazosOk });
+    console.log('ok: retenção das varreduras antigas');
   }
   await admin(r.local + '/tratar', { csrf, falha: 'sqli', estado: 'aberta' });
   await admin('/chamados', { csrf, tipo: '' });

@@ -203,6 +203,9 @@ Cada falha mostra se é **nova**, desde quando está aberta e o **prazo para cor
   do relatório, e a falha passa para Em correção com o número do chamado. Em Chamados → **Automático**, a Sonda abre sozinha
   o chamado de cada falha nova (a partir da gravidade escolhida, até 10 por varredura) e comenta no chamado quando a falha
   some na varredura seguinte ou no "Testar de novo".
+- **Prazo de guarda (LGPD):** em Configurações, escolha guardar os detalhes das varreduras por 6, 12, 24 ou 36 meses.
+  Passado o prazo, evidências e endereços testados são apagados todo dia; ficam o tipo de cada falha e as contagens, então
+  a evolução, o tempo de correção e as notas continuam certos. A última varredura de cada sistema fica sempre inteira.
 - **Planilha de falhas:** na visão geral, baixe as falhas da última varredura de cada sistema (filtro por sistema e
   gravidade) num CSV que abre direto no Excel: gravidade, situação, desde quando está aberta, prazo, dias de atraso,
   chamado, CWE, OWASP e o link do relatório. No relatório, o botão **Planilha** baixa só aquela varredura.

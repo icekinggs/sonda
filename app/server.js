@@ -80,7 +80,7 @@ const tentativas = new Map();
 const emAndamento = new Map(); // id da varredura → AbortController
 const retestando = new Set(); // varredura+falha sendo testadas de novo
 const AGENDA = { u: { id: 'agenda', login: 'agenda', nome: 'Agenda automática' } };
-const nomes = () => ({ agenda: AGENDA.u.nome, ...Object.fromEntries((db.preferencias.integracoes || []).map(t => ['api:' + t.id, 'Integração ' + t.nome])), ...Object.fromEntries((db.preferencias.compartilhados || []).map(l => ['link:' + l.id, 'Link de relatório'])), ...Object.fromEntries(db.usuarios.map(u => [u.id, u.nome])) });
+const nomes = () => ({ agenda: AGENDA.u.nome, retencao: 'Retenção automática', ...Object.fromEntries((db.preferencias.integracoes || []).map(t => ['api:' + t.id, 'Integração ' + t.nome])), ...Object.fromEntries((db.preferencias.compartilhados || []).map(l => ['link:' + l.id, 'Link de relatório'])), ...Object.fromEntries(db.usuarios.map(u => [u.id, u.nome])) });
 // IP de quem acessa. Atrás do proxy da Cloudflare, a conexão vem dela e o IP real chega no cabeçalho
 // CF-Connecting-IP. Só confia nesse cabeçalho se a conexão vier mesmo dos endereços da Cloudflare:
 // de qualquer outro lugar ele poderia ser forjado para escapar do bloqueio de login.
@@ -997,6 +997,7 @@ async function rotear(req, res) {
       return ir(res, `/varreduras/${v.id}?ok=tratada#f-${String(fid).toLowerCase().replace(/[^a-z0-9_-]+/g, '-')}`);
     }
     // Abre um chamado no Jira, GLPI ou Azure DevOps com o risco, a correção e os locais da falha.
+    if (v.enxugada && ['/chamado', '/retestar'].includes(mv[2]) && f) return ir(res, `/varreduras/${v.id}`);
     if (mv[2] === '/chamado' && f) {
       const fid = f.get('falha') || ''; const itens = v.achados.filter(a => a.id === fid);
       const destino = destinoFalha(v, fid);
@@ -1573,7 +1574,7 @@ async function rotear(req, res) {
       db.auditar(s.u.login, 'config_alterada', `Prazos (dias) de volta aos sugeridos: ${Object.entries(db.preferencias.prazos).map(([k, d]) => `${k} ${d}`).join(', ')}`, ip);
       return tela({ aviso: 'Prazos de volta aos sugeridos.' });
     }
-    const form = Object.fromEntries(['empresa', 'fuso', 'exigirDuasEtapas', 'prazo-critica', 'prazo-alta', 'prazo-media', 'prazo-baixa'].map(k => [k, String(f.get(k) ?? '').slice(0, 100)]));
+    const form = Object.fromEntries(['empresa', 'fuso', 'exigirDuasEtapas', 'retencao', 'prazo-critica', 'prazo-alta', 'prazo-media', 'prazo-baixa'].map(k => [k, String(f.get(k) ?? '').slice(0, 100)]));
     const antes = db.preferencias.empresa;
     const prazosAntes = JSON.stringify(db.preferencias.prazos);
     const prazos = {};
@@ -1593,8 +1594,16 @@ async function rotear(req, res) {
       db.preferencias.exigirDuasEtapas = exigir;
       db.auditar(s.u.login, 'config_alterada', `Verificação em duas etapas ${exigir ? 'exigida de todos' : 'opcional'}`, ip);
     }
+    const meses = Number(f.get('retencao') || 0);
+    if (![0, 6, 12, 24, 36].includes(meses)) return tela({ erro: 'Escolha por quanto tempo guardar os detalhes na lista.', form }, 400);
+    const retencaoAntes = Number(db.preferencias.retencao?.meses) || 0;
+    if (meses !== retencaoAntes) {
+      db.preferencias.retencao = { ...db.preferencias.retencao, meses };
+      db.auditar(s.u.login, 'config_alterada', `Detalhes das varreduras: ${meses ? `guardados por ${meses} meses` : 'guardados para sempre'}`, ip);
+    }
     Object.assign(db.preferencias.prazos, prazos);
     db.preferencias.empresa = nomeEmpresa(f.get('empresa')); await db.salvarPreferencias();
+    if (meses && meses !== retencaoAntes) { const n = await aplicarRetencao(); if (n) return tela({ aviso: `Configurações salvas. ${n} ${n === 1 ? 'varredura antiga perdeu' : 'varreduras antigas perderam'} os detalhes agora.` }); }
     if (prazosAntes !== JSON.stringify(db.preferencias.prazos)) db.auditar(s.u.login, 'config_alterada', `Prazos (dias): ${Object.entries(db.preferencias.prazos).map(([k, d]) => `${k} ${d}`).join(', ')}`, ip);
     if (antes !== db.preferencias.empresa) db.auditar(s.u.login, 'config_alterada', `Empresa: "${antes}" → "${db.preferencias.empresa}"`, ip);
     return tela({ aviso: 'Configurações salvas.' });
@@ -1697,6 +1706,27 @@ if (!D || !A || !CH) {
   // Falta um arquivo novo (dominio.js, avisos.js, chamados.js): a versão veio de um atualizador antigo. Completa e reinicia.
   atu.completarArquivos().then(ok => { if (ok && atu.rodandoComInicializador() && !emAndamento.size) process.exit(REINICIAR); }, e => console.error('Não consegui completar a atualização:', e.message));
 }
+// Retenção (LGPD): varredura mais velha que o prazo perde evidências, endereços e parâmetros. Fica só um registro por
+// tipo de falha, que é o que a evolução, o tempo de correção e as notas usam. A última concluída de cada sistema fica inteira.
+export async function aplicarRetencao(agora = Date.now()) {
+  const meses = Number(db.preferencias.retencao?.meses) || 0;
+  if (!meses) return 0;
+  const limite = agora - meses * 30 * 864e5;
+  const ultimas = new Set(db.sistemas.map(s => lista().find(v => v.sistemaId === s.id && v.situacao === 'concluída')?.id).filter(Boolean));
+  let n = 0;
+  for (const v of db.varreduras.values()) {
+    if (v.enxugada || v.situacao === 'rodando' || ultimas.has(v.id) || new Date(v.inicio).getTime() >= limite) continue;
+    const vistos = new Set();
+    v.achados = (v.achados || []).filter(a => !vistos.has(a.id) && vistos.add(a.id)).map(a => ({ id: a.id, url: '', evidencia: '', apagado: true, ...(a.info && { info: a.info }) }));
+    v.enxugada = new Date(agora).toISOString();
+    await db.salvarVarredura(v); n++;
+  }
+  db.preferencias.retencao.ultima = new Date(agora).toISOString(); await db.salvarPreferencias();
+  if (n) db.auditar('retencao', 'varreduras_enxugadas', `${n} ${n === 1 ? 'varredura' : 'varreduras'} com mais de ${meses} meses: evidências e endereços apagados`, '');
+  return n;
+}
+setTimeout(() => aplicarRetencao().catch(e => console.error('Retenção:', e.message)), 90e3).unref();
+setInterval(() => aplicarRetencao().catch(e => console.error('Retenção:', e.message)), 24 * 3600e3).unref();
 // Agenda das varreduras: o intervalo só muda nos testes.
 setInterval(() => { try { verificarAgenda(); } catch (e) { console.error('Agenda:', e.message); } }, Number(process.env.SONDA_AGENDA_INTERVALO) || 30e3).unref();
 atu.carregarNotas();
