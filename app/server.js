@@ -54,7 +54,7 @@ const COOKIE = HTTPS ? '__Host-sonda' : 'sonda';
 const responder = (res, status, corpo, h = {}) => { res.writeHead(status, { 'content-type': 'text/html; charset=utf-8', ...SEG, ...h }); res.end(corpo); };
 const ir = (res, para, h = {}) => responder(res, 303, '', { location: para, ...h });
 const AVISOS = {
-  senha: 'Senha alterada.', sistema: 'Sistema salvo.', removido: 'Sistema removido.', cancelada: 'Varredura cancelada.',
+  link_revogado: 'Link revogado: ele para de abrir na hora.', senha: 'Senha alterada.', sistema: 'Sistema salvo.', removido: 'Sistema removido.', cancelada: 'Varredura cancelada.',
   excluida: 'Varredura excluída.', endereco: 'Configuração salva. Acompanhe abaixo.', continuando: 'Conferindo o TXT e pedindo o certificado.', tratada: 'Tratamento da falha salvo.', retestada: 'Teste de novo concluído. Veja o resultado na falha.', chamado: 'Chamado aberto. A falha ficou Em correção, com o número do chamado.', alterado: 'Usuário alterado.', instalado: 'Administrador criado. Entre com o usuário e a senha que você escolheu.', restaurado: 'Backup restaurado. Entre com um usuário e senha do backup.', revogada: 'Chave revogada. O pipeline que a usava para de funcionar na hora.',
 };
 
@@ -80,7 +80,7 @@ const tentativas = new Map();
 const emAndamento = new Map(); // id da varredura → AbortController
 const retestando = new Set(); // varredura+falha sendo testadas de novo
 const AGENDA = { u: { id: 'agenda', login: 'agenda', nome: 'Agenda automática' } };
-const nomes = () => ({ agenda: AGENDA.u.nome, ...Object.fromEntries((db.preferencias.integracoes || []).map(t => ['api:' + t.id, 'Integração ' + t.nome])), ...Object.fromEntries(db.usuarios.map(u => [u.id, u.nome])) });
+const nomes = () => ({ agenda: AGENDA.u.nome, ...Object.fromEntries((db.preferencias.integracoes || []).map(t => ['api:' + t.id, 'Integração ' + t.nome])), ...Object.fromEntries((db.preferencias.compartilhados || []).map(l => ['link:' + l.id, 'Link de relatório'])), ...Object.fromEntries(db.usuarios.map(u => [u.id, u.nome])) });
 // IP de quem acessa. Atrás do proxy da Cloudflare, a conexão vem dela e o IP real chega no cabeçalho
 // CF-Connecting-IP. Só confia nesse cabeçalho se a conexão vier mesmo dos endereços da Cloudflare:
 // de qualquer outro lugar ele poderia ser forjado para escapar do bloqueio de login.
@@ -809,6 +809,20 @@ async function rotear(req, res) {
   }
 
   if (caminho === '/api' || caminho.startsWith('/api/')) return api(req, res, url, caminho, ip);
+  // Link de relatório compartilhado (sem conta): /r/<token>. Só GET; token guardado como hash.
+  const mr = /^\/r\/([A-Za-z0-9_-]{20,64})$/.exec(caminho);
+  if (mr || caminho.startsWith('/r/')) {
+    const negar = () => responder(res, 404, P.telaErro({}, 404, 'Link inválido ou vencido', 'Peça um link novo a quem enviou.'), { 'cache-control': 'no-store', 'x-robots-tag': 'noindex' });
+    if (req.method !== 'GET' || !mr) return negar();
+    if (bloqueado(ip)) return responder(res, 429, 'Muitas tentativas. Espere 15 minutos.', { 'content-type': 'text/plain; charset=utf-8' });
+    const h = createHash('sha256').update(mr[1]).digest();
+    const x = (db.preferencias.compartilhados || []).find(l => timingSafeEqual(Buffer.from(l.hash, 'hex'), h));
+    const v = x && new Date(x.expira) > new Date() && db.varreduras.get(x.varreduraId);
+    if (!v) { errou(ip); return negar(); }
+    x.acessos = (x.acessos || 0) + 1; x.ultimoAcesso = new Date().toISOString(); db.salvarPreferencias();
+    db.auditar('link:' + x.id, 'link_aberto', `${v.sistema}: varredura de ${new Date(v.inicio).toLocaleDateString('pt-BR')} (link criado por ${x.por})`, ip);
+    return responder(res, 200, P.telaImpressao({}, v, '', { sistema: null, anterior: null, compartilhado: x }), { 'cache-control': 'no-store', 'x-robots-tag': 'noindex, nofollow', 'referrer-policy': 'no-referrer' });
+  }
 
   const s = sessaoDe(req);
   if (!s) return ir(res, '/login');
@@ -913,17 +927,34 @@ async function rotear(req, res) {
     if (typeof v !== 'string') return ir(res, '/varreduras/' + v.id);
     return responder(res, 400, P.telaVarreduras({ ...c, erro: v }, { lista: lista(), sistemas: db.sistemas, nomes: nomes(), form: { sistema: f.get('sistema'), caminho: f.get('caminho'), perfil: f.get('perfil') } }));
   }
-  const mv = /^\/varreduras\/([0-9a-f-]{36})(\.json|\/imprimir|\/cancelar|\/excluir|\/tratar|\/retestar|\/chamado|\/conformidade)?$/.exec(caminho);
+  const mv = /^\/varreduras\/([0-9a-f-]{36})(\.json|\/imprimir|\/cancelar|\/excluir|\/tratar|\/retestar|\/chamado|\/conformidade|\/compartilhar|\/compartilhar\/revogar)?$/.exec(caminho);
   const v = mv && db.varreduras.get(mv[1]);
   if (mv && !v) return responder(res, 404, P.telaErro(c, 404, 'Varredura não encontrada.', 'O endereço pode ter sido digitado errado, ou o relatório foi excluído. Exclusões aparecem na auditoria.'));
   if (v) {
     const quem = nomes()[v.usuarioId] || '—';
     // A anterior é a última concluída do mesmo sistema antes desta, para comparar.
     const extra = () => ({
+      links: (db.preferencias.compartilhados || []).filter(x => x.varreduraId === v.id),
       sistema: db.sistemas.find(x => x.id === v.sistemaId),
       anterior: lista().find(x => x.sistemaId === v.sistemaId && x.situacao === 'concluída' && x.inicio < v.inicio) || null,
     });
     if (!mv[2] && !f) return responder(res, 200, P.telaRelatorio(c, v, quem, extra()));
+    if (mv[2] === '/compartilhar' && f && s.u.papel === 'admin' && v.situacao === 'concluída') {
+      const dias = [1, 3, 7, 30].includes(Number(f.get('dias'))) ? Number(f.get('dias')) : 7;
+      const lista = (db.preferencias.compartilhados ||= []).filter(x => new Date(x.expira) > new Date());
+      if (lista.length >= 100) return responder(res, 400, P.telaRelatorio({ ...c, erro: 'Já há 100 links válidos. Revogue alguns antes de criar outro.' }, v, quem, extra()));
+      const token = randomBytes(24).toString('base64url');
+      const x = { id: randomUUID(), hash: createHash('sha256').update(token).digest('hex'), varreduraId: v.id, expira: new Date(Date.now() + dias * 864e5).toISOString(), semEvidencia: f.get('evidencia') !== '1', por: s.u.login, criadoEm: new Date().toISOString() };
+      db.preferencias.compartilhados = [...lista, x]; await db.salvarPreferencias();
+      db.auditar(s.u.login, 'link_criado', `${v.sistema}: varredura de ${new Date(v.inicio).toLocaleDateString('pt-BR')}, vale ${dias} ${dias === 1 ? 'dia' : 'dias'}${x.semEvidencia ? '' : ', com evidências'}`, ip);
+      return responder(res, 200, P.telaRelatorio({ ...c, linkNovo: `${baseDe(req)}/r/${token}` }, v, quem, extra()));
+    }
+    if (mv[2] === '/compartilhar/revogar' && f && s.u.papel === 'admin') {
+      const id = url.searchParams.get('link');
+      const x = (db.preferencias.compartilhados || []).find(l => l.id === id && l.varreduraId === v.id);
+      if (x) { db.preferencias.compartilhados = db.preferencias.compartilhados.filter(l => l !== x); await db.salvarPreferencias(); db.auditar(s.u.login, 'link_revogado', `${v.sistema}: link que valia até ${new Date(x.expira).toLocaleString('pt-BR')}`, ip); }
+      return ir(res, `/varreduras/${v.id}?ok=link_revogado`);
+    }
     if (mv[2] === '/imprimir' && !f) return responder(res, 200, P.telaImpressao(c, v, quem, extra()));
     if (mv[2] === '/conformidade' && !f) return responder(res, 200, P.telaConformidade(c, v, quem, extra()));
     if (mv[2] === '.json' && !f) {

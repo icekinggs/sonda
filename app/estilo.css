@@ -2985,3 +2985,10 @@ html.tema-escuro .novidades-fundo { background: rgba(0, 0, 0, 0.6); }
 .nota--d, .nota--e { color: var(--g-alta-texto); background: var(--g-alta-fundo); border-color: var(--g-alta-borda); }
 .nota--e { border-width: 2px; }
 .nota--f { color: var(--g-critica-texto); background: var(--g-critica-fundo); border-color: var(--g-critica-borda); }
+
+/* Compartilhar relatório: links ativos no lado do relatório */
+.compartilhar { display: grid; gap: var(--e-3); margin-top: var(--e-6); padding-top: var(--e-5); border-top: var(--linha); }
+.links-ativos { display: grid; gap: var(--e-2); margin: 0; padding: 0; list-style: none; font-size: var(--t-13); }
+.links-ativos li { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--e-2); }
+.links-ativos li > span { display: grid; gap: 2px; }
+.compartilhar .chave-nova-valor { white-space: pre-wrap; word-break: break-all; }

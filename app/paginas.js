@@ -25,7 +25,7 @@ const ACOES = {
   avisos_configurados: 'Configurou avisos', aviso_falhou: 'Aviso não enviado', aviso_teste: 'Enviou aviso de teste',
   chamados_configurados: 'Configurou chamados', chamado_aberto: 'Abriu chamado', chamado_comentado: 'Comentou no chamado', chamado_falhou: 'Chamado não aberto',
   auditoria_exportada: 'Baixou a auditoria', certificado_vencendo: 'Certificado perto de vencer',
-  descoberta: 'Procurou nomes do domínio', integracao_criada: 'Criou chave de integração', integracao_revogada: 'Revogou chave de integração',
+  descoberta: 'Procurou nomes do domínio', integracao_criada: 'Criou chave de integração', integracao_revogada: 'Revogou chave de integração', link_criado: 'Criou link de relatório', link_revogado: 'Revogou link de relatório', link_aberto: 'Link de relatório aberto',
 };
 const GRUPOS_AUDITORIA = {
   acessos: ['Acessos', ['login', 'login_falhou', 'sair', 'senha_trocada', 'instalar', 'auditoria_exportada', 'duas_etapas_ligada', 'duas_etapas_desligada', 'duas_etapas_redefinida', 'codigos_recuperacao_gerados', 'codigo_recuperacao_usado']],
@@ -37,6 +37,7 @@ const GRUPOS_AUDITORIA = {
   avisos: ['Avisos', ['avisos_configurados', 'aviso_teste', 'aviso_falhou']],
   chamados: ['Chamados', ['chamados_configurados', 'chamado_aberto', 'chamado_comentado', 'chamado_falhou']],
   integracoes: ['Integrações', ['integracao_criada', 'integracao_revogada']],
+  links: ['Links de relatório', ['link_criado', 'link_revogado', 'link_aberto']],
   endereco: ['Endereço e HTTPS', ['endereco_configurado', 'dns_apontado', 'certificado_instalado', 'certificado_falhou', 'certificado_vencendo', 'porta_alterada', 'so_cloudflare']],
 };
 const RISCO = ['login_falhou', 'varredura_recusada', 'certificado_falhou', 'aviso_falhou', 'chamado_falhou', 'duas_etapas_desligada', 'duas_etapas_redefinida', 'codigo_recuperacao_usado'];
@@ -1099,7 +1100,7 @@ function faixaLogin(v, sistema, admin) {
 }
 const descLogin = (v, sistema) => v.sessao ? (v.sessao.ok ? `Com login${sistema?.login ? ` (${esc(sistema.login.usuario)})` : ''}` : 'Login falhou') : v.logado ? 'Cabeçalhos colados' : 'Sem login';
 
-export function telaRelatorio(c, v, quem, { anterior = null, sistema = null } = {}) {
+export function telaRelatorio(c, v, quem, { anterior = null, sistema = null, links = [] } = {}) {
   if (v.situacao === 'rodando') return telaAndamento(c, v, quem);
   const admin = c.u.papel === 'admin';
   const grupos = agrupar(v.achados); const n = contagem(abertos(v)); const pior = piorSev(n);
@@ -1188,11 +1189,30 @@ ${corrigidas.length ? `<ul class="lista-corrigidas" aria-label="Corrigidas desde
     <nav aria-labelledby="t-indice"><h2 class="lado-titulo" id="t-indice">Nesta página</h2><ul class="indice">${SEVERIDADES.filter(k => n[k]).map(k => `<li><a href="#grupo-${CL[k]}"><span>${PLURAL[k]}</span><span class="num">${n[k]}</span></a></li>`).join('')}${cves.length ? `<li><a href="#t-cves"><span>CVEs</span><span class="num">${cves.length}</span></a></li>` : ''}</ul></nav>
     ${mudancas}
     ${comparacao}
+    ${admin && v.situacao === 'concluída' ? blocoCompartilhar(c, v, links) : ''}
   </aside>
 </div>`, c, { ativo: 'varreduras' });
 }
+// Link só de leitura para quem não tem conta (fornecedor, auditoria). Aparece uma vez; depois só a lista para revogar.
+function blocoCompartilhar(c, v, links) {
+  const ativos = links.filter(x => new Date(x.expira) > new Date());
+  return `<section class="compartilhar nao-imprimir" aria-labelledby="t-compartilhar">
+  <h2 class="lado-titulo" id="t-compartilhar">Compartilhar com quem não tem conta</h2>
+  ${c.linkNovo ? `<div class="chave-nova" role="status"><p class="chave-nova-topo">${ic('cadeado')}Link criado</p><pre class="evidencia chave-nova-valor" tabindex="0">${esc(c.linkNovo)}</pre><p class="minimo">Copie agora: ele <strong>não aparece de novo</strong>. Mande por um canal seguro.</p></div>` : ''}
+  ${ativos.length ? `<ul class="links-ativos">${ativos.map(x => `<li><span>vale até ${diaHoraCurta(x.expira)}${x.semEvidencia ? '' : ' · com evidências'}<span class="minimo texto-3">${x.acessos ? `aberto ${plural(x.acessos, 'vez', 'vezes')}, a última ${relativa(x.ultimoAcesso)}` : 'ainda não foi aberto'}</span></span>${formBotao(c, `/varreduras/${v.id}/compartilhar/revogar?link=${x.id}`, 'Revogar', 'botao botao--link pequeno')}</li>`).join('')}</ul>` : ''}
+  <form class="formulario formulario--compacto" method="post" action="/varreduras/${v.id}/compartilhar">${campoCsrf(c)}
+    <div class="campo"><label class="campo-rotulo" for="link-validade">Vale por</label><span class="selecao"><select class="entrada" id="link-validade" name="dias">${[[1, '1 dia'], [3, '3 dias'], [7, '7 dias'], [30, '30 dias']].map(([d, t]) => `<option value="${d}"${d === 7 ? ' selected' : ''}>${t}</option>`).join('')}</select>${ic('baixo')}</span></div>
+    <label class="caixa-selecao"><input type="checkbox" name="evidencia" value="1"><span class="caixa-selecao-texto">Incluir as evidências</span><span class="campo-dica">Sem elas, vão só o risco, a correção e onde está cada falha.</span></label>
+    <button class="botao botao--secundario botao--bloco" type="submit">${ic('mais')}Criar link</button>
+  </form>
+  <p class="minimo texto-3">Mostra a versão para imprimir desta varredura, sem o nome de quem executou. Cada abertura fica na auditoria.</p>
+</section>`;
+}
+const diaHoraCurta = iso => fmt(iso, { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).replace(',', '');
 
-export function telaImpressao(c, v, quem, { anterior = null, sistema = null } = {}) {
+export function telaImpressao(c, v, quem, { anterior = null, sistema = null, compartilhado = null } = {}) {
+  if (compartilhado && compartilhado.semEvidencia) v = { ...v, achados: v.achados.map(a => ({ ...a, evidencia: '' })) };
+  if (compartilhado) quem = 'equipe de segurança';
   const todos = agrupar(v.achados); const n = contagem(abertos(v)); const pior = piorSev(n);
   const grupos = todos.filter(g => !desconsiderada(v.sistemaId, g.id));
   const fora = todos.filter(g => desconsiderada(v.sistemaId, g.id));
@@ -1207,7 +1227,7 @@ export function telaImpressao(c, v, quem, { anterior = null, sistema = null } = 
   return `${cabecaHtml(`Relatório ${v.sistema || v.alvo}`)}
 <body>
 <div class="documento">
-  <div class="documento-barra"><a class="botao botao--fantasma botao--pequeno" href="/varreduras/${v.id}">${ic('esquerda')}Voltar ao relatório</a><span>Use Ctrl+P (ou ⌘P) e escolha “Salvar como PDF”. Papel A4, margens padrão.</span></div>
+  <div class="documento-barra">${compartilhado ? `<span>Link compartilhado pela ${esc(preferencias.empresa || 'empresa')}, só para leitura. Vale até ${diaHoraCurta(compartilhado.expira)}.</span>` : `<a class="botao botao--fantasma botao--pequeno" href="/varreduras/${v.id}">${ic('esquerda')}Voltar ao relatório</a>`}<span>Use Ctrl+P (ou ⌘P) e escolha “Salvar como PDF”. Papel A4, margens padrão.</span></div>
   <section class="folha">
 <table class="folha-moldura" role="presentation"><thead><tr><td>${doc}</td></tr></thead><tbody><tr><td>
 <p class="doc-rotulo">Relatório de varredura de segurança${preferencias.empresa ? ` · ${esc(preferencias.empresa)}` : ''}</p>

@@ -344,6 +344,28 @@ try {
   assert.ok((await readFile(join(dados, 'auditoria.jsonl'), 'utf8')).includes('(automático)'), 'auditoria marca o chamado automático');
   await admin(`/sistemas/${idAc}/remover`, { csrf });
   console.log('ok: chamado automático para falha nova');
+  // Link do relatório para quem não tem conta
+  {
+    assert.notEqual((await ana(r.local + '/compartilhar', { csrf: csrfAna, dias: '1' })).html?.includes('/r/'), true, 'analista não cria link');
+    const criar = async extra => /(http:\/\/[^<\s]+\/r\/[A-Za-z0-9_-]+)/.exec((await admin(r.local + '/compartilhar', { csrf, dias: '1', ...extra })).html)?.[1];
+    const link = await criar({});
+    assert.ok(link, 'admin cria o link e ele aparece uma vez');
+    const aberto = await fetch(link); const htmlLink = await aberto.text();
+    assert.ok(aberto.ok && htmlLink.includes('App de teste') && htmlLink.includes('Possível SQL Injection') && htmlLink.includes('Link compartilhado'), 'o link abre a versão para imprimir sem login');
+    assert.ok(!htmlLink.includes('<pre class="evidencia') && !htmlLink.includes('Admin Teste') && aberto.headers.get('cache-control') === 'no-store', 'sem evidências, sem o nome de quem executou e sem cache');
+    assert.ok(!(await readFile(join(dados, 'preferencias.json'), 'utf8')).includes(link.split('/r/')[1]), 'o token fica guardado só como hash');
+    const comEvid = await criar({ evidencia: '1' });
+    assert.ok((await (await fetch(comEvid)).text()).includes('<pre class="evidencia'), 'com a opção, leva as evidências');
+    const relLinks = (await admin(r.local)).html;
+    assert.ok(relLinks.includes('aberto 1 vez') && relLinks.includes('com evidências'), 'o relatório lista os links e quantas vezes abriram');
+    const idLink = /compartilhar\/revogar\?link=([0-9a-f-]{36})/.exec(relLinks)[1];
+    await admin(r.local + '/compartilhar/revogar?link=' + idLink, { csrf });
+    const restantes = [link, comEvid].map(async l => (await fetch(l)).status);
+    assert.deepEqual((await Promise.all(restantes)).sort(), [200, 404], 'revogar derruba só aquele link');
+    assert.equal((await fetch(BASE + '/r/' + 'x'.repeat(32))).status, 404, 'token inventado não abre');
+    assert.ok((await readFile(join(dados, 'auditoria.jsonl'), 'utf8')).includes('link_aberto'), 'cada abertura vai para a auditoria');
+    console.log('ok: link do relatório para quem não tem conta');
+  }
   await admin(r.local + '/tratar', { csrf, falha: 'sqli', estado: 'aberta' });
   await admin('/chamados', { csrf, tipo: '' });
   assert.ok(!(await admin(r.local)).html.includes('Abrir chamado no'), 'desligar tira o botão');

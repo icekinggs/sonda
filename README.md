@@ -203,6 +203,9 @@ Cada falha mostra se é **nova**, desde quando está aberta e o **prazo para cor
   do relatório, e a falha passa para Em correção com o número do chamado. Em Chamados → **Automático**, a Sonda abre sozinha
   o chamado de cada falha nova (a partir da gravidade escolhida, até 10 por varredura) e comenta no chamado quando a falha
   some na varredura seguinte ou no "Testar de novo".
+- **Link para quem não tem conta:** no relatório, o administrador cria um link só de leitura (1, 3, 7 ou 30 dias) para
+  mandar a um fornecedor ou auditor. Abre a versão para imprimir, sem o nome de quem executou e, se quiser, sem as
+  evidências. O token fica guardado só como hash, cada abertura vai para a auditoria e o link pode ser revogado.
 - **Testar de novo só esta falha:** depois de corrigir, refaz só aquela checagem, nos locais onde ela apareceu, em segundos.
 
 ### 4. Acompanhar
