@@ -3,6 +3,7 @@
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 $aqui = $PSScriptRoot
+$raiz = Resolve-Path (Join-Path $aqui '..\..')
 $build = Join-Path $aqui 'build'
 New-Item -ItemType Directory -Force -Path "$build\node", "$build\bin", "$build\cache" | Out-Null
 
@@ -50,16 +51,16 @@ try {
 }
 
 Write-Host '> Versão (commit do git)'
-$commit = git -C (Join-Path $aqui '..') rev-parse HEAD
+$commit = git -C $raiz rev-parse HEAD
 if (-not $commit) { throw 'Gere o instalador a partir do repositório git (precisa do commit para as atualizações).' }
-if (git -C (Join-Path $aqui '..') status --porcelain -- . ':!dist' ':!windows/build') { Write-Host '  AVISO: há mudanças sem commit; o instalador vai dizer que é o commit' $commit.Substring(0, 7) }
-$data = git -C (Join-Path $aqui '..') log -1 --format=%cI
+if (git -C $raiz status --porcelain -- . ':!dist' ':!instalar/exe/build') { Write-Host '  AVISO: há mudanças sem commit; o instalador vai dizer que é o commit' $commit.Substring(0, 7) }
+$data = git -C $raiz log -1 --format=%cI
 "{""commit"": ""$commit"", ""data"": ""$data""}" | Set-Content "$build\versao.json" -Encoding ascii
 Write-Host "  $($commit.Substring(0, 7))"
 
-$versao = (Get-Content (Join-Path $aqui '..\package.json') -Raw | ConvertFrom-Json).version
+$versao = (Get-Content (Join-Path $raiz 'package.json') -Raw | ConvertFrom-Json).version
 Write-Host "> Compilando instalador $versao"
 & $iscc /Q "/DVersao=$versao" (Join-Path $aqui 'sonda.iss')
 if ($LASTEXITCODE) { throw "ISCC falhou ($LASTEXITCODE)" }
-$saida = Resolve-Path (Join-Path $aqui "..\dist\Sonda-Setup-$versao.exe")
+$saida = Resolve-Path (Join-Path $raiz "dist\Sonda-Setup-$versao.exe")
 Write-Host "Pronto: $saida ($([math]::Round((Get-Item $saida).Length / 1MB, 1)) MB)"

@@ -12,7 +12,7 @@ import tls from 'node:tls';
 import dgram from 'node:dgram';
 
 process.env.SONDA_DADOS = await mkdtemp(join(tmpdir(), 'sonda-dominio-'));
-const D = await import('../dominio.js');
+const D = await import('../app/dominio.js');
 
 // --- Certificado próprio ---
 const { cert, chave } = D.autoassinado(['sonda.empresa.com.br', 'localhost', '192.168.0.50']);

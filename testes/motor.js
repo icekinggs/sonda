@@ -1,6 +1,6 @@
 // Confere se a varredura acha cada falha do site vulnerável de mentira.
 import assert from 'node:assert/strict';
-import { varrer, acharNavegador } from '../scanner.js';
+import { varrer, acharNavegador } from '../app/scanner.js';
 import { criarSite } from './site-vulneravel.js';
 
 const site = await criarSite();

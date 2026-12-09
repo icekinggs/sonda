@@ -1,6 +1,6 @@
 # Instala a Sonda como servico no Windows (tarefa de inicializacao, conta LOCAL SERVICE).
 # Uso: abra o PowerShell como Administrador na pasta da Sonda e rode:
-#   powershell -ExecutionPolicy Bypass -File .\instalar-windows.ps1 [-Porta 8443]
+#   powershell -ExecutionPolicy Bypass -File .\instalar\windows.ps1 [-Porta 8443]
 # Pode rodar de novo para atualizar: mantem dados, usuarios e certificado.
 # O Sonda-Setup.exe chama este mesmo script com -Node apontando para o Node embutido.
 param([int]$Porta = 8443, [string]$Node, [string]$Resultado)
@@ -27,13 +27,17 @@ if ($v -lt [version]'20.11') { Write-Host "Node $v e antigo demais. Precisa do 2
 $app = Join-Path $env:ProgramFiles 'Sonda'
 $dados = Join-Path $env:ProgramData 'Sonda'
 $origem = $PSScriptRoot
+# Rodando do repositorio (instalar\windows.ps1): o sistema fica em ..\app e o package.json em ..
+$raiz = Split-Path $origem -Parent
+$codigo = Join-Path $raiz 'app'
 if ($Resultado) { New-Item -ItemType Directory -Force $dados | Out-Null; Start-Transcript -Path (Join-Path $dados 'instalacao.log') -Force | Out-Null }
 
 Write-Host "> Copiando o sistema para $app"
 New-Item -ItemType Directory -Force -Path $app, (Join-Path $app 'bin'), $dados | Out-Null
-if ($origem.TrimEnd('\') -ne $app) { foreach ($f in 'iniciar.js', 'server.js', 'scanner.js', 'banco.js', 'paginas.js', 'atualizacao.js', 'dominio.js', 'avisos.js', 'chamados.js', 'estilo.css', 'package.json') { Copy-Item (Join-Path $origem $f) $app -Force }
-  New-Item -ItemType Directory -Force -Path (Join-Path $app 'fontes') | Out-Null; Copy-Item (Join-Path $origem 'fontes\*.woff2') (Join-Path $app 'fontes') -Force
-  $commit = if (Get-Command git -ErrorAction SilentlyContinue) { git -C $origem rev-parse HEAD 2>$null }
+if ($origem.TrimEnd('\') -ne $app) { foreach ($f in 'iniciar.js', 'server.js', 'scanner.js', 'banco.js', 'paginas.js', 'atualizacao.js', 'dominio.js', 'avisos.js', 'chamados.js', 'estilo.css') { Copy-Item (Join-Path $codigo $f) $app -Force }
+  Copy-Item (Join-Path $raiz 'package.json') $app -Force
+  New-Item -ItemType Directory -Force -Path (Join-Path $app 'fontes') | Out-Null; Copy-Item (Join-Path $codigo 'fontes\*.woff2') (Join-Path $app 'fontes') -Force
+  $commit = if (Get-Command git -ErrorAction SilentlyContinue) { git -C $raiz rev-parse HEAD 2>$null }
   if ($commit) { "{""commit"": ""$commit""}" | Set-Content (Join-Path $app 'versao.json') -Encoding ascii } }
 # reinstalar volta para a versao deste pacote (descarta a versao baixada pela atualizacao)
 Remove-Item (Join-Path $dados 'versao-ativa.json') -Force -ErrorAction SilentlyContinue

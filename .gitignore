@@ -1,6 +1,6 @@
 dados/
 dist/
-windows/build/
+instalar/exe/build/
 node_modules/
 versao.json
 *.log

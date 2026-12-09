@@ -18,7 +18,9 @@ const OBRIGATORIOS = ['server.js', 'scanner.js', 'banco.js', 'paginas.js', 'atua
 
 export const versaoAtual = (() => {
   let v; try { v = JSON.parse(readFileSync(join(import.meta.dirname, 'versao.json'), 'utf8')); } catch { v = { commit: null }; }
-  try { v.numero = JSON.parse(readFileSync(join(import.meta.dirname, 'package.json'), 'utf8')).version; } catch { /* sem número */ }
+  for (const p of ['package.json', '../package.json']) { // instalado: junto do código; no repositório: na raiz, acima de app/
+    try { v.numero = JSON.parse(readFileSync(join(import.meta.dirname, p), 'utf8')).version; break; } catch { /* tenta o próximo */ }
+  }
   return v;
 })();
 

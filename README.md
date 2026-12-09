@@ -127,7 +127,7 @@ instalar nada antes. O instalador pergunta a porta e, no fim, mostra o endereço
 
 ```bash
 git clone https://github.com/icekinggs/sonda.git && cd sonda
-sudo ./instalar-linux.sh          # porta padrão 8443; para outra: sudo ./instalar-linux.sh 443
+sudo ./instalar/linux.sh          # porta padrão 8443; para outra: sudo ./instalar/linux.sh 443
 ```
 
 Os dois instaladores criam o serviço, que sobe junto com a máquina numa conta sem privilégio. Também geram um certificado
@@ -224,22 +224,32 @@ para teste local. O mais simples é configurar o certificado pela tela **Endere�
 ## Desenvolvimento
 
 ```bash
-node iniciar.js     # dados em ./dados, porta 8095, sem HTTPS
+npm start           # dados em app/dados, porta 8095, sem HTTPS
 npm test            # motor contra um site vulnerável de mentira + o sistema inteiro de ponta a ponta
 ```
 
 Para gerar o instalador do Windows, depois do commit:
-`powershell -ExecutionPolicy Bypass -File windows\gerar-instalador.ps1` → `dist\`. Precisa do Inno Setup 6
+`powershell -ExecutionPolicy Bypass -File instalar\exe\gerar-instalador.ps1` → `dist\`. Precisa do Inno Setup 6
 (`winget install JRSoftware.InnoSetup`).
 
 ```text
-iniciar.js      sobe o servidor e volta para a versão anterior se a nova não subir
-server.js       rotas, sessões, agenda e avisos
-scanner.js      o motor de varredura e o catálogo de falhas (com o mapa de normas)
-paginas.js      todas as telas, em HTML puro
-banco.js        arquivos JSON com gravação atômica e cifragem dos segredos
-avisos.js       e-mail, Teams e Telegram          chamados.js     Jira, GLPI e Azure DevOps
-dominio.js      DNS e certificados                atualizacao.js  atualização pelo GitHub
+app/                  o sistema, exatamente o que roda no servidor
+  iniciar.js          sobe o servidor e volta para a versão anterior se a nova não subir
+  server.js           rotas, sessões, agenda e avisos
+  scanner.js          o motor de varredura e o catálogo de falhas (com o mapa de normas)
+  paginas.js          todas as telas, em HTML puro
+  banco.js            arquivos JSON com gravação atômica e cifragem dos segredos
+  avisos.js           e-mail, Teams e Telegram
+  chamados.js         Jira, GLPI e Azure DevOps
+  dominio.js          DNS e certificados
+  atualizacao.js      atualização pelo GitHub
+  estilo.css, fontes/ a aparência
+instalar/
+  linux.sh            instala como serviço no Linux (systemd)
+  windows.ps1         instala como serviço no Windows
+  exe/                gera o Sonda-Setup.exe (Inno Setup)
+testes/               testes automáticos e o site vulnerável de mentira
+docs/                 tutoriais de instalação e imagens deste README
 ```
 
 ## Segurança da própria Sonda

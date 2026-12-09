@@ -13,6 +13,7 @@ import { gzipSync } from 'node:zlib';
 import { criarSite } from './site-vulneravel.js';
 
 const RAIZ = join(import.meta.dirname, '..');
+const APP = join(RAIZ, 'app'); // o sistema fica em app/; o package.json, na raiz
 const dados = await mkdtemp(join(tmpdir(), 'sonda-teste-'));
 let PORTA = 18000 + Math.floor(Math.random() * 1000);
 await writeFile(join(dados, 'config.json'), JSON.stringify({ host: '127.0.0.1', porta: PORTA }));
@@ -31,7 +32,7 @@ function tar(arquivos, pasta) {
   return gzipSync(Buffer.concat([...partes, Buffer.alloc(1024)]));
 }
 const ARQS = ['server.js', 'scanner.js', 'banco.js', 'paginas.js', 'atualizacao.js', 'dominio.js', 'avisos.js', 'chamados.js', 'estilo.css', 'package.json', 'fontes/ibm-plex-sans-var.woff2'];
-const codigo = Object.fromEntries(await Promise.all(ARQS.map(async f => [f, await readFile(join(RAIZ, f))])));
+const codigo = Object.fromEntries(await Promise.all(ARQS.map(async f => [f, await readFile(join(f === 'package.json' ? RAIZ : APP, f))])));
 const SHA_BOM = 'a'.repeat(40); const SHA_QUEBRADO = 'b'.repeat(40);
 // Repositório organizado: o sistema dentro de app/ (o package.json fica na raiz). O atualizador põe tudo no mesmo lugar de sempre.
 const comPastaApp = arqs => Object.fromEntries(Object.entries(arqs).map(([f, d]) => [f === 'package.json' ? f : 'app/' + f, d]));
@@ -66,7 +67,7 @@ await new Promise(r => apiJira.listen(0, '127.0.0.1', r));
 
 let saida = '';
 const subir = () => {
-  const p = spawn(process.execPath, [join(RAIZ, 'iniciar.js'), '--dados', dados], {
+  const p = spawn(process.execPath, [join(APP, 'iniciar.js'), '--dados', dados], {
     stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, SONDA_API_GITHUB: `http://127.0.0.1:${github.address().port}`, SONDA_API_TELEGRAM: `http://127.0.0.1:${apiTelegram.address().port}`, SONDA_AGENDA_INTERVALO: '500', SONDA_CHAMADOS_LIVRE: '1', TZ: 'UTC' },
   });
   p.stdout.on('data', d => saida += d); p.stderr.on('data', d => saida += d);

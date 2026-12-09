@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import http from 'node:http';
 process.env.SONDA_CHAMADOS_LIVRE = '1';
-const CH = await import('../chamados.js');
+const CH = await import('../app/chamados.js');
 
 const pedidos = [];
 const srv = http.createServer(async (req, res) => {

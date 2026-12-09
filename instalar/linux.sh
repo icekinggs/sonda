@@ -1,12 +1,13 @@
 #!/usr/bin/env bash
-# Instala a Sonda como serviço no Linux (systemd). Uso: sudo ./instalar-linux.sh [porta]
+# Instala a Sonda como serviço no Linux (systemd). Uso: sudo ./instalar/linux.sh [porta]
 # Pode rodar de novo para atualizar: mantém dados, usuários e certificado.
 set -euo pipefail
 
 PORTA="${1:-8443}"
 APP=/opt/sonda
 DADOS=/var/lib/sonda
-ORIGEM="$(cd "$(dirname "$0")" && pwd)"
+RAIZ="$(cd "$(dirname "$0")/.." && pwd)"   # pasta do repositório
+ORIGEM="$RAIZ/app"                         # o sistema fica em app/
 
 [ "$(id -u)" -eq 0 ] || { echo "Rode com sudo."; exit 1; }
 command -v systemctl >/dev/null || { echo "Este instalador precisa de systemd."; exit 1; }
@@ -22,11 +23,11 @@ id sonda >/dev/null 2>&1 || useradd --system --home-dir "$DADOS" --shell /usr/sb
 
 echo "> Copiando o sistema para $APP"
 install -d -m 755 "$APP" "$APP/bin"
-install -m 644 "$ORIGEM"/{iniciar.js,server.js,scanner.js,banco.js,paginas.js,atualizacao.js,dominio.js,avisos.js,chamados.js,estilo.css,package.json} "$APP/"
+install -m 644 "$ORIGEM"/{iniciar.js,server.js,scanner.js,banco.js,paginas.js,atualizacao.js,dominio.js,avisos.js,chamados.js,estilo.css} "$RAIZ/package.json" "$APP/"
 install -d -m 755 "$APP/fontes" && install -m 644 "$ORIGEM"/fontes/*.woff2 "$APP/fontes/"
 # versão instalada = commit do git (a tela de Atualizações compara com o GitHub)
-COMMIT="$(git -c safe.directory="$ORIGEM" -C "$ORIGEM" rev-parse HEAD 2>/dev/null || true)"
-if [ -n "$COMMIT" ]; then echo "{\"commit\": \"$COMMIT\"}" > "$APP/versao.json"; elif [ -f "$ORIGEM/versao.json" ]; then install -m 644 "$ORIGEM/versao.json" "$APP/"; fi
+COMMIT="$(git -c safe.directory="$RAIZ" -C "$RAIZ" rev-parse HEAD 2>/dev/null || true)"
+if [ -n "$COMMIT" ]; then echo "{\"commit\": \"$COMMIT\"}" > "$APP/versao.json"; elif [ -f "$RAIZ/versao.json" ]; then install -m 644 "$RAIZ/versao.json" "$APP/"; fi
 install -d -m 700 -o sonda -g sonda "$DADOS"
 # reinstalar volta para a versão deste pacote (descarta a versão baixada pela atualização)
 rm -f "$DADOS/versao-ativa.json"

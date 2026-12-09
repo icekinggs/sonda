@@ -64,10 +64,10 @@ Não precisa reiniciar a Sonda: ela procura o navegador a cada varredura. Em **S
 ```bash
 git clone https://github.com/icekinggs/sonda.git
 cd sonda
-sudo ./instalar-linux.sh
+sudo ./instalar/linux.sh
 ```
 
-A porta padrão é `8443`. Para usar outra, informe a porta no fim do comando, por exemplo `sudo ./instalar-linux.sh 9443`.
+A porta padrão é `8443`. Para usar outra, informe a porta no fim do comando, por exemplo `sudo ./instalar/linux.sh 9443`.
 
 O instalador:
 
@@ -159,7 +159,7 @@ A Sonda testa a porta antes de trocar. Se ela estiver ocupada por outro programa
 
 Depois, libere a porta nova no firewall: `sudo ufw allow 443/tcp`, ou `sudo firewall-cmd --permanent --add-port=443/tcp && sudo firewall-cmd --reload`.
 
-> **Instalado antes da versão 1.6.0?** Portas abaixo de 1024 precisam de uma permissão que os instaladores antigos só davam se a porta já era baixa. Na pasta do repositório, rode uma vez `git pull && sudo ./instalar-linux.sh`. Usuários, sistemas e histórico ficam.
+> **Instalado antes da versão 1.6.0?** Portas abaixo de 1024 precisam de uma permissão que os instaladores antigos só davam se a porta já era baixa. Na pasta do repositório, rode uma vez `git pull && sudo ./instalar/linux.sh`. Usuários, sistemas e histórico ficam.
 
 ## Varredura agendada e avisos
 
@@ -230,7 +230,7 @@ A pasta precisa ir completa: as senhas dos logins automáticos ficam cifradas co
 
   ```bash
   git pull
-  sudo ./instalar-linux.sh
+  sudo ./instalar/linux.sh
   ```
 
   Usuários, sistemas, histórico e certificado ficam.
@@ -253,7 +253,7 @@ Os dados continuam em `/var/lib/sonda`. Se não for reinstalar, apague a pasta t
 |---|---|
 | `Precisa do Node.js 20.11 ou mais novo` | Instale o Node.js como no [passo 1](#1-instalar-o-que-a-sonda-usa) e rode o instalador de novo. |
 | Pela Cloudflare dá **erro 521** ("servidor fora do ar"), mas pelo IP abre | O modo SSL da Cloudflare está em **Flexible** (ela tenta a porta 80, sem HTTPS). No painel, em **Rules → Configuration Rules**, crie uma regra para o nome da Sonda com **SSL = Full** (não use *Full (strict)* com o certificado próprio: dá erro 526). |
-| `Permission denied` ao rodar `./instalar-linux.sh` | Clones feitos antes da versão 1.6.1 baixaram o instalador sem permissão de execução. Rode `git pull` ou use `sudo bash ./instalar-linux.sh`. |
+| `Permission denied` ao rodar `./instalar/linux.sh` | Clones feitos antes da versão 1.6.1 baixaram o instalador sem permissão de execução. Rode `git pull` ou use `sudo bash ./instalar/linux.sh`. |
 | Horários 3 horas adiantados (servidor em UTC) | Desde a versão 1.12.1 a Sonda usa o horário de Brasília quando o servidor está em UTC. Para outro fuso, escolha em **Configurações → Fuso horário**. Vale para as telas, os relatórios e a agenda. |
 | `Este instalador precisa de systemd` | A Sonda precisa de um Linux com systemd. Contêineres sem systemd não servem. |
 | A página não abre | Rode `sudo systemctl status sonda`. Se o serviço tiver parado, veja o motivo com `journalctl -u sonda -n 50`. |

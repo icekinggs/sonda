@@ -1,7 +1,7 @@
 // Contas da evolução e do relatório executivo, com varreduras de mentira (sem servidor).
 import assert from 'node:assert/strict';
-import { varreduras, preferencias } from '../banco.js';
-import * as P from '../paginas.js';
+import { varreduras, preferencias } from '../app/banco.js';
+import * as P from '../app/paginas.js';
 
 const DIA = 864e5;
 const dia = n => new Date(Date.now() - n * DIA).toISOString();

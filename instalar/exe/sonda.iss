@@ -1,4 +1,4 @@
-; Instalador Windows da Sonda (Inno Setup 6). Não compile direto: use windows\gerar-instalador.ps1,
+; Instalador Windows da Sonda (Inno Setup 6). Não compile direto: use instalar\exe\gerar-instalador.ps1,
 ; que baixa o Node e o Nuclei conferindo o hash e passa a versão.
 #ifndef Versao
   #define Versao "0.0.0"
@@ -19,7 +19,7 @@ PrivilegesRequired=admin
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 MinVersion=10.0
-OutputDir=..\dist
+OutputDir=..\..\dist
 OutputBaseFilename=Sonda-Setup-{#Versao}
 Compression=lzma2/max
 SolidCompression=yes
@@ -33,22 +33,22 @@ CloseApplications=no
 Name: "pt"; MessagesFile: "compiler:Languages\BrazilianPortuguese.isl"
 
 [Files]
-Source: "..\iniciar.js"; DestDir: "{app}"; Flags: ignoreversion
-Source: "..\server.js"; DestDir: "{app}"; Flags: ignoreversion
-Source: "..\scanner.js"; DestDir: "{app}"; Flags: ignoreversion
-Source: "..\banco.js"; DestDir: "{app}"; Flags: ignoreversion
-Source: "..\paginas.js"; DestDir: "{app}"; Flags: ignoreversion
-Source: "..\atualizacao.js"; DestDir: "{app}"; Flags: ignoreversion
-Source: "..\dominio.js"; DestDir: "{app}"; Flags: ignoreversion
-Source: "..\avisos.js"; DestDir: "{app}"; Flags: ignoreversion
-Source: "..\chamados.js"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\..\app\iniciar.js"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\..\app\server.js"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\..\app\scanner.js"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\..\app\banco.js"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\..\app\paginas.js"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\..\app\atualizacao.js"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\..\app\dominio.js"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\..\app\avisos.js"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\..\app\chamados.js"; DestDir: "{app}"; Flags: ignoreversion
 Source: "build\versao.json"; DestDir: "{app}"; Flags: ignoreversion
-Source: "..\estilo.css"; DestDir: "{app}"; Flags: ignoreversion
-Source: "..\fontes\*.woff2"; DestDir: "{app}\fontes"; Flags: ignoreversion
-Source: "..\fontes\OFL.txt"; DestDir: "{app}\fontes"; Flags: ignoreversion
-Source: "..\package.json"; DestDir: "{app}"; Flags: ignoreversion
-Source: "..\README.md"; DestDir: "{app}"; Flags: ignoreversion
-Source: "..\instalar-windows.ps1"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\..\app\estilo.css"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\..\app\fontes\*.woff2"; DestDir: "{app}\fontes"; Flags: ignoreversion
+Source: "..\..\app\fontes\OFL.txt"; DestDir: "{app}\fontes"; Flags: ignoreversion
+Source: "..\..\package.json"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\..\README.md"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\windows.ps1"; DestDir: "{app}"; DestName: "instalar-windows.ps1"; Flags: ignoreversion
 Source: "build\node\node.exe"; DestDir: "{app}\node"; Flags: ignoreversion
 Source: "build\bin\nuclei.exe"; DestDir: "{app}\bin"; Flags: ignoreversion skipifsourcedoesntexist
 

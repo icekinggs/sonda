@@ -8,9 +8,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 process.env.SONDA_DADOS = await mkdtemp(join(tmpdir(), 'sonda-avisos-'));
-const D = await import('../dominio.js');
-const A = await import('../avisos.js');
-const P = await import('../paginas.js');
+const D = await import('../app/dominio.js');
+const A = await import('../app/avisos.js');
+const P = await import('../app/paginas.js');
 const { cert, chave } = D.autoassinado(['localhost']);
 const MSG = { titulo: 'Portal: 2 falhas novas, 1 crítica', linhas: ['• [Alta] Injeção de SQL', '• [Média] Falta CSP'], link: 'https://sonda.empresa.com.br/varreduras/1' };
 
