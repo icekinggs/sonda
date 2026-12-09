@@ -23,7 +23,7 @@ const ACOES = {
   endereco_configurado: 'Configurou endereço e HTTPS', dns_apontado: 'Apontou o nome no DNS', certificado_instalado: 'Instalou certificado HTTPS', certificado_falhou: 'Certificado HTTPS falhou', porta_alterada: 'Mudou a porta', so_cloudflare: 'Mudou o acesso só pela Cloudflare', falha_retestada: 'Testou falha de novo',
   avisos_configurados: 'Configurou avisos', aviso_falhou: 'Aviso não enviado', aviso_teste: 'Enviou aviso de teste',
   chamados_configurados: 'Configurou chamados', chamado_aberto: 'Abriu chamado', chamado_falhou: 'Chamado não aberto',
-  auditoria_exportada: 'Baixou a auditoria',
+  auditoria_exportada: 'Baixou a auditoria', certificado_vencendo: 'Certificado perto de vencer',
 };
 const GRUPOS_AUDITORIA = {
   acessos: ['Acessos', ['login', 'login_falhou', 'sair', 'senha_trocada', 'instalar', 'auditoria_exportada']],
@@ -34,7 +34,7 @@ const GRUPOS_AUDITORIA = {
   configuracoes: ['Configurações', ['config_alterada']],
   avisos: ['Avisos', ['avisos_configurados', 'aviso_teste', 'aviso_falhou']],
   chamados: ['Chamados', ['chamados_configurados', 'chamado_aberto', 'chamado_falhou']],
-  endereco: ['Endereço e HTTPS', ['endereco_configurado', 'dns_apontado', 'certificado_instalado', 'certificado_falhou', 'porta_alterada', 'so_cloudflare']],
+  endereco: ['Endereço e HTTPS', ['endereco_configurado', 'dns_apontado', 'certificado_instalado', 'certificado_falhou', 'certificado_vencendo', 'porta_alterada', 'so_cloudflare']],
 };
 const RISCO = ['login_falhou', 'varredura_recusada', 'certificado_falhou', 'aviso_falhou', 'chamado_falhou'];
 const curto = sha => sha ? sha.slice(0, 7) : 'desenvolvimento';
@@ -1504,6 +1504,7 @@ ${nenhum ? alerta('aviso', '<strong>Nenhum canal ligado.</strong> A Sonda não a
   ${sel('avisos-minimo', 'minimo', 'Avisar falhas novas a partir de', SEV4.map(k => [k, `${ROTULO[k]}${k === 'baixa' ? ' (todas)' : ' ou mais grave'}`]), f ? f.minimo : av.minimo || 'alta')}
   <label class="caixa-selecao"><input type="checkbox" name="manuais" value="1"${marcado('manuais', av.manuais)}><span class="caixa-selecao-texto">Avisar também nas varreduras iniciadas à mão</span><span class="campo-dica">Sem isso, só as agendadas avisam.</span></label>
   <label class="caixa-selecao"><input type="checkbox" name="atrasadas" value="1"${marcado('atrasadas', av.atrasadas ?? true)}><span class="caixa-selecao-texto">Resumo semanal das falhas atrasadas</span><span class="campo-dica">Toda segunda às 8h, se alguma falha passou do prazo.</span></label>
+  <label class="caixa-selecao"><input type="checkbox" name="certificados" value="1"${marcado('certificados', av.certificados ?? true)}><span class="caixa-selecao-texto">Certificado HTTPS perto de vencer</span><span class="campo-dica">Todo dia às 8h confere o certificado de cada sistema cadastrado e o da própria Sonda. Avisa com 30, 15, 7 e 1 dia de antecedência, e se já venceu.</span></label>
   <label class="caixa-selecao"><input type="checkbox" name="executivo" value="1"${marcado('executivo', av.executivo)}><span class="caixa-selecao-texto">Resumo executivo todo mês</span><span class="campo-dica">Dia 1 às 8h: falhas abertas, corrigidas e atrasadas dos últimos 30 dias, com o link do relatório executivo para imprimir.</span></label>`)}
   ${bloco('t-link', 'Link nos avisos', `<p>Cada aviso traz o link do relatório. Use o endereço que a equipe abre no navegador.</p>`,
     campo('avisos-endereco', 'Endereço da Sonda', `<input class="entrada entrada--mono" name="endereco" type="url" maxlength="200" spellcheck="false" autocapitalize="none" placeholder="https://sonda.empresa.com.br" value="${val('endereco', av.endereco || sugestao)}">`))}

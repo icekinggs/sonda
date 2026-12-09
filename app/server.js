@@ -5,7 +5,7 @@ import { readFile, writeFile, unlink } from 'node:fs/promises';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
-import { varrer, CATALOGO, acharNavegador } from './scanner.js';
+import { varrer, CATALOGO, acharNavegador, certificadoDe } from './scanner.js';
 import * as atu from './atualizacao.js';
 
 const REINICIAR = 75; // combinado com o iniciar.js: "reinicie com a versão nova"
@@ -205,6 +205,42 @@ function resumoMensal(agora) {
   avisar({ ...P.textoExecutivo(r), link: av.endereco ? `${av.endereco}/executivo` : '' }).catch(e => console.error('Aviso:', e.message));
 }
 
+// Certificados HTTPS: uma vez por dia (a partir das 8h) confere os sistemas cadastrados e a própria Sonda.
+// Avisa ao entrar em cada faixa (30, 15, 7 e 1 dia, e vencido), uma vez por faixa. Certificado renovado zera a contagem.
+const FAIXAS_CERT = [30, 15, 7, 1, 0];
+let conferindoCert = false;
+async function conferirCertificados(agora) {
+  const av = db.preferencias.avisos;
+  if (!A || !av || av.certificados === false || conferindoCert) return;
+  const hoje = agora.toLocaleDateString('sv-SE');
+  if (av.ultimaConferenciaCert === hoje || agora.getHours() < Number(process.env.SONDA_CERT_HORA ?? 8)) return;
+  conferindoCert = true;
+  try {
+    av.ultimaConferenciaCert = hoje;
+    const alvos = new Map();
+    for (const s of db.sistemas) { try { const u = new URL(s.url); if (u.protocol === 'https:' && !alvos.has(u.origin)) alvos.set(u.origin, s.nome); } catch { /* endereço inválido */ } }
+    if (servidor.setSecureContext) alvos.set(`https://127.0.0.1:${db.config.porta}`, 'A própria Sonda');
+    av.certAvisados ||= {};
+    const linhas = [];
+    for (const [origem, nome] of alvos) {
+      const c = await certificadoDe(origem).catch(() => null);
+      if (!c?.venceIso) continue; // fora do ar agora: tenta amanhã, sem alarme
+      const ant = av.certAvisados[origem];
+      const faixa = FAIXAS_CERT.filter(f => c.dias <= f).at(-1);
+      if (faixa === undefined) { delete av.certAvisados[origem]; continue; }
+      if (ant && ant.vence === c.venceIso && ant.faixa <= faixa) continue;
+      av.certAvisados[origem] = { faixa, vence: c.venceIso };
+      const onde = origem.startsWith('https://127.0.0.1') ? nome : `${nome} (${new URL(origem).host})`;
+      linhas.push(`• ${onde}: ${c.dias < 0 ? `venceu em ${c.vence}` : c.dias === 0 ? `vence hoje, ${c.vence}` : `vence em ${c.dias === 1 ? '1 dia' : `${c.dias} dias`}, ${c.vence}`}`);
+    }
+    await db.salvarPreferencias();
+    if (linhas.length) {
+      db.auditar('sonda', 'certificado_vencendo', linhas.map(l => l.slice(2)).join('; ').slice(0, 500));
+      await avisar({ titulo: linhas.length === 1 ? 'Certificado HTTPS perto de vencer' : `${linhas.length} certificados HTTPS perto de vencer`, linhas: [...linhas, 'Quando vence, o navegador bloqueia o site para os usuários. Renove antes.'], link: av.endereco ? `${av.endereco}/sistemas` : '' });
+    }
+  } finally { conferindoCert = false; }
+}
+
 // ---------- Agenda ----------
 // Confere a cada meio minuto. Se a Sonda estava desligada na hora, roda assim que voltar (uma vez só).
 function verificarAgenda() {
@@ -226,6 +262,7 @@ function verificarAgenda() {
   }
   resumoSemanal(agora);
   resumoMensal(agora);
+  conferirCertificados(agora).catch(e => console.error('Certificados:', e.message));
 }
 
 function iniciarVarredura(c, f, ip, agendada = false) {
@@ -699,7 +736,7 @@ async function rotear(req, res) {
     const tela = (extra = {}, status = 200) => responder(res, status, P.telaAvisos({ ...c, ...extra }, { av: db.preferencias.avisos || {}, sugestao }));
     if (!f) return tela(A ? {} : { erro: 'Falta um arquivo desta versão (avisos.js). A Sonda está buscando no GitHub e reinicia sozinha; recarregue em um minuto.' });
     if (!A) return tela({ erro: 'Falta um arquivo desta versão (avisos.js). Recarregue em um minuto.' }, 409);
-    const CAMPOS = ['minimo', 'manuais', 'atrasadas', 'executivo', 'endereco', 'emailAtivo', 'smtpServidor', 'smtpPorta', 'smtpSeguranca', 'smtpUsuario', 'smtpDe', 'smtpPara', 'smtpInseguro', 'teamsAtivo', 'telegramAtivo', 'telegramChat'];
+    const CAMPOS = ['minimo', 'manuais', 'atrasadas', 'executivo', 'certificados', 'endereco', 'emailAtivo', 'smtpServidor', 'smtpPorta', 'smtpSeguranca', 'smtpUsuario', 'smtpDe', 'smtpPara', 'smtpInseguro', 'teamsAtivo', 'telegramAtivo', 'telegramChat'];
     const form = Object.fromEntries(CAMPOS.map(k => [k, umaLinha(f.get(k), 1000)]));
     const erro = m => tela({ erro: m, form }, 400);
     const testar = Object.hasOwn(NOME_CANAL, f.get('testar') || '') ? f.get('testar') : null;
@@ -744,7 +781,7 @@ async function rotear(req, res) {
       if (!telegram.token) return erro('Informe o token do bot do Telegram.');
       if (!A.chatTelegramValido(telegram.chat)) return erro('Chat do Telegram inválido. Use o número (grupo começa com -) ou @nome_do_canal.');
     }
-    db.preferencias.avisos = { ...ant, minimo, manuais: form.manuais === '1', atrasadas: form.atrasadas === '1', executivo: form.executivo === '1', endereco, email, teams, telegram, desde: ant.desde || new Date().toISOString(), estado: ant.estado || {} };
+    db.preferencias.avisos = { ...ant, minimo, manuais: form.manuais === '1', atrasadas: form.atrasadas === '1', executivo: form.executivo === '1', certificados: form.certificados === '1', endereco, email, teams, telegram, desde: ant.desde || new Date().toISOString(), estado: ant.estado || {} };
     await db.salvarPreferencias();
     const ligados = Object.keys(NOME_CANAL).filter(k => db.preferencias.avisos[k].ativo).map(k => NOME_CANAL[k]);
     db.auditar(s.u.login, 'avisos_configurados', `Canais: ${ligados.join(', ') || 'nenhum'}; falhas novas a partir de ${minimo}`, ip);

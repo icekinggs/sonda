@@ -37,7 +37,10 @@ export const CATALOGO = {
   listagem_diretorio: c('média', 'Listagem de diretório ativada', 'Qualquer um vê todos os arquivos da pasta, inclusive os que não têm link.', 'Desativar autoindex / Options -Indexes no servidor web.'),
   conteudo_misto: c('média', 'Script carregado por HTTP numa página HTTPS', 'Quem estiver na rede pode trocar o script e controlar a página.', 'Carregar todo recurso por HTTPS.'),
   cors_null: c('média', 'CORS aceita a origem "null"', 'Iframes com sandbox e arquivos locais enviam origem null, então um atacante consegue ler respostas.', 'Nunca liberar a origem null.'),
-  tls_expirando: c('baixa', 'Certificado HTTPS perto de vencer', 'Quando vencer o site fica fora do ar para os usuários.', 'Renovar e automatizar a renovação.'),
+  tls_expirando: c('baixa', 'Certificado HTTPS perto de vencer', 'Quando o certificado vence, o navegador bloqueia o site com um alerta de segurança e os usuários ficam sem acesso. Sistemas que conversam com ele (APIs, aplicativos) param de funcionar.', 'Renovar o certificado agora e automatizar a renovação (o Let\'s Encrypt renova sozinho a cada 60 dias).'),
+  tls_cifra_fraca: c('média', 'Aceita cifra fraca no HTTPS', 'O servidor ainda aceita cifras quebradas (3DES, RC4, NULL ou EXPORT). Um atacante na rede pode forçar o uso delas e decifrar parte do tráfego.', 'Desativar essas cifras na configuração do servidor e deixar só as modernas (AES-GCM e ChaCha20 com ECDHE). O gerador da Mozilla (ssl-config.mozilla.org) dá a configuração pronta.'),
+  tls_sem_pfs: c('baixa', 'HTTPS sem sigilo de encaminhamento', 'O servidor aceita troca de chave RSA, sem ECDHE. Quem gravar o tráfego hoje e conseguir a chave do certificado amanhã consegue decifrar tudo o que foi gravado.', 'Priorizar e, se possível, exigir cifras com ECDHE. O gerador da Mozilla (ssl-config.mozilla.org) dá a configuração pronta.'),
+  tls_chave_fraca: c('média', 'Certificado com chave curta', 'A chave RSA do certificado tem menos de 2048 bits, tamanho que já é considerado quebrável.', 'Gerar um certificado novo com chave RSA de 2048 bits ou mais (ou ECDSA P-256).'),
   sem_nosniff: c('baixa', 'Falta X-Content-Type-Options', 'O navegador pode interpretar um arquivo enviado como script.', 'Enviar X-Content-Type-Options: nosniff'),
   sem_referrer: c('baixa', 'Falta Referrer-Policy', 'Endereços internos (com tokens na URL) podem vazar para outros sites.', 'Enviar Referrer-Policy: strict-origin-when-cross-origin'),
   versao_exposta: c('baixa', 'Versão do servidor exposta', 'Facilita achar uma falha conhecida para aquela versão exata.', 'Esconder a versão (server_tokens off, expose_php Off, remover X-Powered-By).'),
@@ -109,6 +112,7 @@ export const NORMAS = {
   open_redirect: n('A01', ['6.2.4']), sem_csrf: n('A01', ['6.2.4']),
   sem_autenticacao: n('A01', ['7.2', '6.2.4'], true), acesso_indevido: n('A01', ['7.2', '6.2.4'], true), api_sem_autenticacao: n('A01', ['7.2', '6.2.4'], true),
   tls_invalido: n('A02', ['4.2.1'], true), tls_antigo: n('A02', ['4.2.1'], true), tls_expirando: n('A02', ['4.2.1']),
+  tls_cifra_fraca: n('A02', ['4.2.1'], true), tls_sem_pfs: n('A02', ['4.2.1']), tls_chave_fraca: n('A02', ['4.2.1'], true),
   sem_https: n('A02', ['4.2.1', '8.3.2'], true), senha_sem_https: n('A02', ['4.2.1', '8.3.2'], true), conteudo_misto: n('A02', ['4.2.1', '6.4.3'], true),
   jwt_fraco: n('A02', ['6.2.4', '8.3.2'], true),
   segredo_exposto: n('A05', ['8.6.2'], true), segredo_js: n('A05', ['8.6.2'], true), arquivo_sensivel: n('A05', ['2.2.6'], true),
@@ -134,7 +138,7 @@ export const CWE = {
   sqli: 89, sqli_cego: 89, sqli_cego_bool: 89, cmd_injection: 78, ssti: 1336, xss_refletido: 79, crlf_injection: 93, host_header: 644,
   path_traversal: 22, cors_aberto: 942, cors_null: 942, open_redirect: 601, sem_csrf: 352,
   sem_autenticacao: 306, api_sem_autenticacao: 306, acesso_indevido: 285,
-  tls_invalido: 295, tls_antigo: 327, tls_expirando: 298, sem_https: 319, senha_sem_https: 319, conteudo_misto: 311, jwt_fraco: 347,
+  tls_invalido: 295, tls_antigo: 327, tls_expirando: 298, tls_cifra_fraca: 327, tls_sem_pfs: 327, tls_chave_fraca: 326, sem_https: 319, senha_sem_https: 319, conteudo_misto: 311, jwt_fraco: 347,
   segredo_exposto: 798, segredo_js: 798, arquivo_sensivel: 538, painel_diagnostico: 215, listagem_diretorio: 548, cache_logado: 525,
   cookie_sem_secure: 614, cookie_sem_httponly: 1004, cookie_sem_samesite: 1275,
   sem_hsts: 523, sem_csp: 693, sem_clickjacking: 1021, sem_nosniff: 693, sem_referrer: 200, versao_exposta: 200, erro_detalhado: 209,
@@ -150,7 +154,7 @@ export const CWE_NOMES = {
   525: 'Navegador guarda informação sensível em cache', 538: 'Arquivo com informação sensível acessível', 540: 'Código-fonte com informação sensível',
   548: 'Listagem de diretório', 601: 'Redirecionamento aberto', 614: 'Cookie de sessão sem Secure', 644: 'Cabeçalho HTTP mal tratado',
   650: 'Métodos HTTP perigosos liberados', 693: 'Falta de mecanismo de proteção', 798: 'Senha ou chave fixa no código', 942: 'CORS permissivo demais',
-  1004: 'Cookie sensível sem HttpOnly', 1021: 'Página pode ser embutida (clickjacking)', 1275: 'Cookie sem SameSite', 1336: 'Injeção em template',
+  326: 'Força de criptografia insuficiente', 1004: 'Cookie sensível sem HttpOnly', 1021: 'Página pode ser embutida (clickjacking)', 1275: 'Cookie sem SameSite', 1336: 'Injeção em template',
   1395: 'Componente de terceiros com falha conhecida', 523: 'Credenciais trafegando sem proteção',
 };
 const CVE_RE = /\bCVE-\d{4}-\d{4,7}\b/gi;
@@ -479,12 +483,33 @@ function formularios(html, base) {
   return out;
 }
 
+const CIFRAS_FRACAS = 'DES-CBC3-SHA:ECDHE-RSA-DES-CBC3-SHA:EDH-RSA-DES-CBC3-SHA:RC4-SHA:RC4-MD5:ECDHE-RSA-RC4-SHA:NULL-SHA:NULL-MD5:NULL-SHA256:EXP-RC4-MD5:EXP-DES-CBC-SHA:DES-CBC-SHA@SECLEVEL=0';
+// Prazo do certificado: gravidade sobe conforme chega perto do fim (30 dias baixa, 15 média, 7 alta).
+export function prazoCertificado(cert, agora = Date.now()) {
+  const fim = new Date(cert.valid_to);
+  const dias = Math.floor((fim - agora) / 864e5);
+  const sev = dias <= 7 ? 'alta' : dias <= 15 ? 'média' : dias <= 30 ? 'baixa' : null;
+  const emissor = cert.issuer?.O || cert.issuer?.CN || 'emissor desconhecido';
+  return { dias, sev, vence: fim.toLocaleDateString('pt-BR'), venceIso: fim.toISOString(), emissor: Array.isArray(emissor) ? emissor[0] : emissor };
+}
+// Certificado de um endereço HTTPS, para a conferência diária (sem varredura).
+export async function certificadoDe(endereco) {
+  const u = new URL(endereco);
+  if (u.protocol !== 'https:') return null;
+  const t = await conectarTls(u.hostname.replace(/^\[|\]$/g, ''), +u.port || 443);
+  if (!t) return { erro: 'Não foi possível abrir conexão TLS' };
+  if (!t.cert?.valid_to) return { erro: 'O servidor não mandou certificado' };
+  return { ...prazoCertificado(t.cert), valido: t.autorizado, erro: t.autorizado ? '' : t.erro };
+}
+
 function conectarTls(host, port, extra = {}) {
   return new Promise(res => {
-    // servername = SNI: sem ele muitos servidores (IIS, CDNs) derrubam a conexão
-    const s = tls.connect({ host, port, rejectUnauthorized: false, ...(!net.isIP(host) && { servername: host }), ...extra }, () => {
-      res({ autorizado: s.authorized, erro: String(s.authorizationError || ''), cert: s.getPeerCertificate() }); s.end();
-    });
+    // servername = SNI: sem ele muitos servidores (IIS, CDNs) derrubam a conexão.
+    // Cifra que o OpenSSL desta máquina não conhece faz o connect falhar na hora: conta como "não conectou".
+    let s;
+    try { s = tls.connect({ host, port, rejectUnauthorized: false, ...(!net.isIP(host) && { servername: host }), ...extra }, () => {
+      res({ autorizado: s.authorized, erro: String(s.authorizationError || ''), cert: s.getPeerCertificate(), cifra: s.getCipher()?.name, versao: s.getProtocol() }); s.end();
+    }); } catch { return res(null); }
     s.on('error', () => res(null));
     s.setTimeout(8000, () => { s.destroy(); res(null); });
   });
@@ -792,18 +817,29 @@ export async function varrer({ alvo, base = alvo, login = null, cabecalhos = {},
 
   // 1. HTTPS / certificado
   fase('Verificando HTTPS');
-  if (!quer('sem_https', 'tls_invalido', 'tls_expirando', 'tls_antigo')) { /* reteste de outra falha */ }
+  if (!quer('sem_https', 'tls_invalido', 'tls_expirando', 'tls_antigo', 'tls_cifra_fraca', 'tls_sem_pfs', 'tls_chave_fraca')) { /* reteste de outra falha */ }
   else if (!https) add('sem_https', origem);
   else {
     const host = inicio.hostname.replace(/^\[|\]$/g, ''); const port = +inicio.port || 443;
     const t = await conectarTls(host, port);
     if (!t) add('tls_invalido', origem, 'Não foi possível abrir conexão TLS');
     else {
-      const fim = new Date(t.cert.valid_to);
       if (!t.autorizado) add('tls_invalido', origem, t.erro);
-      else if (fim - Date.now() < 15 * 864e5) add('tls_expirando', origem, 'Vence em ' + fim.toLocaleDateString('pt-BR'));
+      else {
+        const p = prazoCertificado(t.cert);
+        if (p.sev) add('tls_expirando', origem, `Vence em ${p.vence} (${p.dias <= 0 ? 'hoje' : p.dias === 1 ? 'amanhã' : `daqui a ${p.dias} dias`}). Emitido por ${p.emissor}.`,
+          { ...CATALOGO.tls_expirando, sev: p.sev, titulo: `Certificado HTTPS vence em ${p.dias <= 1 ? (p.dias <= 0 ? 'menos de 1 dia' : '1 dia') : `${p.dias} dias`}` });
+      }
+      // Chave curta: RSA abaixo de 2048 bits já é considerada quebrável.
+      if (t.cert.bits && !t.cert.asn1Curve && t.cert.bits < 2048) add('tls_chave_fraca', origem, `Chave RSA de ${t.cert.bits} bits`);
     }
     if (await conectarTls(host, port, { minVersion: 'TLSv1', maxVersion: 'TLSv1.1', ciphers: 'DEFAULT@SECLEVEL=0' })) add('tls_antigo', origem);
+    // Cifras quebradas: o servidor não deveria aceitar nenhuma destas.
+    const fraca = await conectarTls(host, port, { maxVersion: 'TLSv1.2', ciphers: CIFRAS_FRACAS });
+    if (fraca) add('tls_cifra_fraca', origem, `Aceitou ${fraca.cifra || 'cifra fraca'}`);
+    // Sem sigilo de encaminhamento: só troca de chave RSA (quem roubar a chave do certificado decifra o tráfego gravado).
+    const semPfs = await conectarTls(host, port, { maxVersion: 'TLSv1.2', ciphers: 'AES128-GCM-SHA256:AES256-GCM-SHA384:AES128-SHA:AES256-SHA:AES128-SHA256:AES256-SHA256' });
+    if (semPfs) add('tls_sem_pfs', origem, `Aceitou ${semPfs.cifra || 'troca de chave RSA'}`);
   }
 
   // 2. Rastreamento

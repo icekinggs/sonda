@@ -68,7 +68,7 @@ await new Promise(r => apiJira.listen(0, '127.0.0.1', r));
 let saida = '';
 const subir = () => {
   const p = spawn(process.execPath, [join(APP, 'iniciar.js'), '--dados', dados], {
-    stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, SONDA_API_GITHUB: `http://127.0.0.1:${github.address().port}`, SONDA_API_TELEGRAM: `http://127.0.0.1:${apiTelegram.address().port}`, SONDA_AGENDA_INTERVALO: '500', SONDA_CHAMADOS_LIVRE: '1', TZ: 'UTC' },
+    stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, SONDA_API_GITHUB: `http://127.0.0.1:${github.address().port}`, SONDA_API_TELEGRAM: `http://127.0.0.1:${apiTelegram.address().port}`, SONDA_AGENDA_INTERVALO: '500', SONDA_CHAMADOS_LIVRE: '1', SONDA_CERT_HORA: '0', TZ: 'UTC' },
   });
   p.stdout.on('data', d => saida += d); p.stderr.on('data', d => saida += d);
   return p;
@@ -304,13 +304,26 @@ try {
   console.log(`ok: acesso só pela Cloudflare${deOutroIp === 'sem-127.0.0.2' ? ' (sem 127.0.0.2 nesta máquina: corte não testado)' : ''}`);
 
   // --- Avisos e varredura agendada ---
+  // Site HTTPS com certificado que vence em 5 dias: a conferência diária precisa avisar.
+  const { autoassinado } = await import('../app/dominio.js');
+  const certCurto = autoassinado(['localhost'], 5);
+  const siteCert = https.createServer({ cert: certCurto.cert, key: certCurto.chave }, (req, res) => res.end('ok'));
+  await new Promise(r => siteCert.listen(0, '127.0.0.1', r));
+  await admin('/sistemas', { csrf, nome: 'Portal com certificado curto', url: `https://localhost:${siteCert.address().port}/` });
   assert.match((await admin('/avisos')).html, /Nenhum canal ligado/, 'avisa quando nenhum canal está ligado');
   assert.match((await admin('/avisos', { csrf, minimo: 'alta', telegramAtivo: '1', telegramToken: 'ruim', telegramChat: '1' })).html, /Token do bot do Telegram inválido/);
   assert.match((await admin('/avisos', { csrf, minimo: 'alta', emailAtivo: '1', smtpServidor: 'smtp.empresa.com.br', smtpPorta: '25', smtpSeguranca: 'nenhuma', smtpUsuario: 'x', smtpSenha: 'y', smtpDe: 'a@empresa.com.br', smtpPara: 'b@empresa.com.br' })).html, /senha iria aberta/, 'recusa senha de e-mail sem criptografia');
   const TOKEN_TG = '123456789:' + 'B'.repeat(35);
-  const teste = await admin('/avisos', { csrf, minimo: 'baixa', endereco: 'https://sonda.empresa.com.br', atrasadas: '1', telegramAtivo: '1', telegramToken: TOKEN_TG, telegramChat: '-1001234', testar: 'telegram' });
+  const teste = await admin('/avisos', { csrf, minimo: 'baixa', endereco: 'https://sonda.empresa.com.br', atrasadas: '1', certificados: '1', telegramAtivo: '1', telegramToken: TOKEN_TG, telegramChat: '-1001234', testar: 'telegram' });
   assert.match(teste.html, /Aviso de teste enviado por Telegram/);
-  assert.ok(telegram.at(-1).url === `/bot${TOKEN_TG}/sendMessage` && telegram.at(-1).text.includes('aviso de teste') && telegram.at(-1).chat_id === '-1001234', 'o teste chega no Telegram');
+  const tgTeste = telegram.findLast(t => t.text?.includes('aviso de teste'));
+  assert.ok(tgTeste?.url === `/bot${TOKEN_TG}/sendMessage` && tgTeste.chat_id === '-1001234', 'o teste chega no Telegram');
+  assert.ok(await esperar(() => telegram.some(t => /Certificado HTTPS perto de vencer/.test(t.text) && /Portal com certificado curto/.test(t.text) && /vence em [45] dias/.test(t.text)), 15000), 'avisa o certificado perto de vencer');
+  const avisosCert = telegram.filter(t => /Certificado HTTPS perto de vencer/.test(t.text)).length;
+  await new Promise(r => setTimeout(r, 1500));
+  assert.equal(telegram.filter(t => /Certificado HTTPS perto de vencer/.test(t.text)).length, avisosCert, 'não repete o aviso do certificado no mesmo dia');
+  siteCert.close();
+  console.log('ok: aviso de certificado HTTPS perto de vencer');
   assert.ok(!(await readFile(join(dados, 'preferencias.json'), 'utf8')).includes(TOKEN_TG), 'token do bot fica cifrado');
   const telaAv = (await admin('/avisos')).html;
   assert.ok(!telaAv.includes(TOKEN_TG) && telaAv.includes('Último envio deu certo') && telaAv.includes('Funcionando') && !telaAv.includes('Nenhum canal ligado'), 'token não volta para a tela; mostra o último envio e a situação do canal');

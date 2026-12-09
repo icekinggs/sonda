@@ -154,3 +154,21 @@ assert.ok(r6.achados?.some(a => a.id === 'forca_bruta'), 'acusa login sem limite
 assert.ok(s6.logins.errado >= 6, 'testou várias senhas erradas');
 assert.ok(s6.logins.ok >= 1, 'depois da força bruta, entrou com a senha certa');
 console.log('ok: força bruta com usuário inexistente');
+
+// HTTPS moderno (ECDSA, TLS 1.2/1.3, só ECDHE): nenhum alerta falso de cifra, chave ou sigilo. Prazo do certificado por faixa.
+{
+  const https = await import('node:https');
+  const { autoassinado } = await import('../app/dominio.js');
+  const { prazoCertificado } = await import('../app/scanner.js');
+  const { cert, chave } = autoassinado(['localhost'], 400);
+  const srv = https.createServer({ cert, key: chave, minVersion: 'TLSv1.2' }, (req, res) => { res.writeHead(200, { 'content-type': 'text/html' }); res.end('<html><body>ok</body></html>'); });
+  await new Promise(r => srv.listen(0, '127.0.0.1', r));
+  const r7 = await varrer({ alvo: `https://localhost:${srv.address().port}/`, maxPaginas: 1, navegador: 'nao' });
+  srv.close();
+  const ids7 = new Set(r7.achados.map(a => a.id));
+  assert.ok(ids7.has('tls_invalido'), 'certificado autoassinado é inválido');
+  for (const id of ['tls_antigo', 'tls_cifra_fraca', 'tls_sem_pfs', 'tls_chave_fraca', 'tls_expirando']) assert.ok(!ids7.has(id), 'HTTPS moderno não pode acusar ' + id);
+  const vence = dias => ({ valid_to: new Date(Date.now() + dias * 864e5 + 3600e3).toUTCString(), issuer: { O: 'Teste' } });
+  assert.deepEqual([40, 30, 15, 7, 0].map(d => prazoCertificado(vence(d)).sev), [null, 'baixa', 'média', 'alta', 'alta'], 'gravidade do prazo: 30 baixa, 15 média, 7 alta');
+  console.log('ok: HTTPS (cifras, chave, sigilo de encaminhamento e prazo do certificado)');
+}
