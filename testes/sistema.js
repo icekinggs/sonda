@@ -397,8 +397,10 @@ try {
   assert.ok(await rodape(SHA_BOM), 'reiniciou já na versão nova');
   assert.ok(existsSync(join(dados, 'versoes', SHA_BOM, 'server.js')), 'versão nova fica na pasta de dados');
   const entrar = async () => { await admin('/login', { login: 'admin', senha: inst.senha }); csrf = await admin.csrf(); };
-  await entrar();
-  assert.match((await admin('/atualizacoes/verificar', { csrf })).html, /Está na versão mais nova/);
+  // Sessão sobrevive à atualização: o mesmo cookie continua valendo, sem pedir login de novo.
+  assert.equal((await admin('/sistemas')).status, 200, 'continua logado depois de atualizar');
+  assert.ok(!(await readFile(join(dados, 'sessoes.json'), 'utf8')).includes(admin.cookie().split('=')[1]), 'o arquivo de sessões não guarda o cookie');
+  assert.match((await admin('/atualizacoes/verificar', { csrf })).html, /Está na versão mais nova/, 'o formulário de antes continua valendo');
   assert.ok((await admin('/sistemas')).html.includes('App de teste'), 'dados continuam depois de atualizar');
 
   // Nota de atualização: aparece uma vez no primeiro acesso depois de atualizar.

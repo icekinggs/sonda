@@ -211,6 +211,9 @@ Em **Atualizações** aparecem a lista do que mudou e o botão **Atualizar agora
 
 - **Como atualiza:** baixa só os arquivos do sistema, confere cada um e reinicia sozinha. Usuários, sistemas e histórico
   ficam.
+- **Ninguém sai:** quem estava usando a Sonda continua logado depois da atualização. As sessões ficam gravadas só como
+  impressão digital (hash), então o arquivo não serve para entrar no lugar de ninguém. Depois de restaurar um backup, todos
+  entram de novo.
 - **Se a versão nova não subir:** a Sonda volta sozinha para a anterior e avisa o administrador.
 - **Repositório privado:** informe em Atualizações um *fine-grained token* do GitHub com acesso só de leitura. O token fica
   cifrado.

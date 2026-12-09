@@ -2,9 +2,9 @@
 import http from 'node:http';
 import https from 'node:https';
 import { readFile, writeFile, unlink } from 'node:fs/promises';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
+import { randomBytes, randomUUID, timingSafeEqual, createHash } from 'node:crypto';
 import { varrer, CATALOGO, acharNavegador, certificadoDe } from './scanner.js';
 import * as atu from './atualizacao.js';
 
@@ -32,7 +32,8 @@ const ARQ_TOKEN = join(db.DIR, 'codigo-instalacao.txt');
 let tokenInstalacao = null;
 // Acabou de restaurar um backup (a troca foi feita em banco.js): registra na auditoria que veio no backup.
 const ARQ_RESTAURADO = join(db.DIR, 'restaurado.json');
-if (existsSync(ARQ_RESTAURADO)) {
+const restaurou = existsSync(ARQ_RESTAURADO);
+if (restaurou) {
   try {
     const r = JSON.parse(await readFile(ARQ_RESTAURADO, 'utf8'));
     db.auditar(r.quem || 'sonda', 'backup_restaurado', `Backup de ${new Date(r.criadoEm).toLocaleString('pt-BR')} restaurado. Os dados que estavam aqui foram guardados em ${r.anteriores}.`, r.ip || '');
@@ -57,7 +58,24 @@ const AVISOS = {
   excluida: 'Varredura excluída.', endereco: 'Configuração salva. Acompanhe abaixo.', continuando: 'Conferindo o TXT e pedindo o certificado.', tratada: 'Tratamento da falha salvo.', retestada: 'Teste de novo concluído. Veja o resultado na falha.', chamado: 'Chamado aberto. A falha ficou Em correção, com o número do chamado.', alterado: 'Usuário alterado.', instalado: 'Administrador criado. Entre com o usuário e a senha que você escolheu.', restaurado: 'Backup restaurado. Entre com um usuário e senha do backup.',
 };
 
+// Sessões: a chave é o hash do cookie (quem lê o arquivo não consegue entrar com ele). Ficam gravadas ao sair,
+// então reiniciar para atualizar não derruba ninguém. Depois de restaurar um backup, todo mundo entra de novo.
 const sessoes = new Map();
+const ARQ_SESSOES = join(db.DIR, 'sessoes.json');
+const hashSessao = t => createHash('sha256').update(t).digest('hex');
+try {
+  if (!restaurou && existsSync(ARQ_SESSOES)) {
+    const agora = Date.now();
+    for (const [k, x] of Object.entries(JSON.parse(readFileSync(ARQ_SESSOES, 'utf8'))))
+      if (/^[a-f0-9]{64}$/.test(k) && x?.expira > agora && typeof x.usuarioId === 'string' && /^[a-f0-9]{32}$/.test(x.csrf)) sessoes.set(k, { usuarioId: x.usuarioId, csrf: x.csrf, expira: x.expira });
+  }
+} catch { /* arquivo estranho: todo mundo entra de novo */ }
+function gravarSessoes() {
+  const agora = Date.now(); const vivas = {};
+  for (const [k, x] of sessoes) if (x.expira > agora) vivas[k] = { usuarioId: x.usuarioId, csrf: x.csrf, expira: x.expira };
+  try { writeFileSync(ARQ_SESSOES, JSON.stringify(vivas), { mode: 0o600 }); } catch { /* sem gravar: só pedem login de novo */ }
+}
+process.on('exit', gravarSessoes);
 const tentativas = new Map();
 const emAndamento = new Map(); // id da varredura → AbortController
 const retestando = new Set(); // varredura+falha sendo testadas de novo
@@ -95,15 +113,16 @@ const ipDe = req => {
 
 function sessaoDe(req) {
   const t = new RegExp(`(?:^|;\\s*)${COOKIE}=([a-f0-9]{64})`).exec(req.headers.cookie || '')?.[1];
-  const s = t && sessoes.get(t);
+  const k = t && hashSessao(t);
+  const s = k && sessoes.get(k);
   if (!s || s.expira < Date.now()) return null;
   const u = db.usuarios.find(x => x.id === s.usuarioId);
-  if (!u?.ativo) { sessoes.delete(t); return null; } // desativar o usuário derruba a sessão na hora
-  return { ...s, token: t, u };
+  if (!u?.ativo) { sessoes.delete(k); return null; } // desativar o usuário derruba a sessão na hora
+  return { ...s, token: k, u };
 }
 function abrirSessao(res, u, aviso, outroCookie) {
   const token = randomBytes(32).toString('hex');
-  sessoes.set(token, { usuarioId: u.id, csrf: randomBytes(16).toString('hex'), expira: Date.now() + 8 * 3600e3 });
+  sessoes.set(hashSessao(token), { usuarioId: u.id, csrf: randomBytes(16).toString('hex'), expira: Date.now() + 8 * 3600e3 });
   const cookie = `${COOKIE}=${token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=28800${HTTPS ? '; Secure' : ''}`;
   ir(res, aviso ? '/?ok=' + aviso : '/', { 'set-cookie': outroCookie ? [cookie, outroCookie] : cookie });
 }

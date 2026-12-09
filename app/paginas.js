@@ -1782,7 +1782,7 @@ ${novo ? `<section class="painel secao atualizacao-nova" aria-labelledby="t-nova
   </div>
   <div class="painel-rodape"><div class="formulario-acoes">${rodando
     ? `<span>${ic('relogio', 'icone--14')} Há ${plural(rodando, 'varredura rodando', 'varreduras rodando')}. Espere terminar para atualizar.</span>`
-    : `${formBotao(c, '/atualizacoes/aplicar', `${ic('baixar')}Atualizar agora`, 'botao botao--primario')}<span>${inicializador ? 'Leva poucos segundos. Quem estiver usando a Sonda vai precisar entrar de novo. Se a versão nova não subir, ela volta sozinha para a atual.' : 'Rodando sem o inicializador: depois de atualizar, reinicie com <span class="mono">node iniciar.js</span>.'}</span>`}</div></div>
+    : `${formBotao(c, '/atualizacoes/aplicar', `${ic('baixar')}Atualizar agora`, 'botao botao--primario')}<span>${inicializador ? 'Leva poucos segundos e ninguém precisa entrar de novo. Se a versão nova não subir, ela volta sozinha para a atual.' : 'Rodando sem o inicializador: depois de atualizar, reinicie com <span class="mono">node iniciar.js</span>.'}</span>`}</div></div>
 </section>` : notasAtuais ? `<section class="secao" aria-labelledby="t-mudou">
   <div class="secao-cabecalho"><h2 class="secao-titulo" id="t-mudou">O que mudou na última atualização</h2></div>
   <ol class="notas-versao">${notasAtuais.map(n => blocoNota(n, cfg.repo)).join('')}</ol>
@@ -1815,10 +1815,10 @@ ${historico.length ? `<section class="secao" aria-labelledby="t-historico">
 export const telaAtualizando = (c, sha) => acesso('Atualizando', `<div class="reiniciando" role="status" aria-live="polite">
   ${marcaAcesso}
   <h1 class="acesso-titulo">Reiniciando o sistema…</h1>
-  <p class="texto-2">Instalando a versão <span class="mono">${curto(sha)}</span>. Leva poucos segundos. Esta página recarrega sozinha e pede para entrar de novo.</p>
+  <p class="texto-2">Instalando a versão <span class="mono">${curto(sha)}</span>. Leva poucos segundos. Esta página recarrega sozinha quando terminar.</p>
   <div class="progresso progresso--indeterminado" role="progressbar" aria-label="Reiniciando"><span class="progresso-barra"></span></div>
   <p class="minimo texto-3">Se a versão nova não subir, a Sonda volta sozinha para a <span class="mono">${curto(versaoAtual.commit)}</span>.</p>
-</div>`, { refresh: 6 });
+</div>`, { refresh: '6; url=/atualizacoes' });
 
 // ---------- 14 Erros ----------
 export function telaErro(c, codigo, titulo, texto) {
