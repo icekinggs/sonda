@@ -1,6 +1,6 @@
 // Confere se a varredura acha cada falha do site vulnerável de mentira.
 import assert from 'node:assert/strict';
-import { varrer, acharNavegador, componentesEm, normasDe, referenciasDe, dominioDeEmail, avaliarEmail, conferirEmail } from '../app/scanner.js';
+import { varrer, acharNavegador, componentesEm, normasDe, referenciasDe, dominioDeEmail, avaliarEmail, conferirEmail, riscoTomada } from '../app/scanner.js';
 import { criarSite, SEGREDO_2FA } from './site-vulneravel.js';
 
 const site = await criarSite();
@@ -229,4 +229,26 @@ assert.ok(!r6.achados.some(a => a.id === 'enumeracao_login'), 'login que diz sem
   assert.deepEqual(await conferirEmail('portal.naoexiste.com.br', dnsFalso({})), [], 'domínio fora do DNS público: não acusa');
   assert.deepEqual(await conferirEmail('portal.exemplo.com.br', { resolveTxt: async () => { throw erro('ETIMEOUT'); }, resolveMx: async () => [], resolveNs: async () => [] }), [], 'DNS fora do ar: não acusa');
   console.log('ok: e-mail do domínio (SPF e DMARC)');
+}
+
+// --- Subdomínio que pode ser tomado ---
+{
+  const erro = c => Object.assign(new Error(c), { code: c });
+  // tabela: nome → CNAME (string) | 'NX' (não existe) | ausente (existe sem CNAME)
+  const dnsFalso = t => ({ resolveCname: async n => { if (t[n] === 'NX') throw erro('ENOTFOUND'); if (t[n]) return [t[n]]; throw erro('ENODATA'); } });
+  const paginas = {}; let buscas = 0;
+  const buscar = async url => { buscas++; return { text: async () => paginas[url] || 'ok' }; };
+  const dns = dnsFalso({ 'antigo.exemplo.com.br': 'app-antigo.azurewebsites.net', 'app-antigo.azurewebsites.net': 'NX', 'portal.exemplo.com.br': 'portal.azurewebsites.net',
+    'site.exemplo.com.br': 'empresa.github.io', 'blog.exemplo.com.br': 'outra.github.io', 'x.exemplo.com.br': 'y.dominio-sumido.com.br', 'y.dominio-sumido.com.br': 'NX', 'sumido.exemplo.com.br': 'NX' });
+  paginas['https://site.exemplo.com.br/'] = "<h1>404</h1><p>There isn't a GitHub Pages site here.</p>";
+  const t1 = await riscoTomada('antigo.exemplo.com.br', { dns, buscar });
+  assert.ok(t1?.sev === 'alta' && t1.provedor === 'Microsoft Azure' && /não existe mais/.test(t1.motivo), 'CNAME para Azure que não existe: alta');
+  assert.equal(await riscoTomada('portal.exemplo.com.br', { dns, buscar }), null, 'Azure que existe: nada');
+  assert.equal(buscas, 0, 'Azure não precisa abrir a página');
+  assert.match((await riscoTomada('site.exemplo.com.br', { dns, buscar }))?.motivo || '', /GitHub Pages.*There isn't a GitHub Pages site here/, 'GitHub Pages sem site: alta');
+  assert.equal(await riscoTomada('blog.exemplo.com.br', { dns, buscar }), null, 'GitHub Pages com site: nada');
+  assert.equal((await riscoTomada('x.exemplo.com.br', { dns, buscar }))?.sev, 'média', 'CNAME pendurado fora de provedor conhecido: média');
+  assert.equal(await riscoTomada('sumido.exemplo.com.br', { dns, buscar }), null, 'nome que simplesmente não existe: nada');
+  assert.equal(await riscoTomada('sem-cname.exemplo.com.br', { dns, buscar }), null, 'sem CNAME: nada');
+  console.log('ok: subdomínio que pode ser tomado');
 }

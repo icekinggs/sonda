@@ -1878,10 +1878,11 @@ export function telaDescoberta(c, { d = {}, rodando = null, sugerido = '', cadas
   const nomes = d.nomes || [];
   const ativos = nomes.filter(x => x.ip); const fora = nomes.filter(x => !x.ip);
   const pendentes = ativos.filter(x => !cadastrado(x.nome));
-  const ordem = (a, b) => Number(!!b.novo) - Number(!!a.novo) || Number(!!b.atencao) - Number(!!a.atencao) || a.nome.localeCompare(b.nome);
+  const tomaveis = nomes.filter(x => x.tomada);
+  const ordem = (a, b) => Number(!!b.tomada) - Number(!!a.tomada) || Number(!!b.novo) - Number(!!a.novo) || Number(!!b.atencao) - Number(!!a.atencao) || a.nome.localeCompare(b.nome);
   const linha = x => {
     const ja = cadastrado(x.nome);
-    return `<tr><td><div class="celula-linha"><span class="mono">${esc(x.nome)}</span>${x.novo ? '<span class="selo selo--marca">novo</span>' : ''}${x.atencao ? `<span class="selo selo--aviso" title="O nome parece de ambiente de teste, antigo ou de administração">${ic('aviso')}atenção</span>` : ''}</div></td>
+    return `<tr><td><div class="celula-linha"><span class="mono">${esc(x.nome)}</span>${x.novo ? '<span class="selo selo--marca">novo</span>' : ''}${x.atencao ? `<span class="selo selo--aviso" title="O nome parece de ambiente de teste, antigo ou de administração">${ic('aviso')}atenção</span>` : ''}${x.tomada ? `<span class="selo selo--erro">${ic('aviso')}pode ser tomado</span>` : ''}</div>${x.tomada ? `<span class="minimo texto-erro">${esc(x.tomada.motivo)}</span>` : ''}</td>
 <td class="mono texto-2">${x.ip ? esc(x.ip) : '<span class="texto-3">não responde</span>'}</td>
 <td class="texto-2 sem-quebra">${x.primeiro ? esc(x.primeiro.split('-').reverse().join('/')) : '—'}</td>
 <td>${ja ? `<span class="selo selo--sucesso">${ic('check')}Cadastrado</span>` : x.ip ? `<a class="botao botao--secundario botao--pequeno" href="/sistemas/novo?url=${encodeURIComponent('https://' + x.nome)}&amp;nome=${encodeURIComponent(x.nome)}">${ic('mais')}Cadastrar</a>` : ''}</td></tr>`;
@@ -1892,9 +1893,10 @@ export function telaDescoberta(c, { d = {}, rodando = null, sugerido = '', cadas
     : !nomes.length ? (d.em ? '<p class="texto-3">Nenhum nome encontrado nos certificados públicos deste domínio.</p>' : '')
     : `<section class="secao" aria-labelledby="t-achados">
   <div class="secao-cabecalho"><h2 class="secao-titulo" id="t-achados">${plural(ativos.length, 'nome responde', 'nomes respondem')} no DNS${pendentes.length ? ` · ${plural(pendentes.length, 'não está cadastrado', 'não estão cadastrados')}` : ''}</h2><span class="minimo texto-3">${esc(d.dominio)} · ${relativa(d.em)}</span></div>
+  ${tomaveis.length ? alerta('erro', `<strong>${plural(tomaveis.length, 'nome pode ser tomado', 'nomes podem ser tomados')} por qualquer pessoa</strong>: ${tomaveis.slice(0, 5).map(x => `<span class="mono">${esc(x.nome)}</span>`).join(', ')}${tomaveis.length > 5 ? ' e outros' : ''}.<span class="alerta-detalhe">O nome aponta para um serviço de nuvem que não existe mais. Quem criar o serviço com esse nome passa a responder pela empresa. Apague o registro CNAME no DNS.</span>`) : ''}
   ${pendentes.some(x => x.atencao) ? alerta('aviso', `<strong>${plural(pendentes.filter(x => x.atencao).length, 'nome parece', 'nomes parecem')} de homologação, teste, sistema antigo ou administração</strong> e não ${pendentes.filter(x => x.atencao).length === 1 ? 'está cadastrado' : 'estão cadastrados'}. Esses costumam ser esquecidos, sem atualização e com senha fraca.`) : ''}
   ${ativos.length ? tabela(ativos) : ''}
-  ${fora.length ? `<details class="mt-4"><summary>${plural(fora.length, 'nome não responde mais', 'nomes não respondem mais')} no DNS</summary>${tabela(fora)}</details>` : ''}
+  ${fora.length ? `<details class="mt-4"${fora.some(x => x.tomada) ? ' open' : ''}><summary>${plural(fora.length, 'nome não responde mais', 'nomes não respondem mais')} no DNS</summary>${tabela(fora)}</details>` : ''}
 </section>`;
   return layout('Descobrir sistemas', `${cabecalho('Descobrir sistemas', { sobre: migalha('/sistemas', 'Sistemas', 'Descobrir'), sub: 'Todo site com HTTPS público ganha um registro nos certificados públicos. A Sonda procura os nomes do domínio da empresa e mostra os que ainda não estão cadastrados.' })}${avisos(c)}
 <div class="grade-lateral grade-lateral--larga">
@@ -1910,7 +1912,8 @@ ${resultado}
 </div>
 <aside class="prosa pequeno">
   <h2 class="lado-titulo">Como funciona</h2>
-  <p>A Sonda consulta o <a href="https://crt.sh" rel="noopener noreferrer" target="_blank">crt.sh</a>, que guarda todos os certificados HTTPS públicos, e pergunta ao DNS se cada nome ainda existe. Ela <strong>não acessa</strong> esses sites: só testa o que for cadastrado.</p>
+  <p>A Sonda consulta o <a href="https://crt.sh" rel="noopener noreferrer" target="_blank">crt.sh</a>, que guarda todos os certificados HTTPS públicos, e pergunta ao DNS se cada nome ainda existe. Ela <strong>não testa</strong> esses sites: só o que for cadastrado.</p>
+  <p>Também confere se algum nome aponta para um serviço de nuvem (Azure, AWS, GitHub Pages, Heroku e outros) que não existe mais. Para isso, abre só a página inicial dos nomes que apontam para esses serviços.</p>
   <p>Nomes como <span class="mono">homologacao.</span>, <span class="mono">teste.</span>, <span class="mono">antigo.</span> e <span class="mono">admin.</span> aparecem marcados: costumam ficar esquecidos e sem atualização.</p>
   <h2 class="lado-titulo mt-4">O que não aparece</h2>
   <p>Sistemas só com HTTP, só na rede interna ou com certificado da CA da própria empresa não entram nos certificados públicos.</p>

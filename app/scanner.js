@@ -40,6 +40,7 @@ export const CATALOGO = {
   listagem_diretorio: c('média', 'Listagem de diretório ativada', 'Qualquer um vê todos os arquivos da pasta, inclusive os que não têm link.', 'Desativar autoindex / Options -Indexes no servidor web.'),
   conteudo_misto: c('média', 'Script carregado por HTTP numa página HTTPS', 'Quem estiver na rede pode trocar o script e controlar a página.', 'Carregar todo recurso por HTTPS.'),
   cors_null: c('média', 'CORS aceita a origem "null"', 'Iframes com sandbox e arquivos locais enviam origem null, então um atacante consegue ler respostas.', 'Nunca liberar a origem null.'),
+  subdominio_tomavel: c('alta', 'Subdomínio pode ser tomado', 'O nome aponta (CNAME) para um serviço de nuvem que não existe mais. Qualquer pessoa pode criar esse serviço na própria conta e passar a responder pelo nome da empresa: páginas falsas, roubo de cookies e de logins.', 'Apagar o registro CNAME do DNS agora. Se o serviço ainda for necessário, recriá-lo na conta da empresa antes de apontar o nome de novo.'),
   email_sem_spf: c('média', 'Domínio sem proteção contra e-mail falso (SPF)', 'O domínio não diz quais servidores podem mandar e-mail em nome dele. Qualquer pessoa consegue mandar uma mensagem que parece vir da empresa: é a base do golpe de phishing.', 'Publicar no DNS um registro TXT "v=spf1 include:<seu provedor> -all" com os servidores de e-mail da empresa. Domínio que não manda e-mail: "v=spf1 -all".'),
   email_sem_dmarc: c('média', 'Domínio sem política DMARC', 'Sem DMARC (ou com p=none), Gmail, Outlook e outros entregam e-mail falso em nome do domínio em vez de recusar, e a empresa nem fica sabendo.', 'Publicar o TXT _dmarc.<domínio> com "v=DMARC1; p=quarantine; rua=mailto:<e-mail para relatórios>" e, depois de conferir os relatórios, passar para p=reject.'),
   tls_expirando: c('baixa', 'Certificado HTTPS perto de vencer', 'Quando o certificado vence, o navegador bloqueia o site com um alerta de segurança e os usuários ficam sem acesso. Sistemas que conversam com ele (APIs, aplicativos) param de funcionar.', 'Renovar o certificado agora e automatizar a renovação (o Let\'s Encrypt renova sozinho a cada 60 dias).'),
@@ -116,7 +117,7 @@ export const NORMAS = {
   path_traversal: n('A01', ['6.2.4'], true), cors_aberto: n('A01', ['6.2.4'], true), cors_null: n('A01', ['6.2.4'], true),
   open_redirect: n('A01', ['6.2.4']), sem_csrf: n('A01', ['6.2.4']), ssrf: n('A10', ['6.2.4'], true),
   sem_autenticacao: n('A01', ['7.2', '6.2.4'], true), acesso_indevido: n('A01', ['7.2', '6.2.4'], true), api_sem_autenticacao: n('A01', ['7.2', '6.2.4'], true),
-  email_sem_spf: n('A05', []), email_sem_dmarc: n('A05', []),
+  subdominio_tomavel: n('A05', ['2.2.6']), email_sem_spf: n('A05', []), email_sem_dmarc: n('A05', []),
   tls_invalido: n('A02', ['4.2.1'], true), tls_antigo: n('A02', ['4.2.1'], true), tls_expirando: n('A02', ['4.2.1']),
   tls_cifra_fraca: n('A02', ['4.2.1'], true), tls_sem_pfs: n('A02', ['4.2.1']), tls_chave_fraca: n('A02', ['4.2.1'], true),
   sem_https: n('A02', ['4.2.1', '8.3.2'], true), senha_sem_https: n('A02', ['4.2.1', '8.3.2'], true), conteudo_misto: n('A02', ['4.2.1', '6.4.3'], true),
@@ -144,7 +145,7 @@ export const CWE = {
   sqli: 89, sqli_cego: 89, sqli_cego_bool: 89, cmd_injection: 78, ssti: 1336, xss_refletido: 79, crlf_injection: 93, host_header: 644,
   path_traversal: 22, cors_aberto: 942, cors_null: 942, open_redirect: 601, sem_csrf: 352, ssrf: 918, enumeracao_login: 204, recuperacao_revela: 640,
   sem_autenticacao: 306, api_sem_autenticacao: 306, acesso_indevido: 285,
-  email_sem_spf: 290, email_sem_dmarc: 290, tls_invalido: 295, tls_antigo: 327, tls_expirando: 298, tls_cifra_fraca: 327, tls_sem_pfs: 327, tls_chave_fraca: 326, sem_https: 319, senha_sem_https: 319, conteudo_misto: 311, jwt_fraco: 347,
+  subdominio_tomavel: 672, email_sem_spf: 290, email_sem_dmarc: 290, tls_invalido: 295, tls_antigo: 327, tls_expirando: 298, tls_cifra_fraca: 327, tls_sem_pfs: 327, tls_chave_fraca: 326, sem_https: 319, senha_sem_https: 319, conteudo_misto: 311, jwt_fraco: 347,
   segredo_exposto: 798, segredo_js: 798, arquivo_sensivel: 538, painel_diagnostico: 215, listagem_diretorio: 548, cache_logado: 525,
   cookie_sem_secure: 614, cookie_sem_httponly: 1004, cookie_sem_samesite: 1275,
   sem_hsts: 523, sem_csp: 693, sem_clickjacking: 1021, sem_nosniff: 693, sem_referrer: 200, versao_exposta: 200, erro_detalhado: 209,
@@ -797,7 +798,7 @@ async function loginNavegador({ cred, codigo, origem, caminhoLogin, inseguro, si
 // (Certificate Transparency) e o crt.sh deixa consultar. Não acessa os sites: só pergunta ao DNS se o nome existe.
 export const DOMINIO_OK = /^(?=.{3,253}$)([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]{0,62}$/;
 export const NOME_ESQUECIDO = /(^|[.-])(homolog\w*|hml|hmg|teste?s?|test|dev|desenv\w*|stage|staging|stg|qa|uat|old|antigo|legado|legacy|backup|bkp|tmp|temp|admin|painel|beta|demo|sandbox|preprod|pre-prod)([.-]|\d|$)/i;
-export async function descobrirNomes(dominio, { sinal } = {}) {
+export async function descobrirNomes(dominio, { sinal, dns = null } = {}) {
   dominio = String(dominio || '').trim().toLowerCase().replace(/^\*\./, '').replace(/\.$/, '');
   if (!DOMINIO_OK.test(dominio)) throw new Error('Domínio inválido. Use algo como empresa.com.br.');
   const base = process.env.SONDA_CRTSH_URL || 'https://crt.sh/';
@@ -827,8 +828,53 @@ export async function descobrirNomes(dominio, { sinal } = {}) {
   for (let i = 0; i < todos.length; i += 16) await Promise.all(todos.slice(i, i + 16).map(async x => {
     x.ip = await Promise.race([lookup(x.nome).then(r => r.address, () => ''), new Promise(r => setTimeout(() => r(''), 3000))]);
     x.atencao = NOME_ESQUECIDO.test(x.nome.slice(0, -dominio.length));
+    const t = await riscoTomada(x.nome, { dns }).catch(() => null); if (t) x.tomada = t;
   }));
   return todos;
+}
+
+// ---------- Subdomínio que pode ser tomado ----------
+// [nome do alvo do CNAME, provedor, texto da página quando o serviço não existe mais (se o nome ainda resolve)]
+const PROVEDORES_TOMADA = [
+  [/\.(azurewebsites\.net|cloudapp\.net|cloudapp\.azure\.com|trafficmanager\.net|blob\.core\.windows\.net|azureedge\.net|azure-api\.net|azurefd\.net|azurestaticapps\.net|azurecontainer\.io)$/, 'Microsoft Azure'],
+  [/\.elasticbeanstalk\.com$/, 'AWS Elastic Beanstalk'],
+  [/(^|\.)s3[.-]([a-z0-9-]+\.)?amazonaws\.com$|\.s3-website[.-][a-z0-9-]+\.amazonaws\.com$/, 'Amazon S3', /NoSuchBucket|The specified bucket does not exist/],
+  [/\.github\.io$/, 'GitHub Pages', /There isn't a GitHub Pages site here/],
+  [/\.(herokuapp|herokudns)\.com$/, 'Heroku', /no-such-app|No such app/],
+  [/\.myshopify\.com$/, 'Shopify', /Sorry, this shop is currently unavailable/],
+  [/\.pantheonsite\.io$/, 'Pantheon', /404 error unknown site/],
+  [/\.surge\.sh$/, 'Surge', /project not found/],
+  [/\.bitbucket\.io$/, 'Bitbucket', /Repository not found/],
+  [/\.ghost\.io$/, 'Ghost', /Domain error|no longer here/],
+  [/\.zendesk\.com$/, 'Zendesk', /Help Center Closed/],
+  [/\.readthedocs\.io$/, 'Read the Docs', /unknown to Read the Docs/],
+  [/\.fastly\.net$/, 'Fastly', /Fastly error: unknown domain/],
+];
+// Segue a cadeia de CNAME. Se o último alvo não existe (NXDOMAIN), o nome está "pendurado"; num provedor de nuvem,
+// qualquer um cria o serviço com aquele nome. Se o alvo ainda existe, só nos provedores conhecidos abre a página
+// inicial uma vez para ver a mensagem de "serviço não existe". dns e buscar são injetáveis no teste.
+export async function riscoTomada(nome, { dns = null, buscar = fetch } = {}) {
+  dns = dns?.resolveCname ? dns : await import('node:dns/promises');
+  const comTempo = p => Promise.race([p, new Promise((_, n) => setTimeout(() => n(Object.assign(new Error('tempo'), { code: 'ETIMEOUT' })), 3000))]);
+  const cadeia = []; let atual = nome; let pendurado = false;
+  for (let i = 0; i < 6; i++) {
+    try { const r = await comTempo(dns.resolveCname(atual)); if (!r?.length) break; atual = String(r[0]).replace(/\.$/, '').toLowerCase(); cadeia.push(atual); }
+    catch (e) { pendurado = e.code === 'ENOTFOUND' && cadeia.length > 0; break; }
+  }
+  if (!cadeia.length) return null;
+  const prov = PROVEDORES_TOMADA.find(([re]) => cadeia.some(n => re.test(n)));
+  const ultimo = cadeia.at(-1);
+  if (pendurado) return { alvo: ultimo, provedor: prov?.[1] || '', sev: prov ? 'alta' : 'média', motivo: `${nome} aponta para ${ultimo}${prov ? ` (${prov[1]})` : ''}, que não existe mais` };
+  if (!prov?.[2]) return null;
+  for (const esquema of ['https', 'http']) {
+    try {
+      const r = await buscar(`${esquema}://${nome}/`, { redirect: 'manual', signal: AbortSignal.timeout(8000), headers: { 'user-agent': 'Sonda' } });
+      const m = (await r.text()).slice(0, 65536).match(prov[2]);
+      if (m) return { alvo: ultimo, provedor: prov[1], sev: 'alta', motivo: `${nome} aponta para ${ultimo} (${prov[1]}), que responde "${m[0]}": o serviço não existe mais` };
+      return null;
+    } catch { /* tenta http */ }
+  }
+  return null;
 }
 
 // ---------- E-mail do domínio (SPF e DMARC) ----------
@@ -1085,6 +1131,11 @@ export async function varrer({ perfil = 'padrao', alvo, base = alvo, login = nul
     if (semPfs) add('tls_sem_pfs', origem, `Aceitou ${semPfs.cifra || 'troca de chave RSA'}`);
   }
 
+  // Nome do sistema apontando para serviço de nuvem que não existe mais
+  if (quer('subdominio_tomavel')) {
+    const t = await riscoTomada(inicio.hostname, { dns }).catch(() => null);
+    if (t) add('subdominio_tomavel', origem, t.motivo, t.sev !== 'alta' ? { ...CATALOGO.subdominio_tomavel, sev: t.sev } : undefined);
+  }
   // E-mail do domínio: SPF e DMARC (só consulta DNS; nada vai para o sistema)
   if (quer('email_sem_spf', 'email_sem_dmarc')) {
     fase('Conferindo o e-mail do domínio');

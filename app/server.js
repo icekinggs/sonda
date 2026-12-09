@@ -386,8 +386,15 @@ async function descobrir(dominio, quem, ip = '') {
     const antes = ant.dominio === dominio && ant.nomes ? new Set(ant.nomes.map(x => x.nome)) : null;
     const novos = antes ? nomes.filter(x => !antes.has(x.nome)) : [];
     for (const x of novos) x.novo = true;
+    const tomadasAntes = new Set((ant.dominio === dominio ? ant.nomes || [] : []).filter(x => x.tomada).map(x => x.nome));
+    const tomadasNovas = nomes.filter(x => x.tomada && !tomadasAntes.has(x.nome));
     db.preferencias.descoberta = { ...ant, dominio, em: new Date().toISOString(), nomes, erro: undefined };
     db.auditar(quem, 'descoberta', `${dominio}: ${nomes.length} nomes${antes ? `, ${novos.length} novos` : ''}`, ip);
+    if (tomadasNovas.length) db.auditar(quem, 'descoberta', `${dominio}: ${plural(tomadasNovas.length, 'nome pode ser tomado', 'nomes podem ser tomados')} (${tomadasNovas.map(x => x.nome).join(', ').slice(0, 300)})`, ip);
+    if (quem === 'agenda' && tomadasNovas.length) {
+      const av = db.preferencias.avisos;
+      avisar({ titulo: `${dominio}: ${plural(tomadasNovas.length, 'subdomínio pode ser tomado', 'subdomínios podem ser tomados')}`, linhas: [...tomadasNovas.slice(0, 15).map(x => `• ${x.tomada.motivo}`), 'Qualquer pessoa pode criar o serviço com esse nome e responder pela empresa. Apague o registro CNAME no DNS.'], link: av?.endereco ? `${av.endereco}/sistemas/descobrir` : '' }).catch(() => {});
+    }
     const naoCadastrados = novos.filter(x => x.ip && !hostCadastrado(x.nome));
     if (quem === 'agenda' && naoCadastrados.length) {
       const av = db.preferencias.avisos;

@@ -43,7 +43,7 @@ Organizado pelas categorias do **OWASP Top 10 (2021)**, a lista das falhas web m
 | A02 | **Criptografia** | Site sem HTTPS · certificado inválido ou vencendo · TLS 1.0/1.1 · formulário de senha sem HTTPS · token JWT fraco |
 | A03 | **Injeção** | SQL Injection (com erro e cego) · XSS · injeção de comando · injeção em template · injeção de cabeçalho |
 | A04 | **Design inseguro** | "Esqueci a senha" que responde diferente para quem tem conta e para quem não tem (com "Testar formulários POST") |
-| A05 | **Configuração** | `.env`, `.git` e backups esquecidos · senhas e chaves no JavaScript · painéis de diagnóstico · listagem de pastas · cabeçalhos de segurança · cookies · mensagens de erro detalhadas · domínio sem SPF ou DMARC (e-mail falso em nome da empresa) |
+| A05 | **Configuração** | `.env`, `.git` e backups esquecidos · senhas e chaves no JavaScript · painéis de diagnóstico · listagem de pastas · cabeçalhos de segurança · cookies · mensagens de erro detalhadas · domínio sem SPF ou DMARC (e-mail falso em nome da empresa) · subdomínio que pode ser tomado |
 | A06 | **Componentes** | Versão de bibliotecas (jQuery, Bootstrap, AngularJS, Lodash, Vue e outras) e de servidores (Apache, nginx, PHP, IIS, OpenSSL) com falha conhecida (CVE) ou sem suporte. Com o [Nuclei](https://github.com/projectdiscovery/nuclei), muito mais produtos |
 | A07 | **Autenticação** | Login sem limite de tentativas · login que revela quais usuários existem · sessão que não troca depois do login |
 | A08 | **Integridade** | Script de outro site sem verificação de integridade (SRI) |
@@ -171,8 +171,12 @@ ser testado.
 
 **Descobrir sistemas:** em Sistemas → **Descobrir sistemas**, informe o domínio da empresa. A Sonda procura nos
 certificados HTTPS públicos (crt.sh) os nomes desse domínio, confere no DNS quais ainda existem e marca os que parecem
-esquecidos (`homologacao.`, `teste.`, `antigo.`, `admin.`). Ela não acessa esses sites: só mostra e oferece cadastrar.
+esquecidos (`homologacao.`, `teste.`, `antigo.`, `admin.`). Ela não testa esses sites: só mostra e oferece cadastrar.
 Pode procurar toda semana e avisar quando aparecer nome novo.
+
+Também marca o **subdomínio que pode ser tomado**: nome que aponta (CNAME) para um serviço de nuvem que não existe mais
+(Azure, AWS, GitHub Pages, Heroku, Shopify e outros). Qualquer pessoa poderia criar o serviço com esse nome e responder
+pela empresa. A varredura de cada sistema também confere isso.
 
 ### 2. Varrer e ler o relatório
 
