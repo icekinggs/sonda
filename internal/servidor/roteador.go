@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"regexp"
 	"strings"
+	"time"
 
 	"github.com/icekinggs/sonda/internal/banco"
 	"github.com/icekinggs/sonda/internal/telas"
@@ -13,6 +14,14 @@ import (
 type RotaPublica func(s *Servidor, w http.ResponseWriter, req *http.Request, caminho, ip string) bool
 
 var rotasPublicas []RotaPublica
+
+// rotasRegistradas: cada arquivo de recurso acrescenta as suas num init() com registrar(...).
+var rotasRegistradas []Rota
+
+func registrar(r ...Rota) { rotasRegistradas = append(rotasRegistradas, r...) }
+
+// registrarPublica: rota atendida antes do login.
+func registrarPublica(r ...RotaPublica) { rotasPublicas = append(rotasPublicas, r...) }
 
 // Caminhos só de administrador (e tudo abaixo deles).
 var soAdmin = []string{"/sistemas", "/usuarios", "/auditoria", "/atualizacoes", "/configuracoes", "/endereco", "/avisos", "/chamados", "/backup", "/integracoes"}
@@ -44,7 +53,7 @@ func (s *Servidor) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 		return
 	}
 	p := &Pedido{Req: req, Caminho: caminho, IP: ip, Sessao: chave, CSRF: sess.CSRF, U: u}
-	p.C = telas.Ctx{U: u, CSRF: sess.CSRF, Aviso: Avisos[req.URL.Query().Get("ok")], Caminho: req.URL.RequestURI()}
+	p.C = telas.Ctx{U: u, CSRF: sess.CSRF, Aviso: Avisos[req.URL.Query().Get("ok")], Caminho: req.URL.RequestURI(), Agora: time.Now()}
 	if alertaCertificado != nil && u.Papel == "admin" {
 		p.C.AlertaCertificado = alertaCertificado()
 	}
@@ -104,6 +113,11 @@ func (s *Servidor) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 	for _, a := range soAdmin {
 		if (caminho == a || strings.HasPrefix(caminho, a+"/")) && u.Papel != "admin" {
 			s.Responder(w, 403, telas.TelaErro(p.C, 403, "Só administradores acessam esta página.", "Sua conta é de analista. Se você precisa deste acesso, fale com um administrador da Sonda."))
+			return
+		}
+	}
+	for _, r := range rotasRegistradas {
+		if r(s, w, p) {
 			return
 		}
 	}
