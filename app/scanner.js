@@ -689,7 +689,14 @@ async function navegar({ paginas, cookies, inseguro, dentro, aoVisitar, sinal })
 
 // base: endereço do sistema (ex.: https://homologacao.empresa.com.br/portal). A varredura não sai desse caminho.
 // login: { url, usuario, senha } para entrar sozinho pelo formulário de login e manter a sessão.
-export async function varrer({ alvo, base = alvo, login = null, cabecalhos = {}, maxPaginas = 80, testarPost = false, testarForca = false, inseguro = false, soLogin = false, reteste = null, login2 = null, openapi = null, navegador = 'auto', sinal, aoProgredir = () => {} }) {
+// Perfis de varredura: o quanto testar. "Só configuração" não manda nada nos parâmetros (seguro em produção).
+export const PERFIS = {
+  padrao: { nome: 'Padrão', descricao: 'Até 80 páginas (ou o que for escolhido) e todos os testes inofensivos.' },
+  rapida: { nome: 'Rápida', descricao: 'Até 20 páginas, sem navegador e sem Nuclei. Boa para conferir uma correção ou rodar no pipeline.', max: 20, navegador: false, nuclei: false },
+  completa: { nome: 'Completa', descricao: 'Até 300 páginas, com formulários POST e Nuclei. Demora mais e pode gravar dados de teste: prefira homologação.', max: 300, post: true },
+  configuracao: { nome: 'Só configuração', descricao: 'HTTPS, cabeçalhos, cookies, arquivos expostos e bibliotecas. Não testa parâmetros nem formulários.', parametros: false, nuclei: false, post: false, forca: false },
+};
+export async function varrer({ perfil = 'padrao', alvo, base = alvo, login = null, cabecalhos = {}, maxPaginas = 80, testarPost = false, testarForca = false, inseguro = false, soLogin = false, reteste = null, login2 = null, openapi = null, navegador = 'auto', sinal, aoProgredir = () => {} }) {
   const inicio = new URL(alvo); const origem = inicio.origin; const https = inicio.protocol === 'https:';
   const caminhoBase = new URL(base).pathname;
   const prefixo = caminhoBase.endsWith('/') ? caminhoBase : caminhoBase + '/';
@@ -709,6 +716,8 @@ export async function varrer({ alvo, base = alvo, login = null, cabecalhos = {},
     add('componente:' + c.chave, url, evidenciaComponente(c, visto), infoComponente(c));
   };
   const fase = f => { if (sinal?.aborted) throw new Error('cancelada'); aoProgredir(f, achados); };
+  const pf = PERFIS[perfil] || PERFIS.padrao;
+  if (pf.navegador === false) navegador = false;
   const lim = limitador(4); // no máximo 4 requisições ao mesmo tempo, para não derrubar produção
 
   // Cookies como um navegador: guarda o que o servidor manda e devolve nas próximas requisições.
@@ -1219,7 +1228,7 @@ export async function varrer({ alvo, base = alvo, login = null, cabecalhos = {},
     return m && [{ metodo: m[1], url: m[2], params: { [m[3]]: '' } }, m[3]];
   };
   const tarefas = reteste ? reteste.itens.map(doItem).filter(t => t && dentro(new URL(t[0].url))).slice(0, 20)
-    : [...pontos.values()].slice(0, 60).flatMap(p => Object.keys(p.params).slice(0, 10).map(n => [p, n]));
+    : pf.parametros === false ? [] : [...pontos.values()].slice(0, 60).flatMap(p => Object.keys(p.params).slice(0, 10).map(n => [p, n]));
   let feitas = 0;
   fase(`Testando parâmetros (0 de ${tarefas.length})`);
   await Promise.all(tarefas.map(async ([p, n]) => { await testar(p, n); fase(`Testando parâmetros (${++feitas} de ${tarefas.length})`); }));
@@ -1227,7 +1236,7 @@ export async function varrer({ alvo, base = alvo, login = null, cabecalhos = {},
   // 5. Nuclei (opcional): milhares de checagens de CVEs e painéis conhecidos
   fase('Rodando templates do Nuclei (se instalado)');
   const cookieFinal = [cookieFixo, ...[...pote].map(([k, v]) => `${k}=${v}`)].filter(Boolean).join('; ');
-  const usouNuclei = !reteste ? await nuclei(inicio.href, { ...outros, ...(cookieFinal && { Cookie: cookieFinal }) }, add, sinal)
+  const usouNuclei = !reteste ? pf.nuclei === false ? undefined : await nuclei(inicio.href, { ...outros, ...(cookieFinal && { Cookie: cookieFinal }) }, add, sinal)
     : so.startsWith('nuclei:') ? await nuclei(itensUrl[0] || inicio.href, { ...outros, ...(cookieFinal && { Cookie: cookieFinal }) }, add, sinal, so.slice(7)) : undefined;
   fase('Finalizando');
   if (reteste) return { achados: achados.filter(a => a.id === so), sessao };

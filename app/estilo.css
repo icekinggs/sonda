@@ -2940,3 +2940,14 @@ html.tema-escuro .novidades-fundo { background: rgba(0, 0, 0, 0.6); }
 .integridade-auditoria { display: flex; align-items: flex-start; gap: 8px; margin: 0 0 var(--e-6); font-size: var(--t-13, 13px); color: var(--texto-2); }
 .integridade-auditoria .icone { margin-top: 2px; color: var(--sucesso-texto); flex: none; }
 .integridade-auditoria strong { color: var(--texto); font-weight: var(--peso-forte); }
+
+/* Perfil da varredura: cartões de escolha, com a explicação de cada um */
+.perfis { border: 0; margin: var(--e-4) 0 0; padding: 0; min-width: 0; }
+.perfis-opcoes { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: var(--e-2); margin-top: 6px; }
+.perfil-opcao { position: relative; display: grid; gap: 2px; align-content: start; padding: 10px 12px; border: 1px solid var(--borda-forte); border-radius: var(--r-2); background: var(--superficie); cursor: pointer; transition: border-color var(--transicao), background var(--transicao); }
+.perfil-opcao input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+.perfil-opcao-nome { font-size: var(--t-13); font-weight: var(--peso-forte); color: var(--texto); }
+.perfil-opcao-desc { font-size: var(--t-12); line-height: 1.4; color: var(--texto-2); }
+.perfil-opcao:has(input:checked) { border-color: var(--marca); background: var(--fundo-realce); }
+.perfil-opcao:has(input:checked) .perfil-opcao-nome { color: var(--marca-texto); }
+.perfil-opcao:has(input:focus-visible) { outline: 2px solid var(--marca); outline-offset: 2px; }

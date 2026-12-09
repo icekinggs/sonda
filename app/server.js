@@ -5,7 +5,7 @@ import { readFile, writeFile, unlink } from 'node:fs/promises';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { randomBytes, randomUUID, timingSafeEqual, createHash } from 'node:crypto';
-import { varrer, CATALOGO, acharNavegador, certificadoDe } from './scanner.js';
+import { varrer, CATALOGO, PERFIS, acharNavegador, certificadoDe } from './scanner.js';
 import * as atu from './atualizacao.js';
 
 const REINICIAR = 75; // combinado com o iniciar.js: "reinicie com a versão nova"
@@ -433,15 +433,16 @@ function iniciarVarredura(c, f, ip, agendada = false) {
   }
   if (emAndamento.size >= db.config.maxSimultaneas) return `Já há ${emAndamento.size} varreduras rodando (limite ${db.config.maxSimultaneas}). Espere uma terminar.`;
 
+  const perfil = PERFIS[f.get('perfil')] ? f.get('perfil') : PERFIS[sis.perfil] ? sis.perfil : 'padrao'; const pf = PERFIS[perfil];
   const usarLogin = !Object.keys(cabecalhos).length && sis.login;
-  const v = { id: randomUUID(), sistema: sis.nome, sistemaId: sis.id, alvo, usuarioId: c.u.id, inicio: new Date().toISOString(), situacao: 'rodando', fase: 'Começando', achados: [], logado: !!usarLogin || Object.keys(cabecalhos).length > 0, ...(agendada ? { agendada: true } : {}) };
+  const v = { id: randomUUID(), sistema: sis.nome, sistemaId: sis.id, alvo, usuarioId: c.u.id, inicio: new Date().toISOString(), situacao: 'rodando', fase: 'Começando', achados: [], logado: !!usarLogin || Object.keys(cabecalhos).length > 0, perfil, ...(agendada ? { agendada: true } : {}) };
   const controle = new AbortController();
   db.varreduras.set(v.id, v); emAndamento.set(v.id, controle); db.salvarVarredura(v);
   db.auditar(c.u.login, 'varredura_iniciada', `${sis.nome}: ${alvo}${v.logado ? ' (com login)' : ''}`, ip);
-  const max = Math.min(Math.max(parseInt(f.get('max'), 10) || 80, 1), 500);
+  const max = Math.min(Math.max(pf.max || parseInt(f.get('max'), 10) || 80, 1), 500);
   varrer({
-    alvo, base: sis.url, login: usarLogin ? loginDe(sis) : null, login2: usarLogin ? loginDe2(sis) : null, openapi: sis.openapi || null, navegador: sis.navegador ? true : 'auto',
-    cabecalhos, maxPaginas: max, testarPost: f.get('post') === '1', testarForca: f.get('forca') === '1', inseguro: !!sis.inseguro, sinal: controle.signal,
+    perfil, alvo, base: sis.url, login: usarLogin ? loginDe(sis) : null, login2: usarLogin ? loginDe2(sis) : null, openapi: sis.openapi || null, navegador: sis.navegador ? true : 'auto',
+    cabecalhos, maxPaginas: max, testarPost: pf.post ?? f.get('post') === '1', testarForca: pf.forca === false ? false : f.get('forca') === '1', inseguro: !!sis.inseguro, sinal: controle.signal,
     aoProgredir: (fase, achados) => { v.fase = fase; v.achados = achados; },
   }).then(r => Object.assign(v, r, { situacao: 'concluída' }),
     e => Object.assign(v, controle.signal.aborted ? { situacao: 'cancelada' } : { situacao: 'falhou', erro: e.message }))
@@ -492,7 +493,7 @@ async function api(req, res, url, caminho, ip) {
     const sis = db.sistemas.find(x => x.id === quero) || db.sistemas.find(x => x.nome.toLowerCase() === quero);
     if (!sis || !pode(sis.id)) return json(404, { erro: quero ? 'Sistema não encontrado, ou esta chave não pode varrê-lo.' : 'Diga qual sistema: {"sistema": "nome ou id"}.' });
     const u = { id: 'api:' + t.id, login: 'api:' + t.nome.replace(/\s+/g, '-').toLowerCase().slice(0, 40), nome: 'Integração ' + t.nome };
-    const v = iniciarVarredura({ u }, new URLSearchParams({ sistema: sis.id, caminho: String(d.caminho || ''), max: String(d.max || '') }), ip);
+    const v = iniciarVarredura({ u }, new URLSearchParams({ sistema: sis.id, caminho: String(d.caminho || ''), max: String(d.max || ''), perfil: String(d.perfil || '') }), ip);
     if (typeof v === 'string') return json(409, { erro: v });
     return json(201, P.resultadoApi(v, '', base), { location: `/api/varreduras/${v.id}` });
   }
@@ -692,7 +693,7 @@ async function rotear(req, res) {
   if (caminho === '/varreduras' && f) {
     const v = iniciarVarredura(c, f, ip);
     if (typeof v !== 'string') return ir(res, '/varreduras/' + v.id);
-    return responder(res, 400, P.telaVarreduras({ ...c, erro: v }, { lista: lista(), sistemas: db.sistemas, nomes: nomes(), form: { sistema: f.get('sistema'), caminho: f.get('caminho') } }));
+    return responder(res, 400, P.telaVarreduras({ ...c, erro: v }, { lista: lista(), sistemas: db.sistemas, nomes: nomes(), form: { sistema: f.get('sistema'), caminho: f.get('caminho'), perfil: f.get('perfil') } }));
   }
   const mv = /^\/varreduras\/([0-9a-f-]{36})(\.json|\/imprimir|\/cancelar|\/excluir|\/tratar|\/retestar|\/chamado|\/conformidade)?$/.exec(caminho);
   const v = mv && db.varreduras.get(mv[1]);
@@ -834,7 +835,7 @@ async function rotear(req, res) {
     const agendaForm = freq ? { freq, hora: f.get('agendaHora') || '', dia: diaAgenda, max: Number(f.get('agendaMax') || 80), post: f.get('agendaPost') === '1' } : null;
     const respNome = umaLinha(f.get('responsavelNome'), 80);
     const respEmails = umaLinha(f.get('responsavelEmails'), 500).split(/[,;\s]+/).filter(Boolean);
-    const rascunho = { ...atual, responsavel: respNome || respEmails.length ? { nome: respNome, emails: respEmails, ultimo: atual?.responsavel?.ultimo } : null, nome, url: f.get('url'), obs: f.get('obs'), inseguro: f.get('inseguro') === '1', login: loginUrl ? { url: loginUrl, usuario: f.get('loginUsuario') } : null, login2: f.get('login2Usuario') ? { usuario: f.get('login2Usuario') } : null, agenda: agendaForm, openapi: f.get('openapi'), navegador: f.get('navegador') === '1' };
+    const rascunho = { ...atual, responsavel: respNome || respEmails.length ? { nome: respNome, emails: respEmails, ultimo: atual?.responsavel?.ultimo } : null, nome, url: f.get('url'), obs: f.get('obs'), inseguro: f.get('inseguro') === '1', login: loginUrl ? { url: loginUrl, usuario: f.get('loginUsuario') } : null, login2: f.get('login2Usuario') ? { usuario: f.get('login2Usuario') } : null, agenda: agendaForm, openapi: f.get('openapi'), navegador: f.get('navegador') === '1', perfil: PERFIS[f.get('perfil')] ? f.get('perfil') : 'padrao' };
     const erro = m => responder(res, 400, P.telaSistemaForm({ ...c, erro: m }, rascunho));
     if (!nome) return erro('Dê um nome ao sistema.');
     if (!url) return erro('Endereço inválido. Use algo como https://homologacao.empresa.com.br/portal');
@@ -895,7 +896,7 @@ async function rotear(req, res) {
       if (!senha2 && !senhaAntiga) return erro('Informe a senha do segundo usuário.');
       login2 = { usuario: usuario2, senha: senha2 ? db.cifrar(senha2) : senhaAntiga };
     }
-    const dados = { nome, url, obs: (f.get('obs') || '').trim().slice(0, 120), responsavel, inseguro: f.get('inseguro') === '1', login, login2, agenda, bloqueio, openapi, navegador: f.get('navegador') === '1' };
+    const dados = { nome, url, obs: (f.get('obs') || '').trim().slice(0, 120), responsavel, inseguro: f.get('inseguro') === '1', login, login2, agenda, bloqueio, openapi, navegador: f.get('navegador') === '1', perfil: PERFIS[f.get('perfil')] && f.get('perfil') !== 'padrao' ? f.get('perfil') : undefined };
     if (atual) Object.assign(atual, dados);
     else db.sistemas.push({ id: randomUUID(), ...dados, criadoPor: s.u.id, criadoEm: new Date().toISOString() });
     await db.salvarSistemas();

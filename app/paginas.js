@@ -1,7 +1,7 @@
 // Telas do sistema. HTML puro, sem JavaScript: todo texto vindo de fora passa por esc().
 // O visual segue o projeto em sonda-interface/ (sonda.css + classes de lá).
 import { createHash } from 'node:crypto';
-import { CATALOGO, SEVERIDADES, OWASP, PCI, LGPD, normasDe, referenciasDe, CWE_NOMES } from './scanner.js';
+import { PERFIS, CATALOGO, SEVERIDADES, OWASP, PCI, LGPD, normasDe, referenciasDe, CWE_NOMES } from './scanner.js';
 import { versaoAtual, temNovidade, notas as notasAtualizacao, estado as estadoAtualizacao } from './atualizacao.js';
 import { varreduras as todasVarreduras, config, preferencias, tratamentos, FUSOS, FUSO_SERVIDOR, fusoPadrao, PRAZOS_PADRAO as PRAZOS_SUGERIDOS } from './banco.js';
 // Muda a cada versão: o navegador baixa o CSS novo logo depois de atualizar (sem versão, a cada reinício).
@@ -821,10 +821,13 @@ ${admin ? `<div class="acoes"><a class="botao botao--primario" href="/sistemas/n
       <button class="botao botao--primario" type="submit">${ic('play')}Iniciar varredura</button>
     </div>
     <p class="campo-dica" id="caminho-dica">Caminho dentro do sistema escolhido. Vazio: começa pelo endereço cadastrado. A varredura nunca sai do endereço do sistema.</p>
+    <fieldset class="perfis"><legend class="campo-rotulo">Perfil</legend>
+      <div class="perfis-opcoes">${[['', 'Do sistema', 'O perfil escolhido no cadastro do sistema (Padrão, se nenhum).'], ...Object.entries(PERFIS).map(([k, p]) => [k, p.nome, p.descricao])].map(([k, nome, desc]) => `<label class="perfil-opcao"><input type="radio" name="perfil" value="${k}"${(form.perfil || '') === k ? ' checked' : ''}><span class="perfil-opcao-nome">${nome}</span><span class="perfil-opcao-desc">${desc}</span></label>`).join('')}</div>
+    </fieldset>
     <details class="opcoes-avancadas"><summary>${ic('direita', 'icone--14')}Opções avançadas</summary>
       <div class="opcoes-avancadas-corpo">
         ${campo('cabecalhos', 'Cabeçalhos extras', '<textarea class="entrada entrada--mono" name="cabecalhos" rows="3" spellcheck="false" placeholder="Cookie: sessao=…&#10;Authorization: Bearer …" aria-describedby="cabecalhos-dica"></textarea>', { dica: 'Um por linha, em vez do login automático: cole o Cookie ou Authorization de uma sessão aberta. Não fica salvo.', opc: true })}
-        ${campo('max-paginas', 'Máximo de páginas', '<input class="entrada num" name="max" type="number" min="1" max="500" value="80">', { dica: 'Padrão: 80. Mais páginas, varredura mais longa.' })}
+        ${campo('max-paginas', 'Máximo de páginas', '<input class="entrada num" name="max" type="number" min="1" max="500" value="80">', { dica: 'Vale para os perfis Padrão e Só configuração. Os outros têm o seu.' })}
         <div class="largura-total"><label class="caixa-selecao"><input type="checkbox" name="post" value="1" aria-describedby="post-aviso"><span class="caixa-selecao-texto">Testar formulários POST</span>
           <span class="aviso-campo" id="post-aviso">${ic('aviso')}Pode criar registros no sistema: prefira homologação.</span></label></div>
         <div class="largura-total"><label class="caixa-selecao"><input type="checkbox" name="forca" value="1" aria-describedby="forca-aviso"><span class="caixa-selecao-texto">Testar limite de tentativas de login</span>
@@ -999,7 +1002,7 @@ export function telaRelatorio(c, v, quem, { anterior = null, sistema = null } = 
   const secaoFora =fora.length ? `<section class="grupo-gravidade" aria-labelledby="grupo-desconsideradas"><h3 class="grupo-gravidade-titulo" id="grupo-desconsideradas">Desconsideradas <span class="contagem">${fora.length}</span></h3><p class="secao-descricao mb-4">Marcadas como falso positivo ou risco aceito. Não entram na contagem nem no risco geral. Para voltar a contar, mude a situação para Aberta.</p>${fora.map(g => falhaHtml(g, gestao(g))).join('')}</section>` : '';
   const excluir = admin ? confirmar(c, `/varreduras/${v.id}/excluir`, `${ic('lixo')}Excluir`, '<strong>Excluir este relatório?</strong> Ele some do histórico e da visão geral. A exclusão fica registrada na auditoria e não pode ser desfeita.', 'Excluir relatório', 'botao botao--fantasma') : '';
   const meta = [['Executada por', esc(quem)], ['Início', `${dataCompleta(v.inicio)} <span class="texto-3">${relativa(v.inicio)}</span>`], ['Fim', v.fim ? dataCompleta(v.fim) : '—'],
-    ['Duração', v.fim ? duracao(v.inicio, v.fim) : '—'], ['Login', descLogin(v, sistema)], ['Páginas visitadas', v.paginas ?? '—'], ['Parâmetros testados', v.parametros ?? '—'],
+    ['Duração', v.fim ? duracao(v.inicio, v.fim) : '—'], ['Login', descLogin(v, sistema)], ['Perfil', esc(PERFIS[v.perfil || 'padrao']?.nome || v.perfil)], ['Páginas visitadas', v.paginas ?? '—'], ['Parâmetros testados', v.parametros ?? '—'],
     ['Nuclei', v.usouNuclei === true ? 'Rodou' : v.usouNuclei === false ? 'Não instalado' : '—'],
     ...(v.api ? [['API (Swagger)', esc(v.api.detalhe)]] : []), ...(v.navegador ? [['Navegador', esc(v.navegador.detalhe)]] : [])];
   const deNovo = `<a class="botao botao--secundario botao--pequeno" href="/varreduras${v.sistemaId ? '?sistema=' + encodeURIComponent(v.sistemaId) : ''}">${ic('atualizar')}Iniciar de novo</a>`;
@@ -1096,7 +1099,7 @@ export function telaImpressao(c, v, quem, { anterior = null, sistema = null } = 
   <div><dt>Data</dt><dd>${dataCompleta(v.inicio)}${v.fim ? ` às ${hora(v.fim)}` : ''}</dd></div>
   <div><dt>Executada por</dt><dd>${esc(quem)}</dd></div>
   <div><dt>Login</dt><dd>${descLogin(v, sistema)}</dd></div>
-  <div><dt>Alcance</dt><dd>${plural(v.paginas || 0, 'página', 'páginas')} · ${plural(v.parametros || 0, 'parâmetro', 'parâmetros')}</dd></div>
+  <div><dt>Alcance</dt><dd>${plural(v.paginas || 0, 'página', 'páginas')} · ${plural(v.parametros || 0, 'parâmetro', 'parâmetros')}${v.perfil && v.perfil !== 'padrao' ? ` · perfil ${esc(PERFIS[v.perfil]?.nome || v.perfil)}` : ''}</dd></div>
 </dl>
 ${v.situacao !== 'concluída' ? `<p class="doc-nota"><strong>Atenção:</strong> varredura ${esc(v.situacao)}${v.erro ? ` (${esc(v.erro)})` : ''}. O relatório cobre só o que foi testado.</p>` : ''}
 <h2 class="doc-secao-titulo">Resumo</h2>
@@ -1278,6 +1281,12 @@ export function telaSistemaForm(c, s = {}) {
     <p class="formulario-grupo-titulo" aria-hidden="true">API e sistemas modernos ${opcional}</p>
     ${campo('campo-openapi', 'Especificação da API (Swagger/OpenAPI)', `<input class="entrada entrada--mono" name="openapi" type="url" maxlength="300" placeholder="https://…/swagger/v1/swagger.json" spellcheck="false" autocapitalize="none" inputmode="url" value="${esc(s.openapi)}">`, { dica: 'Em JSON, no mesmo endereço do sistema. Em branco, a Sonda procura nos endereços mais comuns. Cada rota vira um teste, inclusive os campos do corpo JSON.' })}
     <label class="caixa-selecao"><input type="checkbox" name="navegador" value="1"${s.navegador ? ' checked' : ''}><span class="caixa-selecao-texto">Abrir as páginas num navegador</span><span class="campo-dica">Para sistemas em React, Angular ou Vue: a Sonda abre as telas num navegador sem janela e testa as chamadas de API que elas fazem. Sem marcar, ela faz isso sozinha quando percebe uma tela assim. ${c.navegadorServidor ? `Navegador neste servidor: <span class="mono">${esc(c.navegadorServidor)}</span>.` : '<strong>Nenhum navegador (Edge ou Chrome) encontrado neste servidor</strong>: veja o tutorial de instalação.'}</span></label>
+  </fieldset>
+  <fieldset class="formulario-grupo">
+    <legend class="visualmente-oculto">Perfil de varredura</legend>
+    <p class="formulario-grupo-titulo" aria-hidden="true">Perfil de varredura</p>
+    <div class="campo"><label class="campo-rotulo" for="campo-perfil">Perfil</label><span class="selecao"><select class="entrada" id="campo-perfil" name="perfil">${Object.entries(PERFIS).map(([k, p]) => `<option value="${k}"${(s.perfil || 'padrao') === k ? ' selected' : ''}>${p.nome}</option>`).join('')}</select>${ic('baixo')}</span>
+      <p class="campo-dica">Vale para as varreduras agendadas e para quem escolhe "Do sistema". Para sistema em produção, <strong>Só configuração</strong> não manda nada nos parâmetros.</p></div>
   </fieldset>
   <fieldset class="formulario-grupo" aria-describedby="bloqueio-nota">
     <legend class="visualmente-oculto">Horário proibido</legend>

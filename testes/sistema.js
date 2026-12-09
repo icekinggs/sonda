@@ -332,6 +332,14 @@ try {
   assert.ok(relApi.includes('/api/busca') && relApi.includes('Rota da API responde sem autenticação'), 'acha as falhas da API');
   console.log('ok: API pelo Swagger/OpenAPI');
 
+  // --- Perfil "Só configuração": não manda nada nos parâmetros ---
+  const vc = await admin('/varreduras', { csrf, sistema: idSis, caminho: '', perfil: 'configuracao' });
+  assert.ok(await esperar(async () => !/class="atualizacao-viva/.test((await admin(vc.local)).html), 120000), 'varredura só de configuração termina');
+  const jc = JSON.parse((await admin(vc.local + '.json')).html);
+  assert.ok(jc.perfil === 'configuracao' && jc.parametros === 0 && !jc.achados.some(x => /sqli|xss|cmd|ssti|crlf/.test(x.id)) && jc.achados.some(x => x.id === 'arquivo_sensivel'), 'só configuração: acha cabeçalhos e não testa injeção');
+  assert.ok((await admin(vc.local)).html.includes('Só configuração'), 'relatório mostra o perfil');
+  console.log('ok: perfis de varredura (só configuração)');
+
   // --- Integração com o pipeline (CI/CD) e SARIF ---
   const criada = (await admin('/integracoes', { csrf, nome: 'Pipeline da API', sistema: idApi })).html;
   const CHAVE = /(sonda_[A-Za-z0-9_-]{43})/.exec(criada)?.[1];

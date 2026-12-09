@@ -164,6 +164,15 @@ ser testado.
 Em **Varreduras**, escolha o sistema e, se quiser, um caminho inicial dentro dele. O relatório mostra se o login funcionou e
 abre com as falhas mais graves expandidas. Tem versão para imprimir/PDF, JSON e o **mapa de conformidade**.
 
+**Perfis de varredura:** escolha na hora de varrer, ou deixe um fixo no cadastro do sistema (vale para a agenda).
+
+| Perfil | O que faz |
+|---|---|
+| **Rápida** | Até 20 páginas, sem navegador e sem Nuclei. Para conferir uma correção ou rodar no pipeline. |
+| **Padrão** | Até 80 páginas (ou o que escolher) e todos os testes inofensivos. |
+| **Completa** | Até 300 páginas, com formulários POST e Nuclei. Prefira homologação. |
+| **Só configuração** | HTTPS, cabeçalhos, cookies, arquivos expostos e bibliotecas. Não testa parâmetros: seguro em produção. |
+
 ### 3. Tratar as falhas
 
 Cada falha mostra se é **nova**, desde quando está aberta e o **prazo para corrigir**. Os prazos ficam em
