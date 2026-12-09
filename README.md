@@ -22,7 +22,7 @@
 </p>
 
 A **Sonda** é um sistema web para a equipe testar a segurança das **aplicações** da empresa: os portais, as intranets e as
-APIs, não o servidor (para isso existe o Nessus). Ela navega pelo sistema como um usuário, entra sozinha com um usuário de
+APIs, não o servidor. Ela navega pelo sistema como um usuário, entra sozinha com um usuário de
 teste e procura as falhas mais comuns da web. Cada falha vem com **o risco e como corrigir, em português**, além do prazo,
 do tratamento e do mapa de normas.
 
