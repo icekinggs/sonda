@@ -1,6 +1,6 @@
 // Confere se a varredura acha cada falha do site vulnerável de mentira.
 import assert from 'node:assert/strict';
-import { varrer, acharNavegador, componentesEm, normasDe, referenciasDe, dominioDeEmail, avaliarEmail, conferirEmail, riscoTomada } from '../app/scanner.js';
+import { varrer, acharNavegador, componentesEm, normasDe, referenciasDe, dominioDeEmail, avaliarEmail, conferirEmail, riscoTomada, conferirPortas } from '../app/scanner.js';
 import { criarSite, SEGREDO_2FA } from './site-vulneravel.js';
 
 const site = await criarSite();
@@ -251,4 +251,25 @@ assert.ok(!r6.achados.some(a => a.id === 'enumeracao_login'), 'login que diz sem
   assert.equal(await riscoTomada('sumido.exemplo.com.br', { dns, buscar }), null, 'nome que simplesmente não existe: nada');
   assert.equal(await riscoTomada('sem-cname.exemplo.com.br', { dns, buscar }), null, 'sem CNAME: nada');
   console.log('ok: subdomínio que pode ser tomado');
+}
+
+// --- Portas de serviços internos ---
+{
+  const net = await import('node:net'); const http = await import('node:http');
+  const tcp = responder => new Promise(ok => { const s = net.createServer(c => { c.on('data', d => { const r = responder(String(d)); if (r) c.end(r); }); c.on('error', () => {}); }); s.listen(0, '127.0.0.1', () => ok(s)); });
+  const redisAberto = await tcp(d => d.startsWith('PING') ? '+PONG\r\n' : '');
+  const redisComSenha = await tcp(d => d.startsWith('PING') ? '-NOAUTH Authentication required.\r\n' : '');
+  const banco = await tcp(() => '');
+  const elastic = await new Promise(ok => { const s = http.createServer((q, r) => { r.setHeader('content-type', 'application/json'); r.end(JSON.stringify({ name: 'no', cluster_name: 'producao' })); }); s.listen(0, '127.0.0.1', () => ok(s)); });
+  const fechada = await new Promise(ok => { const s = net.createServer(); s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => ok(p)); }); });
+  const p = s => s.address().port;
+  const r = await conferirPortas('127.0.0.1', [[p(redisAberto), 'Redis', 'redis'], [p(redisComSenha), 'Redis', 'redis'], [p(banco), 'MySQL/MariaDB'], [p(elastic), 'Elasticsearch', 'http:/:cluster_name'], [fechada, 'PostgreSQL']]);
+  const por = id => r.filter(a => a.id === id).map(a => a.evidencia);
+  assert.equal(por('servico_sem_senha').length, 2, 'Redis sem senha e Elasticsearch aberto');
+  assert.ok(por('servico_sem_senha').some(e => e.includes('Redis respondeu PING sem pedir senha')) && por('servico_sem_senha').some(e => e.includes('Elasticsearch GET / respondeu')));
+  assert.deepEqual(por('porta_exposta').map(e => e.replace(/\d+/, 'N')).sort(), ['Porta N aberta: MySQL/MariaDB', 'Porta N aberta: Redis'], 'Redis com senha e MySQL: só porta exposta');
+  assert.ok(!r.some(a => a.evidencia.includes('PostgreSQL')), 'porta fechada não aparece');
+  assert.deepEqual(await conferirPortas('127.0.0.1'), [], 'a própria máquina só com lista explícita');
+  for (const s of [redisAberto, redisComSenha, banco, elastic]) s.close();
+  console.log('ok: portas de serviços internos');
 }

@@ -40,6 +40,8 @@ export const CATALOGO = {
   listagem_diretorio: c('média', 'Listagem de diretório ativada', 'Qualquer um vê todos os arquivos da pasta, inclusive os que não têm link.', 'Desativar autoindex / Options -Indexes no servidor web.'),
   conteudo_misto: c('média', 'Script carregado por HTTP numa página HTTPS', 'Quem estiver na rede pode trocar o script e controlar a página.', 'Carregar todo recurso por HTTPS.'),
   cors_null: c('média', 'CORS aceita a origem "null"', 'Iframes com sandbox e arquivos locais enviam origem null, então um atacante consegue ler respostas.', 'Nunca liberar a origem null.'),
+  servico_sem_senha: c('crítica', 'Serviço aberto na internet sem senha', 'Um banco de dados ou serviço interno responde a comandos sem pedir senha. Qualquer pessoa na internet pode ler, apagar ou alterar os dados e, em alguns casos, assumir o servidor.', 'Fechar a porta no firewall agora, ligar a senha do serviço e trocar as credenciais que estavam guardadas nele.'),
+  porta_exposta: c('alta', 'Serviço interno exposto na internet', 'O servidor do sistema aceita conexão numa porta de banco de dados, acesso remoto ou compartilhamento de arquivos. Esses serviços não deveriam ser alcançáveis de fora: viram alvo de tentativa de senha e de falhas conhecidas.', 'Fechar a porta no firewall, liberando só os IPs que precisam, ou deixar o serviço acessível apenas pela VPN.'),
   subdominio_tomavel: c('alta', 'Subdomínio pode ser tomado', 'O nome aponta (CNAME) para um serviço de nuvem que não existe mais. Qualquer pessoa pode criar esse serviço na própria conta e passar a responder pelo nome da empresa: páginas falsas, roubo de cookies e de logins.', 'Apagar o registro CNAME do DNS agora. Se o serviço ainda for necessário, recriá-lo na conta da empresa antes de apontar o nome de novo.'),
   email_sem_spf: c('média', 'Domínio sem proteção contra e-mail falso (SPF)', 'O domínio não diz quais servidores podem mandar e-mail em nome dele. Qualquer pessoa consegue mandar uma mensagem que parece vir da empresa: é a base do golpe de phishing.', 'Publicar no DNS um registro TXT "v=spf1 include:<seu provedor> -all" com os servidores de e-mail da empresa. Domínio que não manda e-mail: "v=spf1 -all".'),
   email_sem_dmarc: c('média', 'Domínio sem política DMARC', 'Sem DMARC (ou com p=none), Gmail, Outlook e outros entregam e-mail falso em nome do domínio em vez de recusar, e a empresa nem fica sabendo.', 'Publicar o TXT _dmarc.<domínio> com "v=DMARC1; p=quarantine; rua=mailto:<e-mail para relatórios>" e, depois de conferir os relatórios, passar para p=reject.'),
@@ -96,6 +98,7 @@ export const OWASP = {
 };
 // PCI DSS 4.0: requisitos que uma falha web pode ferir.
 export const PCI = {
+  '1.3.1': 'Tráfego de entrada limitado ao que é necessário',
   '2.2.4': 'Só os serviços, protocolos e funções necessários ficam ligados',
   '2.2.6': 'Parâmetros de segurança configurados para evitar uso indevido',
   '4.2.1': 'Criptografia forte e certificados válidos na transmissão pela rede',
@@ -117,7 +120,7 @@ export const NORMAS = {
   path_traversal: n('A01', ['6.2.4'], true), cors_aberto: n('A01', ['6.2.4'], true), cors_null: n('A01', ['6.2.4'], true),
   open_redirect: n('A01', ['6.2.4']), sem_csrf: n('A01', ['6.2.4']), ssrf: n('A10', ['6.2.4'], true),
   sem_autenticacao: n('A01', ['7.2', '6.2.4'], true), acesso_indevido: n('A01', ['7.2', '6.2.4'], true), api_sem_autenticacao: n('A01', ['7.2', '6.2.4'], true),
-  subdominio_tomavel: n('A05', ['2.2.6']), email_sem_spf: n('A05', []), email_sem_dmarc: n('A05', []),
+  servico_sem_senha: n('A05', ['1.3.1', '2.2.6'], true), porta_exposta: n('A05', ['1.3.1', '2.2.4']), subdominio_tomavel: n('A05', ['2.2.6']), email_sem_spf: n('A05', []), email_sem_dmarc: n('A05', []),
   tls_invalido: n('A02', ['4.2.1'], true), tls_antigo: n('A02', ['4.2.1'], true), tls_expirando: n('A02', ['4.2.1']),
   tls_cifra_fraca: n('A02', ['4.2.1'], true), tls_sem_pfs: n('A02', ['4.2.1']), tls_chave_fraca: n('A02', ['4.2.1'], true),
   sem_https: n('A02', ['4.2.1', '8.3.2'], true), senha_sem_https: n('A02', ['4.2.1', '8.3.2'], true), conteudo_misto: n('A02', ['4.2.1', '6.4.3'], true),
@@ -145,7 +148,7 @@ export const CWE = {
   sqli: 89, sqli_cego: 89, sqli_cego_bool: 89, cmd_injection: 78, ssti: 1336, xss_refletido: 79, crlf_injection: 93, host_header: 644,
   path_traversal: 22, cors_aberto: 942, cors_null: 942, open_redirect: 601, sem_csrf: 352, ssrf: 918, enumeracao_login: 204, recuperacao_revela: 640,
   sem_autenticacao: 306, api_sem_autenticacao: 306, acesso_indevido: 285,
-  subdominio_tomavel: 672, email_sem_spf: 290, email_sem_dmarc: 290, tls_invalido: 295, tls_antigo: 327, tls_expirando: 298, tls_cifra_fraca: 327, tls_sem_pfs: 327, tls_chave_fraca: 326, sem_https: 319, senha_sem_https: 319, conteudo_misto: 311, jwt_fraco: 347,
+  servico_sem_senha: 306, porta_exposta: 284, subdominio_tomavel: 672, email_sem_spf: 290, email_sem_dmarc: 290, tls_invalido: 295, tls_antigo: 327, tls_expirando: 298, tls_cifra_fraca: 327, tls_sem_pfs: 327, tls_chave_fraca: 326, sem_https: 319, senha_sem_https: 319, conteudo_misto: 311, jwt_fraco: 347,
   segredo_exposto: 798, segredo_js: 798, arquivo_sensivel: 538, painel_diagnostico: 215, listagem_diretorio: 548, cache_logado: 525,
   cookie_sem_secure: 614, cookie_sem_httponly: 1004, cookie_sem_samesite: 1275,
   sem_hsts: 523, sem_csp: 693, sem_clickjacking: 1021, sem_nosniff: 693, sem_referrer: 200, versao_exposta: 200, erro_detalhado: 209,
@@ -833,6 +836,48 @@ export async function descobrirNomes(dominio, { sinal, dns = null } = {}) {
   return todos;
 }
 
+// ---------- Portas de serviços internos ----------
+// [porta, serviço, teste sem senha]. Só conexão TCP e um comando de leitura inofensivo; SSH, HTTP e HTTPS não entram.
+const PORTAS = [
+  [21, 'FTP (senhas trafegam sem criptografia)'], [23, 'Telnet (senhas trafegam sem criptografia)'], [445, 'SMB (compartilhamento de arquivos do Windows)'],
+  [1433, 'SQL Server'], [1521, 'Oracle'], [3306, 'MySQL/MariaDB'], [5432, 'PostgreSQL'], [27017, 'MongoDB'],
+  [3389, 'Área de trabalho remota (RDP)'], [5900, 'VNC (acesso remoto)'],
+  [6379, 'Redis', 'redis'], [11211, 'Memcached', 'memcached'], [9200, 'Elasticsearch', 'http:/:cluster_name'], [5984, 'CouchDB', 'http:/_all_dbs:^\\['],
+  [2375, 'API do Docker sem TLS', 'http:/version:ApiVersion'],
+];
+// Abre a conexão, manda "envio" (se houver) e devolve o que chegar em até 2,5 s; null se a porta não abrir.
+function conversar(host, porta, envio) {
+  return new Promise(ok => {
+    let dados = ''; let aberto = false; let fim = false;
+    const s = net.connect({ host, port: porta });
+    const acabar = () => { if (fim) return; fim = true; s.destroy(); ok(aberto ? dados : null); };
+    s.setTimeout(2500, acabar);
+    s.on('connect', () => { aberto = true; if (envio) s.write(envio); else acabar(); });
+    s.on('data', b => { dados += b.toString('latin1'); if (dados.length > 4096) acabar(); });
+    s.on('error', acabar); s.on('close', acabar);
+  });
+}
+async function servicoSemSenha(host, porta, teste) {
+  if (teste === 'redis') { const r = await conversar(host, porta, 'PING\r\n'); return /^\+PONG/.test(r || '') && 'respondeu PING sem pedir senha'; }
+  if (teste === 'memcached') { const r = await conversar(host, porta, 'stats\r\n'); return /^STAT /m.test(r || '') && 'mostrou as estatísticas sem pedir senha'; }
+  const [, caminho, padrao] = teste.split(':');
+  const r = await conversar(host, porta, `GET ${caminho} HTTP/1.0\r\nHost: ${host}\r\nConnection: close\r\n\r\n`);
+  const corpo = String(r || '').split('\r\n\r\n').slice(1).join('');
+  return /^HTTP\/1\.[01] 200/.test(r || '') && new RegExp(padrao, 'm').test(corpo) && `GET ${caminho} respondeu sem pedir senha`;
+}
+// lista: [[porta, nome, teste]]; no teste, portas do servidor falso. Endereço da própria máquina só com lista explícita.
+export async function conferirPortas(host, lista = null) {
+  host = host.replace(/^\[|\]$/g, '');
+  if (!lista && (/^(localhost|127\.|::1$|0\.)/.test(host))) return [];
+  const achados = [];
+  await Promise.all((lista || PORTAS).map(async ([porta, nome, teste]) => {
+    if (await conversar(host, porta) === null) return;
+    const aberto = teste ? await servicoSemSenha(host, porta, teste).catch(() => false) : false;
+    achados.push(aberto ? { id: 'servico_sem_senha', evidencia: `Porta ${porta}: ${nome} ${aberto}` } : { id: 'porta_exposta', evidencia: `Porta ${porta} aberta: ${nome}` });
+  }));
+  return achados.sort((a, b) => a.evidencia.localeCompare(b.evidencia, 'pt-BR', { numeric: true }));
+}
+
 // ---------- Subdomínio que pode ser tomado ----------
 // [nome do alvo do CNAME, provedor, texto da página quando o serviço não existe mais (se o nome ainda resolve)]
 const PROVEDORES_TOMADA = [
@@ -940,7 +985,7 @@ export const PERFIS = {
   completa: { nome: 'Completa', descricao: 'Até 300 páginas, com formulários POST e Nuclei. Demora mais e pode gravar dados de teste: prefira homologação.', max: 300, post: true },
   configuracao: { nome: 'Só configuração', descricao: 'HTTPS, cabeçalhos, cookies, arquivos expostos e bibliotecas. Não testa parâmetros nem formulários.', parametros: false, nuclei: false, post: false, forca: false },
 };
-export async function varrer({ perfil = 'padrao', alvo, base = alvo, login = null, cabecalhos = {}, maxPaginas = 80, testarPost = false, testarForca = false, inseguro = false, soLogin = false, reteste = null, login2 = null, openapi = null, navegador = 'auto', dns = null, sinal, aoProgredir = () => {} }) {
+export async function varrer({ perfil = 'padrao', alvo, base = alvo, login = null, cabecalhos = {}, maxPaginas = 80, testarPost = false, testarForca = false, inseguro = false, soLogin = false, reteste = null, login2 = null, openapi = null, navegador = 'auto', dns = null, portas = null, sinal, aoProgredir = () => {} }) {
   const inicio = new URL(alvo); const origem = inicio.origin; const https = inicio.protocol === 'https:';
   const caminhoBase = new URL(base).pathname;
   const prefixo = caminhoBase.endsWith('/') ? caminhoBase : caminhoBase + '/';
@@ -1131,6 +1176,11 @@ export async function varrer({ perfil = 'padrao', alvo, base = alvo, login = nul
     if (semPfs) add('tls_sem_pfs', origem, `Aceitou ${semPfs.cifra || 'troca de chave RSA'}`);
   }
 
+  // Portas de banco de dados, acesso remoto e afins no servidor do sistema (só conexão e leitura inofensiva)
+  if (quer('porta_exposta', 'servico_sem_senha') && pf.portas !== false) {
+    fase('Conferindo portas de serviços internos');
+    for (const a of await conferirPortas(inicio.hostname, portas)) if (quer(a.id)) add(a.id, origem, a.evidencia);
+  }
   // Nome do sistema apontando para serviço de nuvem que não existe mais
   if (quer('subdominio_tomavel')) {
     const t = await riscoTomada(inicio.hostname, { dns }).catch(() => null);
