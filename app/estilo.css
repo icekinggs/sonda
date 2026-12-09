@@ -2769,9 +2769,44 @@ html.tema-escuro .novidades-fundo { background: rgba(0, 0, 0, 0.6); }
 .so-semanal, .so-mensal { max-width: 16rem; }
 .agenda-proxima { display: inline-flex; align-items: flex-start; gap: var(--e-1); font-size: var(--t-12); color: var(--texto-2); }
 .agenda-proxima .icone { margin-top: 0.15em; flex: none; }
-.canal-aviso + .canal-aviso, .form-avisos > .canal-aviso:not(:first-of-type) { padding-top: var(--e-6); border-top: 1px solid var(--borda); }
-.canal-aviso .formulario-acoes { margin-top: 0; }
-.estado-aviso { display: flex; align-items: center; gap: var(--e-1); }
+.estado-aviso { display: flex; align-items: center; gap: var(--e-1); margin: 0; }
+
+/* Avisos: cartões com a situação de cada canal e canais que se abrem ao ligar */
+.canais-resumo { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--e-3); margin-bottom: var(--e-5); }
+.canal-cartao {
+  display: grid;
+  gap: 6px;
+  padding: var(--e-4) var(--e-5);
+  border: var(--linha);
+  border-radius: var(--r-3);
+  background: var(--superficie);
+  color: var(--texto);
+  text-decoration: none;
+  transition: border-color var(--transicao), background-color var(--transicao);
+}
+.canal-cartao:hover { border-color: var(--cinza-300); background: var(--fundo-sutil); text-decoration: none; }
+.canal-cartao--erro { border-color: var(--erro-borda); }
+.canal-cartao-topo { display: flex; align-items: center; justify-content: space-between; gap: var(--e-2); }
+.canal-cartao-nome { font-weight: var(--peso-forte); }
+.canal-cartao-linha { font-size: var(--t-12); color: var(--texto-3); line-height: 1.4; }
+.canal-cartao--erro .canal-cartao-linha { color: var(--erro-texto); }
+.canal { scroll-margin-top: var(--e-6); }
+.canal-titulo { display: flex; align-items: center; gap: var(--e-2); flex-wrap: wrap; }
+.canal-titulo .selo { font-size: var(--t-12); font-weight: var(--peso-medio); }
+.canal-ligar .caixa-selecao-texto { font-weight: var(--peso-forte); }
+.canal-campos { display: grid; gap: var(--e-4); padding-top: var(--e-2); }
+.canal-campos .formulario-acoes { margin-top: 0; }
+.canal:not(:has(.canal-ligar input:checked)) .canal-campos { display: none; }
+.ajustes-rodape-botao { grid-column: 2; display: grid; gap: var(--e-3); justify-items: start; }
+.ajustes-rodape-botao .botao { grid-column: auto; }
+.canal-campos .alerta { margin: 0; }
+.ajustes-rodape-botao .minimo { max-width: 72ch; line-height: 1.5; margin: 0; }
+@media (max-width: 900px) {
+  .ajustes-rodape-botao { grid-column: 1; }
+}
+@media (max-width: 760px) {
+  .canais-resumo { grid-template-columns: 1fr; }
+}
 
 /* Reteste de uma falha e horário proibido */
 .reteste-bloco { display: grid; gap: var(--e-2); margin-top: var(--e-4); padding-top: var(--e-4); border-top: 1px dashed var(--borda); justify-items: start; }

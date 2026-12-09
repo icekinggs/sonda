@@ -304,6 +304,7 @@ try {
   console.log(`ok: acesso só pela Cloudflare${deOutroIp === 'sem-127.0.0.2' ? ' (sem 127.0.0.2 nesta máquina: corte não testado)' : ''}`);
 
   // --- Avisos e varredura agendada ---
+  assert.match((await admin('/avisos')).html, /Nenhum canal ligado/, 'avisa quando nenhum canal está ligado');
   assert.match((await admin('/avisos', { csrf, minimo: 'alta', telegramAtivo: '1', telegramToken: 'ruim', telegramChat: '1' })).html, /Token do bot do Telegram inválido/);
   assert.match((await admin('/avisos', { csrf, minimo: 'alta', emailAtivo: '1', smtpServidor: 'smtp.empresa.com.br', smtpPorta: '25', smtpSeguranca: 'nenhuma', smtpUsuario: 'x', smtpSenha: 'y', smtpDe: 'a@empresa.com.br', smtpPara: 'b@empresa.com.br' })).html, /senha iria aberta/, 'recusa senha de e-mail sem criptografia');
   const TOKEN_TG = '123456789:' + 'B'.repeat(35);
@@ -312,7 +313,7 @@ try {
   assert.ok(telegram.at(-1).url === `/bot${TOKEN_TG}/sendMessage` && telegram.at(-1).text.includes('aviso de teste') && telegram.at(-1).chat_id === '-1001234', 'o teste chega no Telegram');
   assert.ok(!(await readFile(join(dados, 'preferencias.json'), 'utf8')).includes(TOKEN_TG), 'token do bot fica cifrado');
   const telaAv = (await admin('/avisos')).html;
-  assert.ok(!telaAv.includes(TOKEN_TG) && telaAv.includes('Último envio deu certo'), 'token não volta para a tela; mostra o último envio');
+  assert.ok(!telaAv.includes(TOKEN_TG) && telaAv.includes('Último envio deu certo') && telaAv.includes('Funcionando') && !telaAv.includes('Nenhum canal ligado'), 'token não volta para a tela; mostra o último envio e a situação do canal');
   await admin('/sistemas', { csrf, nome: 'Busca agendada', url: site.url + 'busca' });
   const idAg = /id="s-([0-9a-f-]{36})"/g; let m, idBusca; const telaS = (await admin('/sistemas')).html;
   while ((m = idAg.exec(telaS))) if (telaS.slice(m.index, m.index + 400).includes('Busca agendada')) idBusca = m[1];

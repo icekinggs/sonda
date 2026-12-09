@@ -1434,27 +1434,50 @@ export function telaAvisos(c, { av = {}, sugestao = '' }) {
   const marcado = (campoForm, salvo) => (f ? f[campoForm] === '1' : !!salvo) ? ' checked' : '';
   const e = av.email || {}; const t = av.teams || {}; const g = av.telegram || {};
   const sel = (id, nome, rotulo, opcoes, atual) => `<div class="campo"><label class="campo-rotulo" for="${id}">${rotulo}</label><span class="selecao"><select class="entrada" id="${id}" name="${nome}">${opcoes.map(([v, x]) => `<option value="${v}"${atual === v ? ' selected' : ''}>${x}</option>`).join('')}</select>${ic('baixo')}</span></div>`;
-  const estado = canal => {
-    const x = av.estado?.[canal]; if (!x) return '';
-    return x.ok ? `<p class="pequeno texto-sucesso estado-aviso">${ic('check', 'icone--14')}Último envio deu certo ${relativa(x.em)}.</p>`
-      : alerta('erro', `<strong>O último envio falhou</strong> (${relativa(x.em)}): ${esc(x.detalhe)}`);
-  };
-  const testar = canal => `<div class="formulario-acoes"><button class="botao botao--secundario botao--pequeno" type="submit" name="testar" value="${canal}">${ic('sino')}Salvar e enviar teste</button></div>`;
   const salvo = '••••••••  (salvo)';
-  const grupo = (id, titulo, corpo) => `<fieldset class="formulario-grupo canal-aviso" aria-labelledby="${id}"><legend class="visualmente-oculto">${titulo}</legend><h2 class="secao-titulo" id="${id}" aria-hidden="true">${titulo}</h2>${corpo}</fieldset>`;
+  const CANAIS = [['email', 'E-mail', e, 'emailAtivo'], ['teams', 'Microsoft Teams', t, 'teamsAtivo'], ['telegram', 'Telegram', g, 'telegramAtivo']];
+  const ligado = (campoAtivo, x) => f ? f[campoAtivo] === '1' : !!x.ativo;
+
+  // Situação de cada canal, em uma linha: ligado ou não e como foi o último envio.
+  const situacao = (canal, x) => {
+    const est = av.estado?.[canal];
+    if (!x.ativo) return { selo: '<span class="selo selo--contorno">Desligado</span>', linha: 'Não envia nada.' };
+    if (!est) return { selo: '<span class="selo selo--marca">Ligado</span>', linha: 'Ainda não enviou nenhum aviso. Mande um teste.' };
+    return est.ok ? { selo: `<span class="selo selo--sucesso">${ic('check')}Funcionando</span>`, linha: `Último envio deu certo ${relativa(est.em)}.` }
+      : { selo: `<span class="selo selo--erro">${ic('aviso')}Com erro</span>`, linha: `O último envio falhou ${relativa(est.em)}.`, erro: est.detalhe };
+  };
+  const cartoes = CANAIS.map(([canal, nome, x]) => {
+    const s = situacao(canal, x);
+    return `<a class="canal-cartao${s.erro ? ' canal-cartao--erro' : ''}" href="#canal-${canal}"><span class="canal-cartao-topo"><span class="canal-cartao-nome">${nome}</span>${s.selo}</span><span class="canal-cartao-linha">${s.linha}</span></a>`;
+  }).join('');
+  const nenhum = CANAIS.every(([, , x]) => !x.ativo);
+
+  const bloco = (id, titulo, texto, corpo, extra = '') => `<section class="ajuste${extra}" aria-labelledby="${id}"><div class="ajuste-texto"><h2 class="ajuste-titulo" id="${id}">${titulo}</h2>${texto}</div><div class="ajuste-campos">${corpo}</div></section>`;
+  // Canal desligado mostra só a caixa de ligar; os campos aparecem ao marcar (CSS :has, sem JavaScript).
+  const canal = (canalId, nome, x, campoAtivo, rotuloLigar, ajuda, campos) => {
+    const s = situacao(canalId, x);
+    return `<section class="ajuste canal" id="canal-${canalId}" aria-labelledby="t-${canalId}"><div class="ajuste-texto"><h2 class="ajuste-titulo canal-titulo" id="t-${canalId}">${nome} ${s.selo}</h2>${ajuda}</div><div class="ajuste-campos">
+    <label class="caixa-selecao canal-ligar"><input type="checkbox" name="${campoAtivo}" value="1"${ligado(campoAtivo, x) ? ' checked' : ''}><span class="caixa-selecao-texto">${rotuloLigar}</span></label>
+    <div class="canal-campos">${campos}
+      ${s.erro ? alerta('erro', `<strong>O último envio falhou</strong> (${relativa(av.estado[canalId].em)}): ${esc(s.erro)}`) : x.ativo ? `<p class="pequeno texto-3 estado-aviso">${s.linha}</p>` : ''}
+      <div class="formulario-acoes"><button class="botao botao--secundario botao--pequeno" type="submit" name="testar" value="${canalId}">${ic('sino')}Salvar e enviar teste</button></div>
+    </div></div></section>`;
+  };
+
   return layout('Avisos', `${cabecalho('Avisos', { sub: 'Quem fica sabendo quando a Sonda encontra falha nova, quando uma varredura agendada falha e quando um prazo vence.' })}${avisos(c)}
-<div class="grade-lateral grade-lateral--larga">
-<form class="formulario form-avisos" method="post" action="/avisos">${campoCsrf(c)}
+<nav class="canais-resumo" aria-label="Situação dos canais">${cartoes}</nav>
+${nenhum ? alerta('aviso', '<strong>Nenhum canal ligado.</strong> A Sonda não avisa ninguém, nem quando uma varredura agendada falha. Ligue pelo menos um canal abaixo.') : ''}
+<form class="ajustes form-avisos" method="post" action="/avisos">${campoCsrf(c)}
   <button class="visualmente-oculto" type="submit" tabindex="-1" aria-hidden="true">Salvar</button>
-  ${grupo('t-quando', 'Quando avisar', `
+  ${bloco('t-quando', 'Quando avisar', `<p>Falha nova é a que não estava na varredura anterior do mesmo sistema. Falso positivo e risco aceito não avisam. Varredura agendada que falha sempre avisa.</p>`, `
   ${sel('avisos-minimo', 'minimo', 'Avisar falhas novas a partir de', SEV4.map(k => [k, `${ROTULO[k]}${k === 'baixa' ? ' (todas)' : ' ou mais grave'}`]), f ? f.minimo : av.minimo || 'alta')}
   <label class="caixa-selecao"><input type="checkbox" name="manuais" value="1"${marcado('manuais', av.manuais)}><span class="caixa-selecao-texto">Avisar também nas varreduras iniciadas à mão</span><span class="campo-dica">Sem isso, só as agendadas avisam.</span></label>
-  <label class="caixa-selecao"><input type="checkbox" name="atrasadas" value="1"${marcado('atrasadas', av.atrasadas ?? true)}><span class="caixa-selecao-texto">Resumo semanal das falhas atrasadas</span><span class="campo-dica">Toda segunda às 8h (hora do servidor), se alguma falha passou do prazo.</span></label>
-  <label class="caixa-selecao"><input type="checkbox" name="executivo" value="1"${marcado('executivo', av.executivo)}><span class="caixa-selecao-texto">Resumo executivo todo mês</span><span class="campo-dica">Dia 1 às 8h: falhas abertas, corrigidas e atrasadas dos últimos 30 dias, com o link do relatório executivo para imprimir.</span></label>
-  ${campo('avisos-endereco', 'Endereço da Sonda nos links', `<input class="entrada entrada--mono" name="endereco" type="url" maxlength="200" spellcheck="false" autocapitalize="none" value="${val('endereco', av.endereco || sugestao)}">`, { dica: 'Cada aviso traz o link do relatório. Varredura agendada que falha sempre avisa.' })}`)}
+  <label class="caixa-selecao"><input type="checkbox" name="atrasadas" value="1"${marcado('atrasadas', av.atrasadas ?? true)}><span class="caixa-selecao-texto">Resumo semanal das falhas atrasadas</span><span class="campo-dica">Toda segunda às 8h, se alguma falha passou do prazo.</span></label>
+  <label class="caixa-selecao"><input type="checkbox" name="executivo" value="1"${marcado('executivo', av.executivo)}><span class="caixa-selecao-texto">Resumo executivo todo mês</span><span class="campo-dica">Dia 1 às 8h: falhas abertas, corrigidas e atrasadas dos últimos 30 dias, com o link do relatório executivo para imprimir.</span></label>`)}
+  ${bloco('t-link', 'Link nos avisos', `<p>Cada aviso traz o link do relatório. Use o endereço que a equipe abre no navegador.</p>`,
+    campo('avisos-endereco', 'Endereço da Sonda', `<input class="entrada entrada--mono" name="endereco" type="url" maxlength="200" spellcheck="false" autocapitalize="none" placeholder="https://sonda.empresa.com.br" value="${val('endereco', av.endereco || sugestao)}">`))}
 
-  ${grupo('t-email', 'E-mail', `
-  <label class="caixa-selecao"><input type="checkbox" name="emailAtivo" value="1"${marcado('emailAtivo', e.ativo)}><span class="caixa-selecao-texto">Enviar por e-mail</span></label>
+  ${canal('email', 'E-mail', e, 'emailAtivo', 'Enviar por e-mail', `<p>Funciona com Microsoft 365, Gmail (com senha de app) ou o servidor de e-mail da empresa.</p>`, `
   <div class="duas-colunas">
     ${campo('smtp-servidor', 'Servidor SMTP', `<input class="entrada entrada--mono" name="smtpServidor" type="text" maxlength="200" spellcheck="false" autocapitalize="none" placeholder="smtp.office365.com" value="${val('smtpServidor', e.servidor)}">`)}
     ${campo('smtp-porta', 'Porta', `<input class="entrada num" name="smtpPorta" type="number" min="1" max="65535" value="${val('smtpPorta', e.porta || 587)}">`)}
@@ -1466,36 +1489,19 @@ export function telaAvisos(c, { av = {}, sugestao = '' }) {
   </div>
   ${campo('smtp-de', 'Remetente', `<input class="entrada" name="smtpDe" type="email" maxlength="200" placeholder="sonda@empresa.com.br" value="${val('smtpDe', e.de)}">`)}
   ${campo('smtp-para', 'Destinatários', `<input class="entrada" name="smtpPara" type="text" maxlength="1000" placeholder="ti@empresa.com.br, seguranca@empresa.com.br" value="${val('smtpPara', e.para)}">`, { dica: 'Separados por vírgula. Até 20.' })}
-  <label class="caixa-selecao"><input type="checkbox" name="smtpInseguro" value="1"${marcado('smtpInseguro', e.inseguro)}><span class="caixa-selecao-texto">Aceitar certificado interno</span><span class="campo-dica">Se o servidor de e-mail usa certificado da própria empresa.</span></label>
-  ${estado('email')}${testar('email')}`)}
+  <label class="caixa-selecao"><input type="checkbox" name="smtpInseguro" value="1"${marcado('smtpInseguro', e.inseguro)}><span class="caixa-selecao-texto">Aceitar certificado interno</span><span class="campo-dica">Se o servidor de e-mail usa certificado da própria empresa.</span></label>`)}
 
-  ${grupo('t-teams', 'Microsoft Teams', `
-  <label class="caixa-selecao"><input type="checkbox" name="teamsAtivo" value="1"${marcado('teamsAtivo', t.ativo)}><span class="caixa-selecao-texto">Enviar para um canal do Teams</span></label>
-  ${campo('teams-url', 'Endereço do webhook', `<input class="entrada entrada--mono" name="teamsUrl" type="password" maxlength="1000" autocomplete="off"${t.url ? ` placeholder="${salvo}"` : ''}>`, { dica: 'No canal: ··· → Fluxos de trabalho → "Enviar alertas de webhook para um canal". Copie o endereço que o fluxo gera.' })}
-  ${estado('teams')}${testar('teams')}`)}
+  ${canal('teams', 'Microsoft Teams', t, 'teamsAtivo', 'Enviar para um canal do Teams', `<p>No canal do Teams: <strong>···</strong> → <strong>Fluxos de trabalho</strong> → "Enviar alertas de webhook para um canal". Copie o endereço que o fluxo gera e cole ao lado.</p>`,
+    campo('teams-url', 'Endereço do webhook', `<input class="entrada entrada--mono" name="teamsUrl" type="password" maxlength="1000" autocomplete="off"${t.url ? ` placeholder="${salvo}"` : ''}>`))}
 
-  ${grupo('t-telegram', 'Telegram', `
-  <label class="caixa-selecao"><input type="checkbox" name="telegramAtivo" value="1"${marcado('telegramAtivo', g.ativo)}><span class="caixa-selecao-texto">Enviar pelo Telegram</span></label>
+  ${canal('telegram', 'Telegram', g, 'telegramAtivo', 'Enviar pelo Telegram', `<p>Crie o bot com o <span class="mono">@BotFather</span>, coloque-o no grupo e mande uma mensagem lá. O número do chat aparece em <span class="mono">api.telegram.org/bot&lt;token&gt;/getUpdates</span> (o de grupo começa com <span class="mono">-</span>). Em canal, use <span class="mono">@nome_do_canal</span> e deixe o bot como administrador.</p>`, `
   <div class="duas-colunas">
     ${campo('telegram-token', 'Token do bot', `<input class="entrada entrada--mono" name="telegramToken" type="password" maxlength="100" autocomplete="off"${g.token ? ` placeholder="${salvo}"` : ''}>`)}
     ${campo('telegram-chat', 'Chat', `<input class="entrada entrada--mono" name="telegramChat" type="text" maxlength="40" spellcheck="false" placeholder="-1001234567890" value="${val('telegramChat', g.chat)}">`)}
-  </div>
-  <p class="campo-dica">Crie o bot com o <span class="mono">@BotFather</span>, coloque-o no grupo e mande uma mensagem lá. O número do chat aparece em <span class="mono">api.telegram.org/bot&lt;token&gt;/getUpdates</span> (o de grupo começa com <span class="mono">-</span>). Em canal, use <span class="mono">@nome_do_canal</span> e deixe o bot como administrador.</p>
-  ${estado('telegram')}${testar('telegram')}`)}
+  </div>`)}
 
-  <div class="formulario-acoes"><button class="botao botao--primario" type="submit">Salvar</button></div>
-</form>
-<aside class="prosa pequeno">
-  <h2 class="lado-titulo">O que chega</h2>
-  <p><strong>Falha nova:</strong> o sistema, as falhas que não estavam na varredura anterior e o link do relatório. Falso positivo e risco aceito não avisam.</p>
-  <p><strong>Varredura agendada que falhou:</strong> o motivo, por exemplo o sistema fora do ar.</p>
-  <p><strong>Resumo semanal:</strong> as falhas fora do prazo de cada sistema.</p>
-  <h2 class="lado-titulo mt-4">Agendar</h2>
-  <p>A agenda fica no cadastro de cada sistema, em <a href="/sistemas">Sistemas</a>.</p>
-  <h2 class="lado-titulo mt-4">Segurança</h2>
-  <p>Senha do e-mail, endereço do webhook e token do bot ficam cifrados no servidor e nunca voltam para a tela. Com "(salvo)" no campo, deixe em branco para manter. Os avisos não levam detalhes técnicos das falhas, só o título.</p>
-</aside>
-</div>`, c, { ativo: 'avisos' });
+  <div class="ajustes-rodape"><div class="ajustes-rodape-botao"><button class="botao botao--primario" type="submit">Salvar avisos</button><p class="minimo texto-3">Senha do e-mail, webhook e token do bot ficam cifrados no servidor e nunca voltam para a tela: com "(salvo)" no campo, deixe em branco para manter. Os avisos levam só o título das falhas, sem detalhes técnicos. A agenda das varreduras fica em <a href="/sistemas">Sistemas</a>.</p></div></div>
+</form>`, c, { ativo: 'avisos' });
 }
 
 // ---------- Chamados ----------
