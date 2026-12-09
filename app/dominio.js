@@ -19,7 +19,8 @@ function comprimento(n) {
 const tlv = (tag, ...partes) => { const c = Buffer.concat(partes); return Buffer.concat([Buffer.from([tag]), comprimento(c.length), c]); };
 const seq = (...p) => tlv(0x30, ...p);
 const conj = (...p) => tlv(0x31, ...p);
-const inteiro = b => tlv(0x02, b[0] & 0x80 ? Buffer.concat([Buffer.from([0]), b]) : b);
+// Inteiro DER: sem zeros sobrando na frente (o certificado fica inválido) e com um zero se o primeiro bit estiver ligado.
+const inteiro = b => { let i = 0; while (i < b.length - 1 && b[i] === 0 && !(b[i + 1] & 0x80)) i++; b = b.subarray(i); return tlv(0x02, b[0] & 0x80 ? Buffer.concat([Buffer.from([0]), b]) : b); };
 const bits = b => tlv(0x03, Buffer.from([0]), b);
 const octetos = b => tlv(0x04, b);
 const utf8 = s => tlv(0x0c, Buffer.from(s, 'utf8'));
@@ -54,7 +55,7 @@ const lerChave = p => createPrivateKey(p);
 // Certificado autoassinado (o "próprio"). O navegador avisa, mas a conexão é cifrada.
 export function autoassinado(nomes, dias = 825) {
   const chave = novaChave();
-  const serial = randomBytes(16); serial[0] &= 0x7f;
+  const serial = randomBytes(16); serial[0] = (serial[0] & 0x7f) | 0x40;
   const agora = new Date(Date.now() - 3600e3);
   const tbs = seq(ctx(0, inteiro(Buffer.from([2]))), inteiro(serial), ECDSA_SHA256, nomeX500(nomes[0]),
     seq(tempo(agora), tempo(new Date(agora.getTime() + dias * 864e5))), nomeX500(nomes[0]),

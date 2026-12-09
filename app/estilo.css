@@ -2955,3 +2955,6 @@ html.tema-escuro .novidades-fundo { background: rgba(0, 0, 0, 0.6); }
 /* Caixa de seleção pequena dentro de uma dica ("Apagar" o segredo salvo) */
 .caixa-selecao--inline { display: inline-grid; vertical-align: top; margin-left: var(--e-2); }
 .caixa-selecao--inline .caixa-selecao-texto { font-size: inherit; }
+
+/* Linha com um campo só e o botão ao lado (Descobrir sistemas) */
+.formulario-linha--botao { grid-template-columns: minmax(0, 1fr) auto; }

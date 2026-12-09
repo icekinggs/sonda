@@ -1792,7 +1792,7 @@ export function telaDescoberta(c, { d = {}, rodando = null, sugerido = '', cadas
 <div class="grade-lateral grade-lateral--larga">
 <div>
 <form class="formulario mb-6" method="post" action="/sistemas/descobrir">${campoCsrf(c)}
-  <div class="formulario-linha">
+  <div class="formulario-linha formulario-linha--botao">
     ${campo('desc-dominio', 'Domínio', `<input class="entrada entrada--mono" id="desc-dominio" name="dominio" type="text" maxlength="253" required spellcheck="false" autocapitalize="none" placeholder="empresa.com.br" value="${esc(dominio)}">`)}
     <button class="botao botao--primario" type="submit"${rodando ? ' disabled' : ''}>${ic('globo')}Procurar</button>
   </div>
@@ -1890,13 +1890,16 @@ ${novo ? `<div class="alerta alerta--sucesso chave-nova" role="status">${ic('che
     </fieldset>
     <div class="formulario-acoes"><button class="botao botao--primario" type="submit">${ic('cadeado')}Criar chave</button></div>
   </form>
+  <section class="secao mt-6" aria-labelledby="t-exemplo">
+    <div class="secao-cabecalho"><h2 class="secao-titulo" id="t-exemplo">Exemplo para o GitHub Actions</h2></div>
+    <pre class="evidencia exemplo-ci">${esc(exemplo)}</pre>
+    <p class="minimo texto-3 mt-2">No Azure DevOps e no GitLab, os mesmos comandos <span class="mono">curl</span> funcionam num passo de script.</p>
+  </section>
 </div>
 <aside class="prosa pequeno">
   <h2 class="lado-titulo">Como usar</h2>
   <p><span class="mono">POST /api/varreduras</span> com <span class="mono">{"sistema": "nome ou id"}</span> começa a varredura. <span class="mono">GET /api/varreduras/&lt;id&gt;</span> diz a situação e quantas falhas abertas há; com <span class="mono">?falharEm=alta</span>, diz se passou (<span class="mono">aprovada</span>). <span class="mono">/sarif</span> baixa o resultado no formato SARIF, que o GitHub, o Azure DevOps e o GitLab mostram na aba de segurança.</p>
   <p>Falso positivo e risco aceito não barram o pipeline e vão no SARIF como suprimidos.</p>
-  <h2 class="lado-titulo mt-4">Exemplo</h2>
-  <pre class="evidencia exemplo-ci">${esc(exemplo)}</pre>
   <h2 class="lado-titulo mt-4">Segurança</h2>
   <p>A chave só começa varreduras e lê resultados do que ela pode varrer. Não entra nas telas nem muda nada. Fica guardada só como impressão digital (hash): nem quem tem acesso ao servidor consegue lê-la. Horário proibido e limite de varreduras valem igual.</p>
 </aside>
