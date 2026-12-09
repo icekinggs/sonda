@@ -20,7 +20,7 @@ const ACOES = {
   varredura_cancelada: 'Cancelou varredura', varredura_excluida: 'Excluiu varredura', varredura_recusada: 'Tentou alvo fora do escopo',
   sistema_add: 'Cadastrou sistema', sistema_alterado: 'Alterou sistema', sistema_remove: 'Removeu sistema', login_testado: 'Testou login de sistema',
   sso_configurado: 'Configurou login pela conta da empresa', usuario_criado: 'Criou usuário', usuario_alterado: 'Alterou usuário', senha_redefinida: 'Redefiniu senha', senha_trocada: 'Trocou a própria senha', duas_etapas_ligada: 'Ligou a verificação em duas etapas', duas_etapas_desligada: 'Desligou a verificação em duas etapas', duas_etapas_redefinida: 'Desligou as duas etapas de outra pessoa', codigos_recuperacao_gerados: 'Gerou códigos de recuperação', codigo_recuperacao_usado: 'Entrou com código de recuperação',
-  falha_tratada: 'Tratou falha', atualizacao_config: 'Configurou atualização', atualizacao_aplicada: 'Atualizou o sistema', varreduras_enxugadas: 'Apagou detalhes de varreduras antigas', config_alterada: 'Alterou configurações',
+  falha_tratada: 'Tratou falha', atualizacao_config: 'Configurou atualização', atualizacao_aplicada: 'Atualizou o sistema', base_falhas: 'Atualizou a base de falhas', base_falhas_config: 'Ligou/desligou a base de falhas automática', varreduras_enxugadas: 'Apagou detalhes de varreduras antigas', config_alterada: 'Alterou configurações',
   endereco_configurado: 'Configurou endereço e HTTPS', dns_apontado: 'Apontou o nome no DNS', certificado_instalado: 'Instalou certificado HTTPS', certificado_falhou: 'Certificado HTTPS falhou', porta_alterada: 'Mudou a porta', so_cloudflare: 'Mudou o acesso só pela Cloudflare', falha_retestada: 'Testou falha de novo',
   avisos_configurados: 'Configurou avisos', aviso_falhou: 'Aviso não enviado', aviso_teste: 'Enviou aviso de teste',
   chamados_configurados: 'Configurou chamados', chamado_aberto: 'Abriu chamado', chamado_comentado: 'Comentou no chamado', chamado_falhou: 'Chamado não aberto',
@@ -32,7 +32,7 @@ const GRUPOS_AUDITORIA = {
   varreduras: ['Varreduras', ['varredura_iniciada', 'varredura_cancelada', 'varredura_excluida', 'varredura_recusada', 'falha_tratada', 'falha_retestada']],
   sistemas: ['Sistemas', ['sistema_add', 'sistema_alterado', 'sistema_remove', 'login_testado', 'descoberta']],
   usuarios: ['Usuários', ['usuario_criado', 'usuario_alterado', 'senha_redefinida', 'sso_configurado']],
-  atualizacoes: ['Atualizações', ['atualizacao_config', 'atualizacao_aplicada']],
+  atualizacoes: ['Atualizações', ['atualizacao_config', 'atualizacao_aplicada', 'base_falhas', 'base_falhas_config']],
   configuracoes: ['Configurações', ['config_alterada']],
   avisos: ['Avisos', ['avisos_configurados', 'aviso_teste', 'aviso_falhou']],
   chamados: ['Chamados', ['chamados_configurados', 'chamado_aberto', 'chamado_comentado', 'chamado_falhou']],
@@ -2122,7 +2122,29 @@ function blocoNota(n, repo) {
   return `<li class="nota-versao"><div class="nota-versao-cabeca"><span class="selo ${correcao ? 'selo--aviso' : 'selo--marca'}">${correcao ? 'Correção' : 'Novidade'}</span><h3 class="nota-versao-titulo">${esc(titulo)}</h3>${n.data ? `<time class="nota-versao-data" datetime="${esc(n.data)}">${dataCompleta(n.data)}</time>` : ''}${id}</div>${n.itens?.length ? `<ul class="nota-versao-itens">${n.itens.map(i => `<li>${esc(i)}</li>`).join('')}</ul>` : ''}</li>`;
 }
 
-export function telaAtualizacoes(c, { estado, config: cfg, rodando, inicializador, historico = [], usuarios = [] }) {
+// Cartão da base de falhas conhecidas (CVEs e fim de suporte), baixada todo dia.
+function cartaoBase(c, b, automatica) {
+  const situacao = b.rodando ? '<span class="selo selo--contorno">Atualizando agora…</span>'
+    : b.erro ? '<span class="selo selo--erro">Falhou a última tentativa</span>'
+    : !b.geradaEm ? '<span class="selo selo--contorno">Ainda não baixada</span>'
+    : !automatica ? '<span class="selo selo--aviso">Atualização automática desligada</span>'
+    : b.falhou.length ? `<span class="selo selo--aviso">Em dia, menos ${esc(b.falhou.join(', '))}</span>` : `<span class="selo selo--sucesso">${ic('check')}Em dia</span>`;
+  const quando = b.geradaEm ? `Baixada <time datetime="${esc(b.geradaEm)}">${relativa(b.geradaEm)}</time>. ` : '';
+  return `<section class="versao-cartao secao" aria-labelledby="t-base">
+  <div class="versao-cartao-texto">
+    <p class="sobretitulo" id="t-base">Base de falhas conhecidas</p>
+    <p class="versao-cartao-numero">${b.geradaEm ? `${b.total.toLocaleString('pt-BR')} ${b.total === 1 ? 'CVE' : 'CVEs'} <span class="mono texto-3">${plural(b.componentes, 'componente', 'componentes')}</span>` : 'Lista embutida'}</p>
+    <p class="pequeno texto-2">${b.geradaEm ? 'Falhas publicadas e fim de suporte de jQuery, PHP, Apache, nginx, OpenSSL e outros. Vale na próxima varredura.' : 'Por enquanto a Sonda usa a lista que vem com a versão. Baixe a base completa para conhecer as falhas publicadas depois dela.'}</p>
+    ${b.erro ? `<p class="pequeno base-erro">Erro: ${esc(b.erro)}. A Sonda segue com a base que já tinha.</p>` : ''}
+    <p class="minimo texto-3">Fontes: OSV (bibliotecas JavaScript), NVD (servidores, com a lista de falhas exploradas da CISA) e endoflife.date (fim de suporte). Só o nome do componente sai do servidor, nunca dados dos sistemas.</p>
+  </div>
+  <div class="versao-cartao-estado">${situacao}<span class="minimo texto-3">${quando}${automatica ? 'Atualiza sozinha uma vez por dia.' : 'Só atualiza quando alguém pede.'}</span>
+    ${b.rodando ? '' : formBotao(c, '/atualizacoes/base', `${ic('atualizar')}Atualizar agora`, 'botao botao--secundario botao--pequeno')}
+    ${formBotao(c, '/atualizacoes/base-automatica', automatica ? 'Desligar automática' : 'Ligar automática', 'botao botao--fantasma botao--pequeno')}</div>
+</section>`;
+}
+
+export function telaAtualizacoes(c, { estado, config: cfg, rodando, inicializador, historico = [], usuarios = [], base, baseAutomatica = true }) {
   const novo = temNovidade();
   const verificar = formBotao(c, '/atualizacoes/verificar', `${ic('atualizar')}Verificar agora`, 'botao botao--secundario botao--pequeno');
   const numeroAtual = versaoAtual.numero ? `Sonda ${esc(versaoAtual.numero)}` : 'Sonda';
@@ -2159,6 +2181,7 @@ ${novo ? `<section class="painel secao atualizacao-nova" aria-labelledby="t-nova
   <div class="secao-cabecalho"><h2 class="secao-titulo" id="t-mudou">O que mudou na última atualização</h2></div>
   <ol class="notas-versao">${notasAtuais.map(n => blocoNota(n, cfg.repo)).join('')}</ol>
 </section>` : ''}
+${base ? cartaoBase(c, base, baseAutomatica) : ''}
 ${historico.length ? `<section class="secao" aria-labelledby="t-historico">
   <div class="secao-cabecalho"><h2 class="secao-titulo" id="t-historico">Atualizações feitas</h2><a class="pequeno" href="/auditoria?busca=${encodeURIComponent('Atualizou o sistema')}">Ver na auditoria</a></div>
   <div class="tabela-envoltorio"><table class="tabela tabela--densa">
@@ -2181,7 +2204,7 @@ ${historico.length ? `<section class="secao" aria-labelledby="t-historico">
     <p>Só é preciso se o repositório for privado. No GitHub, abra Settings → Developer settings → Personal access tokens → Fine-grained tokens e crie um token com acesso apenas a <span class="mono">${esc(cfg.repo)}</span>, permissão <em>Contents: Read-only</em>. Cole aqui. Ele fica cifrado no servidor.</p>
   </aside>
   </div>
-</details>`, c, { ativo: 'atualizacoes' });
+</details>`, c, { ativo: 'atualizacoes', refresh: base?.rodando ? '15' : 0 });
 }
 
 export const telaAtualizando = (c, sha) => acesso('Atualizando', `<div class="reiniciando" role="status" aria-live="polite">

@@ -94,6 +94,17 @@ const crtsh = http.createServer((req, res) => {
 });
 await new Promise(r => crtsh.listen(0, '127.0.0.1', r));
 
+// --- Fontes da base de falhas de mentira (OSV, NVD, endoflife.date) ---
+const fontesFalhas = http.createServer((req, res) => {
+  res.writeHead(200, { 'content-type': 'application/json' });
+  if (req.url.startsWith('/osv')) return res.end(JSON.stringify({ vulns: [{ id: 'GHSA-x', aliases: ['CVE-2099-4242'], summary: 'Teste de XSS.', database_specific: { severity: 'HIGH' },
+    affected: [{ package: { name: 'jquery', ecosystem: 'npm' }, ranges: [{ type: 'SEMVER', events: [{ introduced: '0' }, { fixed: '9.0.0' }] }] }] }] }));
+  if (req.url.startsWith('/nvd')) return res.end(JSON.stringify({ totalResults: 0, vulnerabilities: [] }));
+  res.end(JSON.stringify({ result: { releases: [{ name: '9', eolFrom: null, isEol: false }] } }));
+});
+await new Promise(r => fontesFalhas.listen(0, '127.0.0.1', r));
+const urlFontes = `http://127.0.0.1:${fontesFalhas.address().port}`;
+
 // --- Provedor de login da empresa de mentira (OpenID Connect) ---
 const chaveOidc = generateKeyPairSync('rsa', { modulusLength: 2048 }); const chaveIntrusa = generateKeyPairSync('rsa', { modulusLength: 2048 });
 const oidc = { email: '', assinarCom: chaveOidc.privateKey, codigos: new Map() };
@@ -142,7 +153,8 @@ await new Promise(r => apiJira.listen(0, '127.0.0.1', r));
 let saida = '';
 const subir = () => {
   const p = spawn(process.execPath, [join(APP, 'iniciar.js'), '--dados', dados], {
-    stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, SONDA_API_GITHUB: `http://127.0.0.1:${github.address().port}`, SONDA_API_TELEGRAM: `http://127.0.0.1:${apiTelegram.address().port}`, SONDA_AGENDA_INTERVALO: '500', SONDA_CHAMADOS_LIVRE: '1', SONDA_CERT_HORA: '0', SONDA_CRTSH_URL: `http://127.0.0.1:${crtsh.address().port}/`, SONDA_SSO_HTTP: '1', TZ: 'UTC' },
+    stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, SONDA_API_GITHUB: `http://127.0.0.1:${github.address().port}`, SONDA_API_TELEGRAM: `http://127.0.0.1:${apiTelegram.address().port}`, SONDA_AGENDA_INTERVALO: '500', SONDA_CHAMADOS_LIVRE: '1', SONDA_CERT_HORA: '0', SONDA_CRTSH_URL: `http://127.0.0.1:${crtsh.address().port}/`, SONDA_SSO_HTTP: '1', TZ: 'UTC',
+      SONDA_OSV_URL: urlFontes + '/osv', SONDA_NVD_URL: urlFontes + '/nvd', SONDA_EOL_URL: urlFontes + '/eol/', SONDA_NVD_PAUSA: '0', SONDA_BASE_ESPERA: '1000000000' },
   });
   p.stdout.on('data', d => saida += d); p.stderr.on('data', d => saida += d);
   return p;
@@ -602,6 +614,16 @@ try {
   assert.equal(rodadas, 1, 'roda uma vez só por horário');
   console.log('ok: avisos (Telegram) e varredura agendada');
 
+  // --- Base de falhas conhecidas ---
+  assert.match((await admin('/atualizacoes')).html, /Ainda não baixada/, 'sem base: usa a lista embutida');
+  assert.match((await admin('/atualizacoes/base', { csrf })).html, /Baixando a base de falhas/);
+  assert.ok(await esperar(async () => (await admin('/atualizacoes')).html.includes('1 CVE <span')), 'base baixada aparece na tela');
+  assert.ok(JSON.parse(await readFile(join(dados, 'base-falhas.json'), 'utf8')).componentes.jquery.falhas[0][0] === 'CVE-2099-4242', 'base gravada nos dados');
+  assert.match((await admin('/atualizacoes/base-automatica', { csrf })).html, /Atualização automática desligada/);
+  assert.match((await admin('/atualizacoes/base-automatica', { csrf })).html, /Atualiza sozinha uma vez por dia/);
+  assert.match((await admin('/auditoria')).html, /Atualizou a base de falhas/, 'fica na auditoria');
+  console.log('ok: base de falhas conhecidas');
+
   // --- Atualização com um clique ---
   const telaAtu = (await admin('/atualizacoes/verificar', { csrf })).html;
   assert.ok(telaAtu.includes('Versão nova de teste') && telaAtu.includes('Atualizar agora') && telaAtu.includes('>Novidade<'), 'mostra a versão nova com a nota');
@@ -857,7 +879,7 @@ try {
 } catch (e) {
   console.error(saida.slice(-3000)); throw e;
 } finally {
-  proc.kill(); site.fechar(); github.close(); apiTelegram.close(); smtpFalso.close(); apiJira.close(); crtsh.close(); provedor.close();
+  proc.kill(); site.fechar(); github.close(); apiTelegram.close(); smtpFalso.close(); apiJira.close(); crtsh.close(); provedor.close(); fontesFalhas.close();
   await new Promise(r => setTimeout(r, 500));
   await rm(dados, { recursive: true, force: true });
 }

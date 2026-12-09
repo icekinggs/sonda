@@ -1853,6 +1853,8 @@ a.linha-item:hover { text-decoration: none; background: var(--fundo-sutil); marg
 .versao-cartao-texto .pequeno { margin: 0; }
 .versao-cartao-estado { display: flex; align-items: center; gap: var(--e-3); flex-wrap: wrap; justify-content: flex-end; }
 .versao-cartao-estado .minimo { max-width: 220px; }
+.versao-cartao-texto .minimo { margin: var(--e-2) 0 0; max-width: 60ch; }
+.versao-cartao-texto .base-erro { color: var(--erro-texto); }
 .atualizacao-nova { border-color: var(--marca-borda); }
 .atualizacao-nova .sobretitulo { color: var(--marca-texto); margin: 0; }
 .atualizacao-nova-titulo { margin: 2px 0 4px; font-size: var(--t-22); font-weight: var(--peso-forte); letter-spacing: -0.02em; }

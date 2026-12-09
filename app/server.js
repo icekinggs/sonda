@@ -1183,7 +1183,18 @@ async function rotear(req, res) {
     const tela = async (extra = {}, status = 200) => responder(res, status, P.telaAtualizacoes({ ...c, ...extra }, {
       estado: atu.estado, config: atu.configuracao(), rodando: emAndamento.size, inicializador: atu.rodandoComInicializador(),
       historico: (await db.lerAuditoria(50000)).filter(r => r.acao === 'atualizacao_aplicada').slice(0, 8), usuarios: db.usuarios,
+      base: atu.estadoBase, baseAutomatica: !db.preferencias.baseFalhas?.desligada,
     }));
+    if (caminho === '/atualizacoes/base' && f) {
+      if (!atu.estadoBase.rodando) { atu.atualizarBase(); db.auditar(s.u.login, 'base_falhas', 'pedido pela tela', ip); }
+      return tela({ aviso: 'Baixando a base de falhas. Leva cerca de um minuto; esta página se atualiza sozinha.' });
+    }
+    if (caminho === '/atualizacoes/base-automatica' && f) {
+      const desligada = !db.preferencias.baseFalhas?.desligada;
+      db.preferencias.baseFalhas = { ...db.preferencias.baseFalhas, desligada }; await db.salvarPreferencias();
+      db.auditar(s.u.login, 'base_falhas_config', desligada ? 'desligou a atualização automática' : 'ligou a atualização automática', ip);
+      return tela({ aviso: desligada ? 'Atualização automática da base desligada.' : 'Atualização automática da base ligada.' });
+    }
     if (caminho === '/atualizacoes' && !f) return tela();
     if (caminho === '/atualizacoes/verificar' && f) { await atu.verificar(); return tela({ aviso: atu.estado.erro ? '' : atu.temNovidade() ? 'Há uma versão nova.' : 'Está na versão mais nova.' }); }
     if (caminho === '/atualizacoes/config' && f) {
@@ -1731,6 +1742,9 @@ setInterval(() => aplicarRetencao().catch(e => console.error('Retenção:', e.me
 setInterval(() => { try { verificarAgenda(); } catch (e) { console.error('Agenda:', e.message); } }, Number(process.env.SONDA_AGENDA_INTERVALO) || 30e3).unref();
 atu.carregarNotas();
 setTimeout(atu.verificar, 5000); setInterval(atu.verificar, 30 * 60e3).unref();
+// Base de falhas conhecidas: uma vez por dia, se não estiver desligada.
+const baseDoDia = () => { if (!db.preferencias.baseFalhas?.desligada && atu.baseVencida()) atu.atualizarBase(); };
+setTimeout(baseDoDia, Number(process.env.SONDA_BASE_ESPERA) || 120e3).unref(); setInterval(baseDoDia, 3 * 3600e3).unref();
 atualizarIpsCloudflare(); setInterval(atualizarIpsCloudflare, 24 * 3600e3).unref();
 // Rodando pelo iniciar.js: se ele morrer, o canal fecha e o servidor sai junto (não fica preso na porta).
 process.on('disconnect', () => process.exit(0));

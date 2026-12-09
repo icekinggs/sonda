@@ -273,3 +273,45 @@ assert.ok(!r6.achados.some(a => a.id === 'enumeracao_login'), 'login que diz sem
   for (const s of [redisAberto, redisComSenha, banco, elastic]) s.close();
   console.log('ok: portas de serviços internos');
 }
+
+// --- Base de falhas baixada (OSV, NVD, endoflife.date) ---
+{
+  const { usarBaseExterna } = await import('../app/scanner.js');
+  const { falhasDoOsv, falhasDaNvd, ciclosDoEol } = await import('../app/atualizacao.js');
+  const osv = falhasDoOsv([
+    { id: 'GHSA-1', aliases: ['CVE-2099-0001'], summary: 'XSS in thing. More text.', database_specific: { severity: 'HIGH' },
+      affected: [{ package: { name: 'jquery', ecosystem: 'npm' }, ranges: [{ type: 'SEMVER', events: [{ introduced: '0' }, { fixed: '3.8.0' }, { introduced: '4.0.0' }, { last_affected: '4.0.1' }] }] },
+        { package: { name: 'jquery', ecosystem: 'NuGet' }, ranges: [{ type: 'ECOSYSTEM', events: [{ introduced: '0' }, { fixed: '9.0.0' }] }] }] },
+    { id: 'GHSA-2', aliases: [], summary: 'sem CVE', affected: [{ package: { name: 'jquery', ecosystem: 'npm' }, ranges: [{ type: 'SEMVER', events: [{ introduced: '0' }] }] }] },
+    { id: 'GHSA-3', aliases: ['CVE-2099-0003'], withdrawn: '2024-01-01', affected: [] },
+  ], 'jquery');
+  assert.deepEqual(osv, [['CVE-2099-0001', 'alta', [[null, '3.8.0'], ['4.0.0', '4.0.1', 'i']], 'XSS in thing. More text.']], 'OSV: faixas do npm, sem CVE e retirada ficam de fora');
+  const nvd = falhasDaNvd([
+    { cve: { id: 'CVE-2099-1000', vulnStatus: 'Analyzed', cisaExploitAdd: '2099-01-01', descriptions: [{ lang: 'en', value: 'Bad bug.' }], metrics: { cvssMetricV31: [{ cvssData: { baseSeverity: 'CRITICAL' } }] },
+      configurations: [{ nodes: [{ cpeMatch: [
+        { vulnerable: true, criteria: 'cpe:2.3:a:f5:nginx:*:*:*:*:*:*:*:*', versionStartIncluding: '1.20.0', versionEndIncluding: '1.29.9' },
+        { vulnerable: true, criteria: 'cpe:2.3:a:f5:nginx_plus:*:*:*:*:*:*:*:*', versionEndExcluding: '99' },
+        { vulnerable: true, criteria: 'cpe:2.3:a:f5:nginx:1.18.0:*:*:*:*:*:*:*' },
+        { vulnerable: true, criteria: 'cpe:2.3:a:f5:nginx:1.19.0:rc1:*:*:*:*:*:*' },
+        { vulnerable: true, criteria: 'cpe:2.3:a:f5:nginx:*:*:*:*:*:*:*:*' }] }] }] } },
+    { cve: { id: 'CVE-2099-1001', vulnStatus: 'Rejected', configurations: [] } },
+  ], ['f5:nginx']);
+  assert.deepEqual(nvd, [['CVE-2099-1000', 'crítica', [['1.20.0', '1.29.9', 'i'], ['1.18.0', '1.18.0', 'i']], 'Bad bug.', true]], 'NVD: só o produto certo, versão exata, sem rc nem "todas"');
+  assert.deepEqual(ciclosDoEol({ result: { releases: [{ name: '1.31', eolFrom: null, isEol: false }, { name: '1.20', eolFrom: '2022-05-24', isEol: true }, { name: '1.2', eolFrom: null, isEol: true }, { name: 'x' }] } }),
+    { '1.31': '9999-12-31', '1.20': '2022-05-24', '1.2': true }, 'endoflife: data, sem data e "acabou sem data"');
+
+  assert.ok(usarBaseExterna({ geradaEm: 'x', componentes: { nginx: { falhas: nvd, ciclos: { '1.31': '9999-12-31', '1.30': '9999-12-31', '1.24': '2024-04-23', '1.2': true } },
+    jquery: { falhas: [...osv, ['CVE-2020-11022', 'média', [[null, '3.5.0']], 'texto em inglês'], ['ruim', 'xyz', 'nada']] } } }));
+  const [ng] = componentesEm('server: nginx/1.24.0', 'cabecalho', '2026-12-08');
+  assert.ok(ng.falhas.some(f => f[0] === 'CVE-2099-1000' && f[4]) && ng.semSuporte?.ramo === '1.24' && ng.ramoBom === '1.30', 'base nova: CVE, fim de suporte e para onde ir');
+  assert.equal(ng.falhas[0][0], 'CVE-2099-1000', 'explorada na prática vem primeiro');
+  assert.equal(componentesEm('server: nginx/1.2.9', 'cabecalho', '2026-12-08')[0]?.semSuporte?.ate, null, 'fim de suporte sem data');
+  const [jq] = componentesEm('/js/jquery-3.4.1.min.js', 'url', '2026-12-08');
+  assert.equal(jq.falhas.find(f => f[0] === 'CVE-2020-11022')[3], 'XSS ao passar HTML para .html(), .append() e parecidos', 'falha já conhecida mantém o resumo em português');
+  assert.equal(jq.corrigida, '3.8.0', 'versão que corrige vem da base nova');
+  assert.deepEqual(componentesEm('/js/jquery-4.0.1.min.js', 'url', '2026-12-08')[0]?.falhas.map(f => f[0]), ['CVE-2099-0001'], 'último afetado conta (inclusive)');
+  assert.deepEqual(componentesEm('/js/jquery-4.0.2.min.js', 'url', '2026-12-08'), [], 'depois do último afetado: nada');
+  assert.ok(componentesEm('server: nginx/1.26.3', 'cabecalho', '2026-12-08').length === 1, 'versão em dia na lista embutida, com CVE na nova');
+  assert.ok(!usarBaseExterna({ lixo: 1 }) && componentesEm('server: nginx/1.26.3', 'cabecalho', '2026-12-08').length === 0, 'arquivo estragado: volta para a lista embutida');
+  console.log('ok: base de falhas baixada (OSV, NVD, fim de suporte)');
+}

@@ -284,21 +284,21 @@ const JWT_SEGREDOS = ['secret', 'password', '123456', 'changeme', 'key', 'jwt', 
 const DISTRO = 'Atenção: distribuições Linux (Red Hat, Ubuntu, Debian) corrigem falhas sem mudar o número da versão. Se o servidor usa o pacote da distribuição em dia, pode ser falso positivo: confira no gerenciador de pacotes.';
 const DISTRO_NO_CABECALHO = /ubuntu|debian|deb\d|red ?hat|rhel|centos|\bel\d|fedora|amazon|suse|alma|rocky|-fips/i;
 const COMPONENTES = {
-  jquery: { nome: 'jQuery', js: /(?:\/\*!?\s*|\*\s)jQuery (?:JavaScript Library )?v(\d+\.\d+\.\d+)/, url: /(?:^|[/@])jquery[-@/]v?(\d+\.\d+\.\d+)/i, falhas: [
+  jquery: { nome: 'jQuery', npm: 'jquery', eol: 'jquery', js: /(?:\/\*!?\s*|\*\s)jQuery (?:JavaScript Library )?v(\d+\.\d+\.\d+)/, url: /(?:^|[/@])jquery[-@/]v?(\d+\.\d+\.\d+)/i, falhas: [
     ['CVE-2020-11022', 'média', [[null, '3.5.0']], 'XSS ao passar HTML para .html(), .append() e parecidos'],
     ['CVE-2020-11023', 'média', [['1.0.3', '3.5.0']], 'XSS com elementos <option> nas funções que mexem no HTML'],
     ['CVE-2019-11358', 'média', [[null, '3.4.0']], 'poluição de protótipo em jQuery.extend'],
     ['CVE-2015-9251', 'média', [[null, '3.0.0']], 'XSS em Ajax para outro domínio sem dataType'],
     ['CVE-2012-6708', 'média', [[null, '1.9.0']], 'XSS no seletor $() com texto vindo da URL'],
   ] },
-  jqueryui: { nome: 'jQuery UI', js: /jQuery UI - v(\d+\.\d+\.\d+)/, url: /(?:^|[/@])jquery[-.]?ui[-@/]v?(\d+\.\d+\.\d+)|\/ui\/(\d+\.\d+\.\d+)\/jquery-ui/i, falhas: [
+  jqueryui: { nome: 'jQuery UI', npm: 'jquery-ui', js: /jQuery UI - v(\d+\.\d+\.\d+)/, url: /(?:^|[/@])jquery[-.]?ui[-@/]v?(\d+\.\d+\.\d+)|\/ui\/(\d+\.\d+\.\d+)\/jquery-ui/i, falhas: [
     ['CVE-2022-31160', 'média', [[null, '1.13.2']], 'XSS ao reiniciar o checkboxradio'],
     ['CVE-2021-41182', 'média', [[null, '1.13.0']], 'XSS na opção altField do calendário'],
     ['CVE-2021-41183', 'média', [[null, '1.13.0']], 'XSS nas opções de texto do calendário'],
     ['CVE-2021-41184', 'média', [[null, '1.13.0']], 'XSS na opção "of" do .position()'],
     ['CVE-2016-7103', 'média', [[null, '1.12.0']], 'XSS na opção closeText do diálogo'],
   ] },
-  bootstrap: { nome: 'Bootstrap', js: /Bootstrap v(\d+\.\d+\.\d+)/, url: /(?:^|[/@])(?:twitter-)?bootstrap[-@/]v?(\d+\.\d+\.\d+)/i, ciclos: { 3: '2019-07-24', 4: '2023-01-01' }, migrar: 'Atualizar para o Bootstrap 5.', falhas: [
+  bootstrap: { nome: 'Bootstrap', npm: 'bootstrap', eol: 'bootstrap', js: /Bootstrap v(\d+\.\d+\.\d+)/, url: /(?:^|[/@])(?:twitter-)?bootstrap[-@/]v?(\d+\.\d+\.\d+)/i, ciclos: { 3: '2019-07-24', 4: '2023-01-01' }, migrar: 'Atualizar para o Bootstrap 5.', falhas: [
     ['CVE-2019-8331', 'média', [[null, '3.4.1'], ['4.0.0', '4.3.1']], 'XSS no data-template do tooltip e do popover'],
     ['CVE-2018-14040', 'média', [[null, '3.4.0'], ['4.0.0', '4.1.2']], 'XSS no data-parent do collapse'],
     ['CVE-2018-14041', 'média', [[null, '3.4.0'], ['4.0.0', '4.1.2']], 'XSS no data-target do scrollspy'],
@@ -306,32 +306,32 @@ const COMPONENTES = {
     ['CVE-2024-6484', 'média', [['2.0.0', '4.0.0']], 'XSS no carrossel (sem correção na versão 3)'],
     ['CVE-2024-6531', 'média', [['4.0.0', '5.0.0']], 'XSS no carrossel (sem correção na versão 4)'],
   ] },
-  angularjs: { nome: 'AngularJS', js: /AngularJS v(1\.\d+\.\d+)/, url: /(?:^|[/@])(?:angularjs|angular\.js|angular)[-@/]v?(1\.\d+\.\d+)/i, ciclos: { 1: '2021-12-31' },
+  angularjs: { nome: 'AngularJS', npm: 'angular', eol: 'angularjs', js: /AngularJS v(1\.\d+\.\d+)/, url: /(?:^|[/@])(?:angularjs|angular\.js|angular)[-@/]v?(1\.\d+\.\d+)/i, ciclos: { 1: '2021-12-31' },
     migrar: 'Migrar para o Angular atual ou outro framework mantido.', falhas: [
     ['CVE-2019-10768', 'alta', [[null, '1.7.9']], 'poluição de protótipo em angular.merge'],
     ['CVE-2020-7676', 'média', [[null, '1.8.0']], 'XSS por falha na limpeza de <option> dentro de <select>'],
   ] },
-  lodash: { nome: 'Lodash', js: /@license[\s*]*Lodash[^]{0,30000}?['"](4\.\d+\.\d+)['"]/, url: /(?:^|[/@])lodash(?:\.js)?[-@/]v?(\d+\.\d+\.\d+)/i, falhas: [
+  lodash: { nome: 'Lodash', npm: 'lodash', js: /@license[\s*]*Lodash[^]{0,30000}?['"](4\.\d+\.\d+)['"]/, url: /(?:^|[/@])lodash(?:\.js)?[-@/]v?(\d+\.\d+\.\d+)/i, falhas: [
     ['CVE-2019-10744', 'crítica', [[null, '4.17.12']], 'poluição de protótipo em defaultsDeep'],
     ['CVE-2020-8203', 'alta', [[null, '4.17.20']], 'poluição de protótipo em zipObjectDeep'],
     ['CVE-2021-23337', 'alta', [[null, '4.17.21']], 'injeção de comando na função template'],
   ] },
-  handlebars: { nome: 'Handlebars', js: /handlebars v(\d+\.\d+\.\d+)/i, url: /(?:^|[/@])handlebars(?:\.js)?[-@/]v?(\d+\.\d+\.\d+)/i, falhas: [
+  handlebars: { nome: 'Handlebars', npm: 'handlebars', js: /handlebars v(\d+\.\d+\.\d+)/i, url: /(?:^|[/@])handlebars(?:\.js)?[-@/]v?(\d+\.\d+\.\d+)/i, falhas: [
     ['CVE-2021-23369', 'crítica', [[null, '4.7.7']], 'execução de código ao compilar template não confiável'],
     ['CVE-2021-23383', 'crítica', [[null, '4.7.7']], 'poluição de protótipo com a opção compat'],
     ['CVE-2019-19919', 'crítica', [[null, '4.3.0']], 'poluição de protótipo que leva a execução de código'],
   ] },
-  dompurify: { nome: 'DOMPurify', js: /DOMPurify (\d+\.\d+\.\d+)/, url: /(?:^|[/@])dompurify[-@/]v?(\d+\.\d+\.\d+)/i, falhas: [
+  dompurify: { nome: 'DOMPurify', npm: 'dompurify', js: /DOMPurify (\d+\.\d+\.\d+)/, url: /(?:^|[/@])dompurify[-@/]v?(\d+\.\d+\.\d+)/i, falhas: [
     ['CVE-2024-45801', 'alta', [[null, '2.5.4'], ['3.0.0', '3.1.3']], 'a limpeza pode ser burlada com HTML muito aninhado (XSS)'],
     ['CVE-2025-26791', 'média', [[null, '3.2.4']], 'burla da limpeza com SAFE_FOR_TEMPLATES (XSS)'],
     ['CVE-2020-26870', 'média', [[null, '2.0.17']], 'burla da limpeza por mutação do HTML (XSS)'],
   ] },
-  moment: { nome: 'Moment.js', js: /moment\.js[^]{0,40}?version\s*:\s*(\d+\.\d+\.\d+)/i, url: /(?:^|[/@])moment(?:\.js)?[-@/]v?(\d+\.\d+\.\d+)/i, falhas: [
+  moment: { nome: 'Moment.js', npm: 'moment', js: /moment\.js[^]{0,40}?version\s*:\s*(\d+\.\d+\.\d+)/i, url: /(?:^|[/@])moment(?:\.js)?[-@/]v?(\d+\.\d+\.\d+)/i, falhas: [
     ['CVE-2022-31129', 'alta', [['2.18.0', '2.29.4']], 'texto de data longo trava a página (ReDoS)'],
   ] },
-  vue: { nome: 'Vue', js: /Vue\.js v(\d+\.\d+\.\d+)/, url: /(?:^|[/@])vue[-@/]v?(\d+\.\d+\.\d+)/i, ciclos: { 2: '2023-12-31' }, migrar: 'Migrar para o Vue 3.', falhas: [] },
+  vue: { nome: 'Vue', npm: 'vue', eol: 'vue', js: /Vue\.js v(\d+\.\d+\.\d+)/, url: /(?:^|[/@])vue[-@/]v?(\d+\.\d+\.\d+)/i, ciclos: { 2: '2023-12-31' }, migrar: 'Migrar para o Vue 3.', falhas: [] },
 
-  apache: { nome: 'Apache', servidor: true, cabecalho: /\bApache\/(\d+\.\d+\.\d+)/, ciclos: { '2.2': '2017-12-31' }, migrar: 'Atualizar para o Apache 2.4 mais recente.', falhas: [
+  apache: { nome: 'Apache', servidor: true, cpe: ['apache:http_server'], eol: 'apache-http-server', cabecalho: /\bApache\/(\d+\.\d+\.\d+)/, ciclos: { '2.2': '2017-12-31' }, migrar: 'Atualizar para o Apache 2.4 mais recente.', falhas: [
     ['CVE-2021-41773', 'crítica', [['2.4.49', '2.4.50']], 'leitura de arquivos e execução de comandos por ../ (explorada na prática)'],
     ['CVE-2021-42013', 'crítica', [['2.4.49', '2.4.51']], 'path traversal com execução de comandos (correção incompleta da anterior)'],
     ['CVE-2024-38475', 'crítica', [['2.4.0', '2.4.60']], 'mod_rewrite permite ler arquivos ou executar código'],
@@ -340,24 +340,24 @@ const COMPONENTES = {
     ['CVE-2023-25690', 'crítica', [['2.4.0', '2.4.56']], 'request smuggling no mod_proxy'],
     ['CVE-2021-44790', 'crítica', [['2.4.0', '2.4.52']], 'estouro de memória no mod_lua'],
   ] },
-  nginx: { nome: 'nginx', servidor: true, cabecalho: /\bnginx\/(\d+\.\d+\.\d+)/, falhas: [
+  nginx: { nome: 'nginx', servidor: true, semSuporteSev: 'média', cpe: ['f5:nginx', 'nginx:nginx'], eol: 'nginx', cabecalho: /\bnginx\/(\d+\.\d+\.\d+)/, falhas: [
     ['CVE-2025-23419', 'média', [['1.11.4', '1.26.3'], ['1.27.0', '1.27.4']], 'reaproveitar a sessão TLS permite pular a exigência de certificado do cliente'],
     ['CVE-2024-7347', 'média', [['1.5.13', '1.26.2'], ['1.27.0', '1.27.1']], 'arquivo MP4 malicioso derruba o processo (só com o módulo mp4)'],
     ['CVE-2021-23017', 'alta', [['0.6.18', '1.20.1']], 'falha no resolver de DNS (só se a diretiva resolver estiver em uso)'],
     ['CVE-2019-9511', 'alta', [['1.9.5', '1.16.1'], ['1.17.0', '1.17.3']], 'HTTP/2 pode ser derrubado com poucas requisições'],
   ] },
-  php: { nome: 'PHP', servidor: true, cabecalho: /\bPHP\/(\d+\.\d+\.\d+)/, ciclos: { '7.4': '2022-11-28', '8.0': '2023-11-26', '8.1': '2025-12-31', '8.2': '2026-12-31', '8.3': '2027-12-31', '8.4': '2028-12-31', '8.5': '2029-12-31' }, falhas: [
+  php: { nome: 'PHP', servidor: true, cpe: ['php:php'], eol: 'php', cabecalho: /\bPHP\/(\d+\.\d+\.\d+)/, ciclos: { '7.4': '2022-11-28', '8.0': '2023-11-26', '8.1': '2025-12-31', '8.2': '2026-12-31', '8.3': '2027-12-31', '8.4': '2028-12-31', '8.5': '2029-12-31' }, falhas: [
     ['CVE-2024-4577', 'crítica', [[null, '8.1.29'], ['8.2.0', '8.2.20'], ['8.3.0', '8.3.8']], 'execução de código no PHP-CGI em Windows (explorada na prática)'],
     ['CVE-2024-8926', 'alta', [['8.1.0', '8.1.30'], ['8.2.0', '8.2.24'], ['8.3.0', '8.3.12']], 'burla da correção do CVE-2024-4577 no PHP-CGI em Windows'],
     ['CVE-2019-11043', 'crítica', [['7.1.0', '7.1.33'], ['7.2.0', '7.2.24'], ['7.3.0', '7.3.11']], 'execução de código com nginx + PHP-FPM'],
     ['CVE-2012-1823', 'crítica', [[null, '5.3.12'], ['5.4.0', '5.4.2']], 'execução de código pelo PHP-CGI'],
   ] },
-  openssl: { nome: 'OpenSSL', servidor: true, semSuporteSev: 'média', cabecalho: /\bOpenSSL\/(\d+\.\d+\.\d+[a-z]?)/, ciclos: { '1.0': '2019-12-31', '1.1': '2023-09-11', '3.0': '2026-09-07', '3.1': '2025-03-14', '3.2': '2025-11-23', '3.3': '2026-04-09', '3.4': '2026-10-22', '3.5': '2030-04-08' }, falhas: [
+  openssl: { nome: 'OpenSSL', servidor: true, cpe: ['openssl:openssl'], eol: 'openssl', semSuporteSev: 'média', cabecalho: /\bOpenSSL\/(\d+\.\d+\.\d+[a-z]?)/, ciclos: { '1.0': '2019-12-31', '1.1': '2023-09-11', '3.0': '2026-09-07', '3.1': '2025-03-14', '3.2': '2025-11-23', '3.3': '2026-04-09', '3.4': '2026-10-22', '3.5': '2030-04-08' }, falhas: [
     ['CVE-2014-0160', 'alta', [['1.0.1', '1.0.1g']], 'Heartbleed: vaza memória do servidor, inclusive senhas e a chave do certificado'],
     ['CVE-2022-3602', 'alta', [['3.0.0', '3.0.7']], 'estouro de memória ao validar certificado'],
     ['CVE-2025-9230', 'média', [['3.0.0', '3.0.18'], ['3.2.0', '3.2.6'], ['3.3.0', '3.3.5'], ['3.4.0', '3.4.3'], ['3.5.0', '3.5.4']], 'leitura e escrita fora da memória ao decifrar mensagens CMS com senha'],
   ] },
-  iis: { nome: 'IIS', servidor: true, cabecalho: /\bMicrosoft-IIS\/(\d+\.\d+)/, ciclos: { '6.0': '2015-07-14', '7.0': '2020-01-14', '7.5': '2020-01-14', '8.0': '2023-10-10', '8.5': '2023-10-10' },
+  iis: { nome: 'IIS', servidor: true, cpe: ['microsoft:internet_information_services'], cabecalho: /\bMicrosoft-IIS\/(\d+\.\d+)/, ciclos: { '6.0': '2015-07-14', '7.0': '2020-01-14', '7.5': '2020-01-14', '8.0': '2023-10-10', '8.5': '2023-10-10' },
     migrar: 'Migrar para um Windows Server com suporte (IIS 10).', falhas: [
     ['CVE-2017-7269', 'crítica', [['6.0', '7.0']], 'estouro de memória no WebDAV, executa código (explorada na prática)'],
   ] },
@@ -365,52 +365,105 @@ const COMPONENTES = {
 // "1.0.1f" -> [1, 0, 1, 6]: a letra do OpenSSL vira a 4ª parte.
 const partesVersao = v => { const m = /^(\d+)(?:\.(\d+))?(?:\.(\d+))?([a-z]?)/i.exec(v || ''); return m && [+m[1], +(m[2] || 0), +(m[3] || 0), m[4] ? m[4].toLowerCase().charCodeAt(0) - 96 : 0]; };
 const compararVersao = (a, b) => { for (let i = 0; i < 4; i++) if (a[i] !== b[i]) return a[i] - b[i]; return 0; };
-const naFaixa = (v, [de, ate]) => (!de || compararVersao(v, partesVersao(de)) >= 0) && compararVersao(v, partesVersao(ate)) < 0;
+// Faixa: [desde, até, marcas]. desde null = qualquer; até null = sem versão corrigida; marca "i" = até inclusive, "x" = desde exclusive.
+const naFaixa = (v, [de, ate, m = '']) => {
+  if (de) { const c = compararVersao(v, partesVersao(de)); if (m.includes('x') ? c <= 0 : c < 0) return false; }
+  if (ate == null) return true;
+  const c = compararVersao(v, partesVersao(ate)); return m.includes('i') ? c <= 0 : c < 0;
+};
+const corrigidaEm = fx => fx && fx[1] && !(fx[2] || '').includes('i') ? fx[1] : null;
 const NIVEL_SEV = { crítica: 4, alta: 3, média: 2, baixa: 1, info: 0 };
+
+// ----- Base baixada da internet (atualizada todo dia pelo servidor) -----
+// Junta a base embutida acima com a baixada: OSV (bibliotecas npm), NVD (servidores) e endoflife.date (fim de suporte).
+// As falhas embutidas mantêm o resumo em português; as novas entram com o resumo da fonte.
+export const FONTES_COMPONENTES = Object.fromEntries(Object.entries(COMPONENTES).map(([k, c]) => [k, { nome: c.nome, npm: c.npm, cpe: c.cpe, eol: c.eol }]));
+export const VERSAO_OK = /^\d+(?:\.\d+){0,3}[a-z]?$/i;
+const DATA_OK = /^\d{4}-\d{2}-\d{2}$/;
+let BASE = null;
+// Confere tudo o que vem do arquivo: um arquivo estragado não pode derrubar a varredura.
+export function usarBaseExterna(base) {
+  BASE = null;
+  if (!base || typeof base !== 'object' || !base.componentes || typeof base.componentes !== 'object') return false;
+  const comps = {};
+  for (const chave of Object.keys(COMPONENTES)) {
+    const b = base.componentes[chave]; if (!b || typeof b !== 'object') continue;
+    const falhas = (Array.isArray(b.falhas) ? b.falhas : []).filter(f => Array.isArray(f) && typeof f[0] === 'string' && f[0].length < 40 && f[1] in NIVEL_SEV && Array.isArray(f[2]) && f[2].length
+      && f[2].every(fx => Array.isArray(fx) && (fx[0] == null || VERSAO_OK.test(fx[0])) && (fx[1] == null || VERSAO_OK.test(fx[1])) && (fx[2] == null || /^[ix]{0,2}$/.test(fx[2]))))
+      .map(f => [f[0], f[1], f[2], String(f[3] || '').slice(0, 300), !!f[4]]);
+    const ciclos = {};
+    for (const [r, ate] of Object.entries(b.ciclos && typeof b.ciclos === 'object' ? b.ciclos : {})) if (/^\d+(?:\.\d+){0,2}$/.test(r) && (ate === true || DATA_OK.test(ate))) ciclos[r] = ate;
+    comps[chave] = { falhas, ciclos: Object.keys(ciclos).length ? ciclos : null };
+  }
+  BASE = { geradaEm: base.geradaEm, componentes: comps };
+  return true;
+}
+function componenteEfetivo(chave, comp) {
+  const ext = BASE?.componentes[chave]; if (!ext) return comp;
+  const minhas = new Set(comp.falhas.map(f => f[0]));
+  const exploradas = new Set(ext.falhas.filter(f => f[4]).map(f => f[0]));
+  return { ...comp, ciclos: ext.ciclos || comp.ciclos,
+    falhas: [...comp.falhas.map(f => exploradas.has(f[0]) ? [...f.slice(0, 4), true] : f), ...ext.falhas.filter(f => !minhas.has(f[0]))] };
+}
 // Ramo da versão nos ciclos de suporte: { ramo, ate } se sem suporte hoje; null se tem suporte ou o ramo é desconhecido e mais novo.
+// ate === true: o suporte acabou, mas a data não é conhecida.
 function suporteDe(comp, v, hoje) {
   if (!comp.ciclos) return null;
   const ramos = Object.entries(comp.ciclos).map(([r, ate]) => ({ r, ate, p: r.split('.').map(Number) }));
-  const meu = ramos.find(x => x.p.every((n, i) => v[i] === n));
-  if (meu) return meu.ate < hoje ? { ramo: meu.r, ate: meu.ate } : null;
+  const meu = ramos.filter(x => x.p.every((n, i) => v[i] === n)).sort((a, b) => b.p.length - a.p.length)[0]; // o mais específico (1.1.1 antes de 1.1)
+  if (meu) return meu.ate === true || meu.ate < hoje ? { ramo: meu.r, ate: meu.ate === true ? null : meu.ate } : null;
   const maisVelho = ramos.reduce((a, b) => compararVersao(partesVersao(a.r), partesVersao(b.r)) <= 0 ? a : b);
   return compararVersao(v, partesVersao(maisVelho.r)) < 0 ? { ramo: v.slice(0, maisVelho.p.length).join('.'), ate: null } : null;
 }
 // Procura componentes no texto (conteúdo de .js, endereço ou cabeçalhos) e devolve os que têm falha conhecida ou estão sem suporte.
 export function componentesEm(texto, onde, hoje = new Date().toISOString().slice(0, 10)) {
   const achados = [];
-  for (const [chave, comp] of Object.entries(COMPONENTES)) {
-    const m = comp[onde] && comp[onde].exec(texto || '');
+  for (const [chave, embutido] of Object.entries(COMPONENTES)) {
+    const m = embutido[onde] && embutido[onde].exec(texto || '');
     const versao = m && m.slice(1).find(Boolean); const v = partesVersao(versao);
     if (!v) continue;
-    const falhas = comp.falhas.filter(f => f[2].some(fx => naFaixa(v, fx))).sort((a, b) => NIVEL_SEV[b[1]] - NIVEL_SEV[a[1]]);
+    const comp = componenteEfetivo(chave, embutido);
+    // Ordem: exploradas na prática, depois as mais graves, depois as mais novas.
+    const anoDe = id => +(/-(\d{4})-/.exec(id)?.[1] || 0);
+    const falhas = comp.falhas.filter(f => f[2].some(fx => naFaixa(v, fx)))
+      .sort((a, b) => !!b[4] - !!a[4] || NIVEL_SEV[b[1]] - NIVEL_SEV[a[1]] || anoDe(b[0]) - anoDe(a[0]));
     const semSuporte = suporteDe(comp, v, hoje);
     if (!falhas.length && !semSuporte) continue;
     // Para onde atualizar: ramo ainda com suporte por pelo menos 6 meses; senão, a maior versão corrigida.
     const folga = new Date(Date.parse(hoje) + 180 * 864e5).toISOString().slice(0, 10);
-    const ramoBom = comp.ciclos && Object.entries(comp.ciclos).filter(([, ate]) => ate > folga).sort((a, b) => compararVersao(partesVersao(a[0]), partesVersao(b[0])))[0]?.[0];
-    const corrigida = falhas.map(f => f[2].find(fx => naFaixa(v, fx))[1]).sort((a, b) => compararVersao(partesVersao(b), partesVersao(a)))[0];
+    const ramoBom = comp.ciclos && Object.entries(comp.ciclos).filter(([, ate]) => typeof ate === 'string' && ate > folga).sort((a, b) => compararVersao(partesVersao(a[0]), partesVersao(b[0])))[0]?.[0];
+    const fixas = falhas.map(f => corrigidaEm(f[2].find(fx => naFaixa(v, fx))));
+    // Se alguma falha não tem versão corrigida conhecida, o número vira só um mínimo: o caminho é a versão mais nova do ramo.
+    const semCorrecao = fixas.includes(null);
+    const corrigida = fixas.filter(Boolean).sort((a, b) => compararVersao(partesVersao(b), partesVersao(a)))[0] || null;
     let sev = [...falhas.map(f => f[1]), ...(semSuporte ? [comp.semSuporteSev || (comp.servidor ? 'alta' : 'média')] : [])].sort((a, b) => NIVEL_SEV[b] - NIVEL_SEV[a])[0];
     // Pacote de distribuição (Ubuntu, Debian, Red Hat...): recebe correções sem mudar o número; não dá para afirmar que está vulnerável.
     const distro = comp.servidor && DISTRO_NO_CABECALHO.test(texto);
     if (distro && NIVEL_SEV[sev] > NIVEL_SEV['média']) sev = 'média';
-    achados.push({ chave, comp, versao, falhas, semSuporte, sev, ramoBom, corrigida, distro });
+    achados.push({ chave, comp, versao, falhas, semSuporte, sev, ramoBom, corrigida, semCorrecao, distro });
   }
   return achados;
 }
-function infoComponente({ comp, versao, falhas, semSuporte, sev, ramoBom, corrigida, distro }) {
+function infoComponente({ comp, versao, falhas, semSuporte, sev, ramoBom, corrigida, semCorrecao, distro }) {
   const n = falhas.length;
   const risco = (distro ? `O cabeçalho indica o ${comp.nome} ${versao} empacotado por uma distribuição Linux, que costuma corrigir as falhas sem mudar o número da versão. Por isso a gravidade foi limitada a média: confirme se os pacotes do servidor estão atualizados. ` : '') + (n ? `O sistema usa ${comp.nome} ${versao}, que tem ${n === 1 ? 'uma falha de segurança publicada' : `${n} falhas de segurança publicadas`} (CVE). Quem ataca procura justamente essas versões, porque o caminho para explorar já é conhecido.`
     : `O sistema usa ${comp.nome} ${versao}, que não recebe mais correções de segurança. Qualquer falha descoberta daqui em diante fica aberta para sempre.`)
     + (comp.servidor && !distro ? ' ' + DISTRO : '');
+  const exploradas = falhas.filter(f => f[4]).length;
   const correcao = semSuporte ? (ramoBom ? `Atualizar o ${comp.nome} para uma versão com suporte (${ramoBom} ou mais nova).` : comp.migrar || (corrigida ? `Atualizar o ${comp.nome} para a versão ${corrigida} ou mais nova.` : `Atualizar o ${comp.nome} para a versão mais nova.`))
-    : `Atualizar o ${comp.nome} para a versão ${corrigida} ou mais nova.`;
-  return { sev, titulo: n ? `${comp.nome} ${versao} com falha${n > 1 ? 's' : ''} conhecida${n > 1 ? 's' : ''}` : `${comp.nome} ${versao} sem suporte`, risco, correcao, tags: 'cve,outdated',
-    cves: falhas.map(([id, s, , resumo]) => ({ id, sev: s, resumo })), cwes: [1395] };
+    : !corrigida ? `Atualizar o ${comp.nome} para a versão mais nova.`
+    : semCorrecao ? `Atualizar o ${comp.nome} para a versão mais nova do ramo (no mínimo ${corrigida}).` : `Atualizar o ${comp.nome} para a versão ${corrigida} ou mais nova.`;
+  return { sev, titulo: n ? `${comp.nome} ${versao} com falha${n > 1 ? 's' : ''} conhecida${n > 1 ? 's' : ''}` : `${comp.nome} ${versao} sem suporte`,
+    risco: risco + (exploradas ? ` ${exploradas === 1 ? 'Uma delas já foi usada' : `${exploradas} delas já foram usadas`} em ataques reais (lista do governo americano, CISA).` : ''), correcao, tags: 'cve,outdated',
+    cves: falhas.slice(0, MAX_CVES).map(([id, s, , resumo, kev]) => ({ id, sev: s, resumo: resumoCve(resumo, kev) })), cwes: [1395] };
 }
+// Versão antiga de PHP ou Apache pode ter centenas de CVEs: o relatório mostra as mais importantes.
+const MAX_CVES = 15;
+const resumoCve = (resumo, kev) => kev && !/explorada/i.test(resumo) ? `${resumo} (explorada na prática)` : resumo;
 function evidenciaComponente({ comp, falhas, semSuporte }, visto) {
   return [`Visto em: ${visto}`,
-    ...falhas.map(([cve, sev, faixas, resumo]) => `${cve} (${sev}): ${resumo}`),
+    ...falhas.slice(0, MAX_CVES).map(([cve, sev, , resumo, kev]) => `${cve} (${sev}): ${resumoCve(resumo, kev)}`),
+    ...(falhas.length > MAX_CVES ? [`… e mais ${falhas.length - MAX_CVES} falhas publicadas para esta versão.`] : []),
     ...(semSuporte ? [`Sem suporte${semSuporte.ate ? ' desde ' + semSuporte.ate.split('-').reverse().join('/') : ''} (${comp.nome} ${semSuporte.ramo})`] : [])].join('\n');
 }
 // Segredos específicos de código front-end, além dos SEGREDOS gerais.
