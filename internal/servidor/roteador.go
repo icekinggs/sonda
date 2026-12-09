@@ -20,6 +20,12 @@ var rotasRegistradas []Rota
 
 func registrar(r ...Rota) { rotasRegistradas = append(rotasRegistradas, r...) }
 
+// antesDoPorteiro: rotas que valem antes da conferência de página só de administrador
+// (como a exigência de duas etapas, que leva qualquer pessoa para a tela de ligar).
+var antesDoPorteiro []Rota
+
+func registrarAntes(r ...Rota) { antesDoPorteiro = append(antesDoPorteiro, r...) }
+
 // registrarPublica: rota atendida antes do login.
 func registrarPublica(r ...RotaPublica) { rotasPublicas = append(rotasPublicas, r...) }
 
@@ -109,6 +115,11 @@ func (s *Servidor) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 	if u.TrocarSenha {
 		s.Ir(w, "/conta")
 		return
+	}
+	for _, r := range antesDoPorteiro {
+		if r(s, w, p) {
+			return
+		}
 	}
 	for _, a := range soAdmin {
 		if (caminho == a || strings.HasPrefix(caminho, a+"/")) && u.Papel != "admin" {

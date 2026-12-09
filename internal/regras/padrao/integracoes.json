@@ -1,0 +1,63 @@
+{
+ "versao": 1,
+ "comentario": "Formatos dos serviços externos de avisos (Teams, Slack, Telegram) e de chamados (Jira, GLPI, Azure DevOps). O código só monta os pedidos; caminhos, domínios aceitos e formatos de identificadores vêm daqui. Nos caminhos, {nome} é trocado pelo valor já codificado para URL.",
+ "avisos": {
+  "teams": {
+   "hostsAceitos": [".logic.azure.com", ".powerplatform.com", ".powerautomate.com", ".webhook.office.com"],
+   "esquemaCartao": "http://adaptivecards.io/schemas/adaptive-card.json",
+   "versaoCartao": "1.4",
+   "tipoAnexo": "application/vnd.microsoft.card.adaptive"
+  },
+  "slack": {
+   "host": "hooks.slack.com",
+   "caminho": "^/services/[A-Za-z0-9/_-]+$",
+   "maxTexto": 3800,
+   "errosWebhookApagado": "no_service|invalid_token|channel_not_found"
+  },
+  "telegram": {
+   "envio": "/bot{token}/sendMessage",
+   "token": "^\\d{5,15}:[A-Za-z0-9_-]{30,60}$",
+   "chat": ["^-?\\d{1,20}$", "^@[A-Za-z0-9_]{5,32}$"],
+   "maxTexto": 4000
+  }
+ },
+ "chamados": {
+  "jira": {
+   "nome": "Jira",
+   "itemPadrao": "Bug",
+   "projeto": "^[A-Z][A-Z0-9_]{0,49}$",
+   "testar": "/rest/api/2/project/{projeto}",
+   "criar": "/rest/api/2/issue",
+   "link": "/browse/{chave}",
+   "comentar": "/rest/api/2/issue/{chave}/comment",
+   "etiqueta": "sonda"
+  },
+  "glpi": {
+   "nome": "GLPI",
+   "fimEndereco": "/apirest.php",
+   "iniciarSessao": "/initSession",
+   "encerrarSessao": "/killSession",
+   "criar": "/Ticket",
+   "link": "/front/ticket.form.php?id={id}",
+   "comentar": "/Ticket/{id}/ITILFollowup",
+   "urgencia": { "crítica": 5, "alta": 4, "média": 3, "baixa": 2, "info": 1 },
+   "urgenciaPadrao": 3
+  },
+  "azure": {
+   "nome": "Azure DevOps",
+   "itemPadrao": "Bug",
+   "projeto": "^[^/\\\\:?#%*|\"<>.]{1,64}$",
+   "testar": "/_apis/projects/{projeto}?api-version=7.0",
+   "criar": "/{projeto}/_apis/wit/workitems/%24{tipo}?api-version=7.0",
+   "link": "/{projeto}/_workitems/edit/{id}",
+   "comentar": "/{projeto}/_apis/wit/workItems/{id}/comments?api-version=7.0-preview.3",
+   "tipoCorpoCriar": "application/json-patch+json",
+   "campoTitulo": "System.Title",
+   "campoTexto": "System.Description",
+   "campoTextoBug": "Microsoft.VSTS.TCM.ReproSteps",
+   "campoEtiquetas": "System.Tags",
+   "etiqueta": "Sonda"
+  }
+ },
+ "tipoItem": "^[\\p{L}\\p{N} _-]{1,40}$"
+}

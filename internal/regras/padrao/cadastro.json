@@ -1,0 +1,12 @@
+{
+ "versao": 1,
+ "comentario": "Regras usadas no cadastro de sistemas e no login pela conta da empresa.",
+ "segundoNivel": {
+  "comentario": "Rótulos que, junto de um código de país com 2 letras, formam o sufixo do domínio (empresa.com.br): o domínio sugerido na descoberta fica com 3 partes.",
+  "rotulos": ["com", "gov", "org", "net", "edu", "mil", "art", "jus", "leg", "mp", "coop"]
+ },
+ "tenantsMicrosoftAbertos": {
+  "comentario": "Locatários da Microsoft que deixam entrar qualquer conta: recusados na configuração do login pela conta da empresa.",
+  "nomes": ["common", "organizations", "consumers"]
+ }
+}

@@ -301,7 +301,19 @@ type Avisos struct {
 	Webhook      *CanalAviso             `json:"webhook,omitempty"`
 	Desde        string                  `json:"desde,omitempty"`
 	Estado       map[string]*EstadoCanal `json:"estado,omitempty"`
-	Resto        Resto                   `json:"-"`
+	// Controle dos avisos periódicos: último resumo semanal das atrasadas, último resumo executivo do mês,
+	// dia (AAAA-MM-DD) da última conferência dos certificados e a faixa já avisada de cada certificado.
+	UltimoResumo          string                  `json:"ultimoResumo,omitempty"`
+	UltimoExecutivo       string                  `json:"ultimoExecutivo,omitempty"`
+	UltimaConferenciaCert string                  `json:"ultimaConferenciaCert,omitempty"`
+	CertAvisados          map[string]*CertAvisado `json:"certAvisados,omitempty"`
+	Resto                 Resto                   `json:"-"`
+}
+
+// CertAvisado: a faixa de dias (30, 15, 7, 1, 0) já avisada para um certificado e a validade dele (ISO).
+type CertAvisado struct {
+	Faixa int    `json:"faixa"`
+	Vence string `json:"vence"`
 }
 
 type AutoChamados struct {

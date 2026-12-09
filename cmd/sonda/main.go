@@ -22,6 +22,10 @@ import (
 )
 
 func main() {
+	if !ehServidor() {
+		inicializar()
+		return
+	}
 	dir := banco.PastaDados(os.Args[1:])
 	d, err := banco.Abrir(dir)
 	if err != nil {
@@ -33,6 +37,7 @@ func main() {
 	}
 	codigo := make(chan int, 1)
 	s.Sair = func(c int) { codigo <- c }
+	vigiarPai(func() { codigo <- 0 })
 
 	var tlsCfg *tls.Config
 	if h := d.Config.HTTPS; h != nil {
@@ -52,7 +57,13 @@ func main() {
 	}
 	ln, err := net.Listen("tcp", srv.Addr)
 	if err != nil {
-		sair(1, "Não consegui abrir a porta %d: %v", d.Config.Porta, err)
+		voltarPorta(d, err)
+	}
+	if d.Config.PortaAnterior != 0 { // subiu: a troca de porta está confirmada
+		d.Mu.Lock()
+		d.Config.PortaAnterior = 0
+		d.Mu.Unlock()
+		d.SalvarConfig()
 	}
 	ln = servidor.FiltroCloudflare(ln, d)
 	go func() {
@@ -130,4 +141,41 @@ func certificado(dir string, h *banco.HTTPSConfig) (tls.Certificate, error) {
 func sair(codigo int, formato string, args ...any) {
 	fmt.Fprintf(os.Stderr, formato+"\n", args...)
 	os.Exit(codigo)
+}
+
+// voltarPorta: porta nova que não abre (ocupada ou sem permissão) volta sozinha para a anterior,
+// para ninguém ficar sem acesso. A tela de endereço mostra o que houve (porta-falhou.json).
+func voltarPorta(d *banco.Dados, err error) {
+	codigo := ""
+	switch {
+	case portaOcupada(err):
+		codigo = "EADDRINUSE"
+	case portaSemPermissao(err):
+		codigo = "EACCES"
+	}
+	if codigo == "" || d.Config.PortaAnterior == 0 {
+		sair(1, "Não consegui abrir a porta %d: %v", d.Config.Porta, err)
+	}
+	fmt.Fprintf(os.Stderr, "Não consegui abrir a porta %d (%s). Voltando para a %d.\n", d.Config.Porta, codigo, d.Config.PortaAnterior)
+	b, _ := banco.JSONCompacto(map[string]any{"porta": d.Config.Porta, "erro": codigo, "em": banco.AgoraISO()})
+	banco.GravarBytes(filepath.Join(d.Dir, "porta-falhou.json"), b, 0o600)
+	d.Mu.Lock()
+	d.Config.Porta, d.Config.PortaAnterior = d.Config.PortaAnterior, 0
+	d.Mu.Unlock()
+	d.SalvarConfig()
+	os.Exit(servidor.Reiniciar)
+}
+
+func portaOcupada(err error) bool {
+	return errors.Is(err, syscall.EADDRINUSE) || codigoWindows(err, 10048)
+}
+
+func portaSemPermissao(err error) bool {
+	return errors.Is(err, syscall.EACCES) || errors.Is(err, os.ErrPermission) || codigoWindows(err, 10013)
+}
+
+// codigoWindows: erros de socket do Windows (WSAEADDRINUSE = 10048, WSAEACCES = 10013).
+func codigoWindows(err error, n uintptr) bool {
+	var e syscall.Errno
+	return errors.As(err, &e) && uintptr(e) == n
 }
