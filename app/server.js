@@ -546,6 +546,8 @@ async function rotear(req, res) {
     return ir(res, '/login?ok=instalado');
   }
 
+  // Quem já está logado e volta para a entrada (botão voltar do navegador ou do mouse) segue direto para a visão geral.
+  if ((caminho === '/login' || caminho === '/login/codigo') && req.method !== 'POST' && sessaoDe(req)) return ir(res, '/');
   if (caminho === '/login') {
     if (req.method !== 'POST') return responder(res, 200, P.telaLogin({ aviso: AVISOS[url.searchParams.get('ok')] }));
     const f = await lerForm(req);

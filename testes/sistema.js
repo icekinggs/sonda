@@ -441,6 +441,7 @@ try {
   assert.ok(await rodape(SHA_BOM), 'reiniciou já na versão nova');
   assert.ok(existsSync(join(dados, 'versoes', SHA_BOM, 'server.js')), 'versão nova fica na pasta de dados');
   const entrar = async () => { await admin('/login', { login: 'admin', senha: inst.senha }); csrf = await admin.csrf(); };
+  assert.equal((await admin('/login')).local, '/', 'logado e voltando para a entrada, vai direto para a visão geral');
   // Sessão sobrevive à atualização: o mesmo cookie continua valendo, sem pedir login de novo.
   assert.equal((await admin('/sistemas')).status, 200, 'continua logado depois de atualizar');
   assert.ok(!(await readFile(join(dados, 'sessoes.json'), 'utf8')).includes(admin.cookie().split('=')[1]), 'o arquivo de sessões não guarda o cookie');
