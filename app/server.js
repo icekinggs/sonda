@@ -30,6 +30,15 @@ if (!process.env.NUCLEI_BIN && existsSync(nucleiLocal)) process.env.NUCLEI_BIN =
 const HTTPS = !!db.config.https;
 const ARQ_TOKEN = join(db.DIR, 'codigo-instalacao.txt');
 let tokenInstalacao = null;
+// Acabou de restaurar um backup (a troca foi feita em banco.js): registra na auditoria que veio no backup.
+const ARQ_RESTAURADO = join(db.DIR, 'restaurado.json');
+if (existsSync(ARQ_RESTAURADO)) {
+  try {
+    const r = JSON.parse(await readFile(ARQ_RESTAURADO, 'utf8'));
+    db.auditar(r.quem || 'sonda', 'backup_restaurado', `Backup de ${new Date(r.criadoEm).toLocaleString('pt-BR')} restaurado. Os dados que estavam aqui foram guardados em ${r.anteriores}.`, r.ip || '');
+  } catch { /* arquivo estranho: só apaga */ }
+  await unlink(ARQ_RESTAURADO).catch(() => {});
+}
 if (!db.usuarios.length) {
   tokenInstalacao = randomBytes(9).toString('base64url');
   await writeFile(ARQ_TOKEN, tokenInstalacao + '\n', { mode: 0o600 });
@@ -45,7 +54,7 @@ const responder = (res, status, corpo, h = {}) => { res.writeHead(status, { 'con
 const ir = (res, para, h = {}) => responder(res, 303, '', { location: para, ...h });
 const AVISOS = {
   senha: 'Senha alterada.', sistema: 'Sistema salvo.', removido: 'Sistema removido.', cancelada: 'Varredura cancelada.',
-  excluida: 'Varredura excluída.', endereco: 'Configuração salva. Acompanhe abaixo.', continuando: 'Conferindo o TXT e pedindo o certificado.', tratada: 'Tratamento da falha salvo.', retestada: 'Teste de novo concluído. Veja o resultado na falha.', chamado: 'Chamado aberto. A falha ficou Em correção, com o número do chamado.', alterado: 'Usuário alterado.', instalado: 'Administrador criado. Entre com o usuário e a senha que você escolheu.',
+  excluida: 'Varredura excluída.', endereco: 'Configuração salva. Acompanhe abaixo.', continuando: 'Conferindo o TXT e pedindo o certificado.', tratada: 'Tratamento da falha salvo.', retestada: 'Teste de novo concluído. Veja o resultado na falha.', chamado: 'Chamado aberto. A falha ficou Em correção, com o número do chamado.', alterado: 'Usuário alterado.', instalado: 'Administrador criado. Entre com o usuário e a senha que você escolheu.', restaurado: 'Backup restaurado. Entre com um usuário e senha do backup.',
 };
 
 const sessoes = new Map();
@@ -115,7 +124,33 @@ function bloqueado(...chaves) {
 }
 const errou = (...chaves) => chaves.forEach(k => tentativas.set(k, [...(tentativas.get(k) || []), Date.now()].slice(-20)));
 
-async function lerForm(req) {
+// Envio de arquivo (só a restauração de backup usa): multipart/form-data. Os arquivos ficam em f.arquivos.
+const MAX_BACKUP = Number(process.env.SONDA_BACKUP_MAX_MB || 512) * 1024 * 1024;
+async function lerMultipart(req, max) {
+  const m = /boundary=(?:"([^"]{1,70})"|([^;\s]{1,70}))/i.exec(req.headers['content-type'] || '');
+  if (!m) throw Object.assign(new Error('sem boundary'), { status: 400 });
+  const partes = []; let total = 0;
+  for await (const p of req) { total += p.length; if (total > max) throw Object.assign(new Error('grande'), { status: 413 }); partes.push(p); }
+  const corpo = Buffer.concat(partes); const separador = Buffer.from('\r\n--' + (m[1] || m[2]));
+  const campos = new URLSearchParams(); campos.arquivos = {};
+  let i = corpo.indexOf(separador.subarray(2));
+  while (i >= 0) {
+    let ini = i + separador.length - 2;
+    if (corpo[ini] === 0x2d && corpo[ini + 1] === 0x2d) break; // "--": fim
+    ini += 2;
+    const fimCab = corpo.indexOf('\r\n\r\n', ini); if (fimCab < 0) break;
+    const prox = corpo.indexOf(separador, fimCab + 4); if (prox < 0) break;
+    const cab = corpo.subarray(ini, fimCab).toString('utf8');
+    const nome = /\bname="([^"]{1,40})"/i.exec(cab)?.[1];
+    const dados = corpo.subarray(fimCab + 4, prox);
+    if (nome && /\bfilename="/i.test(cab)) campos.arquivos[nome] = dados;
+    else if (nome) { if (dados.length > 65536) throw Object.assign(new Error('grande'), { status: 413 }); campos.append(nome, dados.toString('utf8')); }
+    i = prox + 2;
+  }
+  return campos;
+}
+async function lerForm(req, comArquivo = false) {
+  if (/^multipart\/form-data/i.test(req.headers['content-type'] || '')) return lerMultipart(req, comArquivo ? MAX_BACKUP : 65536);
   let corpo = '';
   for await (const p of req) { corpo += p; if (corpo.length > 65536) throw Object.assign(new Error('grande'), { status: 413 }); }
   return new URLSearchParams(corpo);
@@ -303,6 +338,38 @@ async function conferirCertificados(agora) {
   } finally { conferindoCert = false; }
 }
 
+// ---------- Backup ----------
+// Restauração: confere o backup inteiro, deixa os arquivos prontos e reinicia. A troca acontece na subida (banco.js).
+// Devolve a mensagem de erro, ou o resumo do backup.
+async function restaurarBackup(buf, senha, quem, ip) {
+  if (!buf?.length) return 'Escolha o arquivo do backup (termina em .sonda-backup).';
+  if (emAndamento.size) return 'Há varreduras rodando. Espere terminarem, ou cancele, antes de restaurar.';
+  if (!atu.rodandoComInicializador()) return 'A restauração precisa reiniciar a Sonda, e ela não está rodando como serviço. Inicie pelo serviço (ou com "npm start") e tente de novo.';
+  let r; try { r = await db.abrirBackup(buf, senha); } catch (e) { return e.message; }
+  await db.prepararRestauracao(r, { quem, ip, criadoEm: r.cab.criadoEm, versao: r.cab.versao || '' });
+  db.auditar(quem, 'backup_restauracao', `Backup de ${dataHora(r.cab.criadoEm)}: ${r.usuarios} usuários, ${r.varreduras} varreduras. A Sonda reinicia com estes dados.`, ip);
+  setTimeout(() => process.exit(REINICIAR), 800);
+  return { criadoEm: r.cab.criadoEm, empresa: r.cab.empresa, usuarios: r.usuarios, varreduras: r.varreduras };
+}
+// Backup automático: todo dia no horário escolhido, guarda em dados/backups e apaga os mais antigos.
+let fazendoBackup = false;
+async function backupAutomatico(agora, forcar = false) {
+  const b = db.preferencias.backup;
+  if (!b?.senha || fazendoBackup) return;
+  if (!forcar && (!b.ativo || P.proximaExecucao({ freq: 'diaria', hora: b.hora }, new Date(b.ultimaTentativa || b.desde)) > agora)) return;
+  fazendoBackup = true;
+  b.ultimaTentativa = agora.toISOString();
+  try {
+    const buf = await db.gerarBackup(db.decifrar(b.senha), { versao: atu.versaoAtual.numero || '', automatico: true });
+    const nome = await db.guardarBackup(buf, agora, b.manter);
+    b.ultimo = { em: new Date().toISOString(), ok: true, nome, tamanho: buf.length };
+  } catch (e) {
+    b.ultimo = { em: new Date().toISOString(), ok: false, detalhe: e.message.slice(0, 300) };
+    db.auditar('sonda', 'backup_falhou', b.ultimo.detalhe);
+    avisar({ titulo: 'Sonda: o backup automático falhou', linhas: [`Motivo: ${b.ultimo.detalhe}`, 'Confira o espaço em disco do servidor e a tela Backup.'], link: db.preferencias.avisos?.endereco ? `${db.preferencias.avisos.endereco}/backup` : '' }).catch(() => {});
+  } finally { fazendoBackup = false; await db.salvarPreferencias(); }
+}
+
 // ---------- Agenda ----------
 // Confere a cada meio minuto. Se a Sonda estava desligada na hora, roda assim que voltar (uma vez só).
 function verificarAgenda() {
@@ -328,6 +395,7 @@ function verificarAgenda() {
   resumoSemanal(agora);
   resumoMensal(agora);
   conferirCertificados(agora).catch(e => console.error('Certificados:', e.message));
+  backupAutomatico(agora).catch(e => console.error('Backup:', e.message));
 }
 
 function iniciarVarredura(c, f, ip, agendada = false) {
@@ -385,6 +453,17 @@ async function rotear(req, res) {
 
   // Primeiro acesso: cria o administrador com o código impresso no servidor.
   if (tokenInstalacao) {
+    // Instalação nova que já teve Sonda: restaura o backup em vez de criar o administrador.
+    if (caminho === '/instalar/restaurar' && req.method === 'POST') {
+      const f = await lerForm(req, true);
+      const erro = (m, st = 400) => responder(res, st, P.telaInstalar({ erroRestaurar: m }, ARQ_TOKEN));
+      if (bloqueado(ip)) return erro('Muitas tentativas. Espere 15 minutos.', 429);
+      const t = Buffer.from(f.get('token')?.trim() || ''); const certo = Buffer.from(tokenInstalacao);
+      if (t.length !== certo.length || !timingSafeEqual(t, certo)) { errou(ip); return erro('Código de instalação incorreto.'); }
+      const r = await restaurarBackup(f.arquivos?.arquivo, f.get('senhaBackup') || '', 'instalacao', ip);
+      if (typeof r === 'string') { errou(ip); return erro(r); }
+      return responder(res, 200, P.telaRestaurando(r));
+    }
     if (caminho !== '/instalar') return ir(res, '/instalar');
     if (req.method !== 'POST') return responder(res, 200, P.telaInstalar({}, ARQ_TOKEN));
     const f = await lerForm(req);
@@ -451,7 +530,7 @@ async function rotear(req, res) {
     alertaCertificado: s.u.papel === 'admin' && D?.renovacaoManualPendente() ? D.conf.certificado.validoAte : null };
   let f = null;
   if (req.method === 'POST') {
-    f = await lerForm(req);
+    f = await lerForm(req, caminho === '/backup/restaurar' && s.u.papel === 'admin');
     const enviado = Buffer.from(f.get('csrf') || ''); const certo = Buffer.from(s.csrf);
     if (enviado.length !== certo.length || !timingSafeEqual(enviado, certo)) return responder(res, 403, P.telaErro(c, 403, 'Requisição inválida.', 'O formulário expirou ou veio de outra página. Recarregue a página e tente de novo.'));
   }
@@ -653,7 +732,7 @@ async function rotear(req, res) {
   }
 
   // --- Daqui para baixo, só administrador ---
-  const admin = ['/sistemas', '/usuarios', '/auditoria', '/atualizacoes', '/configuracoes', '/endereco', '/avisos', '/chamados'].some(p => caminho === p || caminho.startsWith(p + '/'));
+  const admin = ['/sistemas', '/usuarios', '/auditoria', '/atualizacoes', '/configuracoes', '/endereco', '/avisos', '/chamados', '/backup'].some(p => caminho === p || caminho.startsWith(p + '/'));
   if (admin && s.u.papel !== 'admin') return responder(res, 403, P.telaErro(c, 403, 'Só administradores acessam esta página.', 'Sua conta é de analista. Se você precisa deste acesso, fale com um administrador da Sonda.'));
 
   // --- Sistemas: o escopo do que pode ser testado ---
@@ -986,6 +1065,78 @@ async function rotear(req, res) {
       catch (e) { return tela({ erro: `Salvo, mas o teste falhou: ${e.message}` }, 502); }
     }
     return tela({ aviso: 'Chamados salvos.' });
+  }
+
+  // --- Backup e restauração ---
+  if (caminho === '/backup' || caminho.startsWith('/backup/')) {
+    const tela = async (extra = {}, status = 200) => responder(res, status, P.telaBackup({ ...c, ...extra }, {
+      b: db.preferencias.backup || {}, guardados: await db.backupsGuardados(), pasta: db.PASTA_BACKUPS, antes: db.PASTA_ANTES,
+      inicializador: atu.rodandoComInicializador(), rodando: emAndamento.size, minimo: db.SENHA_BACKUP_MIN,
+    }));
+    if (!f) return caminho === '/backup' ? tela() : ir(res, '/backup');
+    // Ações que entregam ou trocam todos os dados pedem a senha de quem está pedindo.
+    const confereMinhaSenha = async () => {
+      if (bloqueado(ip, 'u:' + s.u.login)) return 'Muitas tentativas. Espere 15 minutos.';
+      if (await db.confereSenha(f.get('minhaSenha') || '', s.u)) return null;
+      errou(ip, 'u:' + s.u.login); db.auditar(s.u.login, 'backup_senha_errada', caminho, ip);
+      return 'Sua senha da Sonda está incorreta.';
+    };
+    const senhaNova = (campo, campo2) => {
+      const x = f.get(campo) || '';
+      if (x.length < db.SENHA_BACKUP_MIN) return { erro: `A senha do backup precisa ter pelo menos ${db.SENHA_BACKUP_MIN} caracteres.` };
+      if (x.length > 200) return { erro: 'A senha do backup é grande demais.' };
+      if (x !== (f.get(campo2) || '')) return { erro: 'As senhas do backup não conferem.' };
+      return { senha: x };
+    };
+    const baixar = (buf, nome) => responder(res, 200, buf, { 'content-type': 'application/octet-stream', 'content-disposition': `attachment; filename="${nome}"`, 'content-length': buf.length });
+
+    if (caminho === '/backup/baixar') {
+      const n = senhaNova('senhaBackup', 'senhaBackup2'); if (n.erro) return tela({ erro: n.erro, alvo: 'baixar' }, 400);
+      const e = await confereMinhaSenha(); if (e) return tela({ erro: e, alvo: 'baixar' }, 403);
+      const buf = await db.gerarBackup(n.senha, { versao: atu.versaoAtual.numero || '' });
+      const d = new Date().toLocaleString('sv-SE').replace(/\D/g, '');
+      db.auditar(s.u.login, 'backup_baixado', `${(buf.length / 1024 / 1024).toFixed(1)} MB`, ip);
+      return baixar(buf, `sonda-${d.slice(0, 4)}-${d.slice(4, 6)}-${d.slice(6, 8)}-${d.slice(8, 12)}.sonda-backup`);
+    }
+    if (caminho === '/backup/arquivo') {
+      const nome = f.get('nome') || '';
+      if (!db.NOME_BACKUP.test(nome)) return tela({ erro: 'Backup não encontrado.' }, 404);
+      const buf = await readFile(join(db.PASTA_BACKUPS, nome)).catch(() => null);
+      if (!buf) return tela({ erro: 'Backup não encontrado. Ele pode ter sido apagado por ser antigo.' }, 404);
+      db.auditar(s.u.login, 'backup_baixado', nome, ip);
+      return baixar(buf, nome);
+    }
+    if (caminho === '/backup/automatico') {
+      const ant = db.preferencias.backup || {};
+      const ativo = f.get('ativo') === '1'; const hora = f.get('hora') || '03:00'; const manter = Number(f.get('manter') || 7);
+      const form = { ativo: ativo ? '1' : '', hora, manter: f.get('manter') };
+      const erro = m => tela({ erro: m, alvo: 'automatico', form }, 400);
+      if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(hora)) return erro('Informe o horário do backup, como 03:00.');
+      if (!Number.isInteger(manter) || manter < 1 || manter > 90) return erro('Guarde de 1 a 90 backups.');
+      let senha = ant.senha;
+      if (f.get('senhaBackup')) { const n = senhaNova('senhaBackup', 'senhaBackup2'); if (n.erro) return erro(n.erro); senha = db.cifrar(n.senha); }
+      if (ativo && !senha) return erro('Escolha a senha dos backups automáticos. Sem ela, ninguém consegue restaurar.');
+      const mudouHora = ant.hora !== hora || !ant.ativo;
+      db.preferencias.backup = { ...ant, ativo, hora, manter, senha, ...(mudouHora ? { desde: new Date().toISOString(), ultimaTentativa: undefined } : {}) };
+      await db.salvarPreferencias();
+      db.auditar(s.u.login, 'backup_configurado', ativo ? `Automático todo dia às ${hora}, guarda ${manter}${f.get('senhaBackup') ? '; senha trocada' : ''}` : 'Automático desligado', ip);
+      if (f.get('agora') === '1') {
+        if (!senha) return erro('Escolha a senha dos backups antes.');
+        await backupAutomatico(new Date(), true);
+        const u = db.preferencias.backup.ultimo;
+        return u?.ok ? tela({ aviso: `Backup feito: ${u.nome}.` }) : tela({ erro: `O backup falhou: ${u?.detalhe || 'motivo desconhecido'}`, alvo: 'automatico' }, 500);
+      }
+      return tela({ aviso: ativo ? `Backup automático ligado: todo dia às ${hora}.` : 'Backup automático desligado.' });
+    }
+    if (caminho === '/backup/restaurar') {
+      const erro = (m, st = 400) => tela({ erro: m, alvo: 'restaurar' }, st);
+      if (f.get('confirmo') !== '1') return erro('Marque a caixa confirmando que os dados de agora serão substituídos.');
+      const e = await confereMinhaSenha(); if (e) return erro(e, 403);
+      const r = await restaurarBackup(f.arquivos?.arquivo, f.get('senhaBackup') || '', s.u.login, ip);
+      if (typeof r === 'string') { db.auditar(s.u.login, 'backup_restauracao_recusada', r, ip); return erro(r); }
+      return responder(res, 200, P.telaRestaurando(r));
+    }
+    return ir(res, '/backup');
   }
 
   if (caminho === '/configuracoes' || caminho === '/configuracoes/prazos-sugeridos') {

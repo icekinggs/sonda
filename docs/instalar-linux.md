@@ -173,9 +173,19 @@ Depois, libere a porta nova no firewall: `sudo ufw allow 443/tcp`, ou `sudo fire
 
 A Sonda avisa quando uma varredura encontra **falha nova** (a partir da gravidade escolhida), quando uma **varredura agendada não consegue testar** (sistema fora do ar, por exemplo) e, toda segunda às 8h, as **falhas atrasadas**. Senhas e tokens ficam cifrados.
 
+**Responsável por sistema:** em **Sistemas → Editar**, informe o nome e o e-mail de quem cuida do sistema. Essa pessoa recebe por e-mail só o que é daquele sistema (precisa do e-mail ligado em **Avisos**).
+
 **Horário proibido:** no mesmo cadastro, defina por exemplo das 08:00 às 18:00 para a Sonda nunca testar o sistema enquanto a equipe usa. A varredura que estiver rodando para sozinha quando o horário começa.
 
 **Acesso só pela Cloudflare:** com o proxy da Cloudflare na frente, em **Endereço e HTTPS** ligue **Acesso só pela Cloudflare** (abrindo a Sonda pelo nome, não pelo IP). Quem tentar entrar direto pelo IP do servidor é recusado. Para desfazer sem a tela, apague a linha `"soCloudflare"` do `config.json` e reinicie a Sonda.
+
+## Backup e mudança de servidor
+
+Em **Backup**, ligue o **backup automático**: todo dia, no horário escolhido, a Sonda gera um arquivo cifrado com a senha que você definir e guarda os mais recentes em `dados/backups`. Guarde a senha num cofre de senhas: sem ela, ninguém restaura. De vez em quando, clique em **Baixar** num deles e guarde fora do servidor.
+
+**Restaurar:** na mesma tela, envie o arquivo e a senha. Todos os dados são trocados pelos do backup e a Sonda reinicia. Os dados de antes ficam em `dados/antes-da-restauracao`.
+
+**Servidor novo:** instale a Sonda e, na tela de **Primeiro acesso**, abra **Restaurar um backup**. Informe o código de instalação, o arquivo e a senha, e entre com um usuário do backup. Porta e HTTPS do instalador não vão no backup: configure no servidor novo.
 
 ## Usar o certificado da empresa
 

@@ -518,6 +518,70 @@ try {
     console.log('ok: verificação em duas etapas (QR, código, recuperação, exigir de todos e desligar)');
   }
 
+  // --- Backup e restauração ---
+  {
+    const SENHA_BK = 'senha-do-backup-forte';
+    const baixarBk = async form => { const r = await fetch(BASE + '/backup/baixar', { method: 'POST', body: new URLSearchParams(form), headers: { cookie: admin.cookie() }, redirect: 'manual' }); return { r, buf: Buffer.from(await r.arrayBuffer()) }; };
+    assert.match((await admin('/backup')).html, /Backup automático desligado/, 'avisa que não há backup automático');
+    assert.match((await admin('/backup/baixar', { csrf, senhaBackup: 'curta', senhaBackup2: 'curta', minhaSenha: inst.senha })).html, /pelo menos 12/, 'senha curta do backup é recusada');
+    assert.match((await admin('/backup/baixar', { csrf, senhaBackup: SENHA_BK, senhaBackup2: SENHA_BK, minhaSenha: 'errada' })).html, /Sua senha da Sonda está incorreta/, 'pede a senha de quem baixa');
+    const { r: rb, buf: bk } = await baixarBk({ csrf, senhaBackup: SENHA_BK, senhaBackup2: SENHA_BK, minhaSenha: inst.senha });
+    assert.ok(rb.headers.get('content-disposition').includes('.sonda-backup') && bk.subarray(0, 8).toString() === 'SONDABK1', 'baixa o arquivo do backup');
+    assert.ok(!bk.includes('admin') && !bk.includes('Busca agendada'), 'o arquivo vai cifrado');
+    // Automático: liga e faz um na hora.
+    assert.match((await admin('/backup/automatico', { csrf, ativo: '1', hora: '03:00', manter: '2' })).html, /Escolha a senha dos backups/, 'automático exige senha');
+    assert.match((await admin('/backup/automatico', { csrf, ativo: '1', hora: '03:00', manter: '2', senhaBackup: SENHA_BK, senhaBackup2: SENHA_BK, agora: '1' })).html, /Backup feito: sonda-/, 'faz o backup automático na hora');
+    assert.ok(!(await readFile(join(dados, 'preferencias.json'), 'utf8')).includes(SENHA_BK), 'a senha dos automáticos fica cifrada');
+    const guardados = await readdir(join(dados, 'backups'));
+    assert.equal(guardados.filter(n => n.endsWith('.sonda-backup')).length, 1, 'guarda o backup no servidor');
+    assert.match((await admin('/backup')).html, /Último backup automático/);
+    // Mexe nos dados depois do backup; a restauração precisa desfazer.
+    await admin('/sistemas', { csrf, nome: 'Criado depois do backup', url: site.url + 'depois' });
+    const enviarRestauracao = async (caminho, campos, buf, nav) => {
+      const fd = new FormData(); for (const [k, v] of Object.entries(campos)) fd.append(k, v);
+      fd.append('arquivo', new Blob([buf]), 'sonda.sonda-backup');
+      const r = await fetch(BASE + caminho, { method: 'POST', body: fd, headers: nav ? { cookie: nav.cookie() } : {}, redirect: 'manual' });
+      return { status: r.status, html: await r.text() };
+    };
+    assert.match((await enviarRestauracao('/backup/restaurar', { csrf, senhaBackup: 'senha-errada-qualquer', minhaSenha: inst.senha, confirmo: '1' }, bk, admin)).html, /Senha do backup incorreta/, 'senha errada do backup não restaura');
+    assert.match((await enviarRestauracao('/backup/restaurar', { csrf, senhaBackup: SENHA_BK, minhaSenha: inst.senha, confirmo: '1' }, Buffer.from('não é backup'), admin)).html, /não é um backup da Sonda/);
+    assert.ok((await admin('/sistemas')).html.includes('Criado depois do backup'), 'recusa não muda nada');
+    const rest = await enviarRestauracao('/backup/restaurar', { csrf, senhaBackup: SENHA_BK, minhaSenha: inst.senha, confirmo: '1' }, bk, admin);
+    assert.match(rest.html, /Restaurando o backup/, 'restauração começa');
+    assert.ok(await esperar(async () => (await readFile(join(dados, 'auditoria.jsonl'), 'utf8')).includes('backup_restaurado'), 20000), 'reinicia e troca os dados');
+    assert.ok(await esperar(async () => (await fetch(BASE + '/login')).ok), 'volta a responder');
+    assert.equal((await admin('/')).local, '/login', 'todo mundo sai depois de restaurar');
+    await entrar();
+    const sisDepois = (await admin('/sistemas')).html;
+    assert.ok(sisDepois.includes('Busca agendada') && !sisDepois.includes('Criado depois do backup'), 'os dados voltam ao que eram no backup');
+    assert.ok((await readFile(join(dados, 'auditoria.jsonl'), 'utf8')).includes('backup_restaurado'), 'auditoria registra a restauração');
+    const antes = await readdir(join(dados, 'antes-da-restauracao'));
+    assert.ok((await readFile(join(dados, 'antes-da-restauracao', antes[0], 'sistemas.json'), 'utf8')).includes('Criado depois do backup'), 'os dados de antes ficam guardados');
+
+    // Servidor novo: restaura o backup já na tela de primeiro acesso.
+    const dados2 = await mkdtemp(join(tmpdir(), 'sonda-teste-'));
+    const PORTA2 = PORTA + 7;
+    await writeFile(join(dados2, 'config.json'), JSON.stringify({ host: '127.0.0.1', porta: PORTA2 }));
+    let saida2 = '';
+    const proc2 = spawn(process.execPath, [join(APP, 'iniciar.js'), '--dados', dados2], { stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, TZ: 'UTC' } });
+    proc2.stdout.on('data', d => saida2 += d); proc2.stderr.on('data', d => saida2 += d);
+    const BASE_ANTES = BASE; BASE = `http://127.0.0.1:${PORTA2}`;
+    try {
+      assert.ok(await esperar(() => saida2.includes('rodando')), 'instalação nova sobe');
+      const token2 = (await readFile(join(dados2, 'codigo-instalacao.txt'), 'utf8')).trim();
+      assert.match((await enviarRestauracao('/instalar/restaurar', { token: 'errado', senhaBackup: SENHA_BK }, bk)).html, /Código de instalação incorreto/, 'pede o código de instalação');
+      assert.match((await enviarRestauracao('/instalar/restaurar', { token: token2, senhaBackup: SENHA_BK }, bk)).html, /Restaurando o backup/, 'restaura no primeiro acesso');
+      assert.ok(await esperar(async () => (await fetch(BASE + '/login', { redirect: 'manual' })).status === 200, 20000), 'reinicia já com os dados do backup');
+      const novo = navegador();
+      assert.equal((await novo('/login', { login: 'admin', senha: inst.senha })).status, 303, 'entra com o usuário do backup');
+      assert.ok((await novo('/sistemas')).html.includes('Busca agendada'), 'os sistemas vieram junto');
+      assert.ok(!existsSync(join(dados2, 'codigo-instalacao.txt')), 'o código de instalação deixa de valer');
+    } catch (e) { console.error(saida2.slice(-2000)); throw e; } finally {
+      BASE = BASE_ANTES; proc2.kill(); await new Promise(r => setTimeout(r, 500)); await rm(dados2, { recursive: true, force: true });
+    }
+    console.log('ok: backup (baixar, automático, restaurar pela tela e no primeiro acesso)');
+  }
+
   // --- Endereço e HTTPS ---
   const end = { csrf, nome: 'sonda.empresa.com.br', ip: 'outro', ipOutro: '127.0.0.1', dnsTipo: 'manual', dnsServidor: '', certTipo: 'proprio', validacao: 'manual' };
   assert.match((await admin('/endereco', { ...end, nome: 'sonda' })).html, /nome completo/, 'nome sem domínio é recusado');

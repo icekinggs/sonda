@@ -185,6 +185,8 @@ Cada falha mostra se é **nova**, desde quando está aberta e o **prazo para cor
   - varredura agendada que não conseguiu testar;
   - toda segunda, as falhas atrasadas;
   - todo dia 1º, o resumo executivo.
+
+  Cada sistema pode ter um **responsável**, que recebe por e-mail só o que é do sistema dele.
 - **Auditoria:** quem entrou, quem testou o quê, tentativas fora do escopo e alterações de sistemas, usuários e
   configurações.
 
@@ -197,6 +199,8 @@ Cada falha mostra se é **nova**, desde quando está aberta e o **prazo para cor
   - **Certificado:** próprio, **Let's Encrypt** (renova sozinho e funciona com a máquina só na rede interna) ou o proxy da
     Cloudflare.
   - **Porta:** também muda aqui. A Sonda testa a porta nova antes e volta sozinha para a anterior se ela não abrir.
+- **Backup:** todo dia, um arquivo cifrado com senha guardado no servidor, e o botão para baixar um na hora. A restauração
+  troca todos os dados pelos do backup, pela tela ou já no primeiro acesso de um servidor novo.
 - **Configurações:** nome da empresa, prazos de correção e **fuso horário**. Num servidor em UTC, a Sonda usa o horário de
   Brasília por padrão.
 

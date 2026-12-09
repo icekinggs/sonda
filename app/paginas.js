@@ -74,6 +74,7 @@ const P = {
   mais: '<path d="M5 12h14"/><path d="M12 5v14"/>',
   parar: '<circle cx="12" cy="12" r="10"/><rect x="9" y="9" width="6" height="6" rx="1"/>',
   check: '<path d="M20 6 9 17l-5-5"/>',
+  caixa: '<rect width="20" height="5" x="2" y="3" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8"/><path d="M10 12h4"/>',
   imprimir: '<path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M6 9V3a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v6"/><rect x="6" y="14" width="12" height="8" rx="1"/>',
   json: '<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 12a1 1 0 0 0-1 1v1a1 1 0 0 1-1 1 1 1 0 0 1 1 1v1a1 1 0 0 0 1 1"/><path d="M14 18a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1 1 1 0 0 1-1-1v-1a1 1 0 0 0-1-1"/>',
   lixo: '<path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/>',
@@ -325,7 +326,7 @@ function navegacao(u, ativo, rodando, sufixo) {
   const item = (href, icone, texto, chave, extra = '') => `<li><a class="nav-item" href="${href}"${chave === ativo ? ' aria-current="page"' : ''}>${ic(icone)}<span>${texto}</span>${extra}</a></li>`;
   const contador = rodando ? `<span class="nav-contador" title="Varreduras rodando agora"><span class="pulso" aria-hidden="true"></span>${rodando}<span class="visualmente-oculto"> rodando</span></span>` : '';
   return `<nav class="nav-principal" aria-label="Principal${sufixo ? ' (celular)' : ''}"><div class="nav-grupo"><ul class="nav-grupo">${item('/', 'painel', 'Visão geral', 'visao')}${item('/varreduras', 'varredura', 'Varreduras', 'varreduras', contador)}</ul></div>${u.papel === 'admin'
-    ? `<div class="nav-grupo"><p class="nav-grupo-titulo" id="nav-admin${sufixo}">Administração</p><ul class="nav-grupo" aria-labelledby="nav-admin${sufixo}">${item('/sistemas', 'sistemas', 'Sistemas', 'sistemas')}${item('/usuarios', 'usuarios', 'Usuários', 'usuarios')}${item('/auditoria', 'auditoria', 'Auditoria', 'auditoria')}${item('/atualizacoes', 'atualizar', 'Atualizações', 'atualizacoes')}${item('/avisos', 'sino', 'Avisos', 'avisos')}${item('/chamados', 'chamado', 'Chamados', 'chamados')}${item('/endereco', 'globo', 'Endereço e HTTPS', 'endereco')}${item('/configuracoes', 'ajustes', 'Configurações', 'configuracoes')}</ul></div>` : ''}</nav>`;
+    ? `<div class="nav-grupo"><p class="nav-grupo-titulo" id="nav-admin${sufixo}">Administração</p><ul class="nav-grupo" aria-labelledby="nav-admin${sufixo}">${item('/sistemas', 'sistemas', 'Sistemas', 'sistemas')}${item('/usuarios', 'usuarios', 'Usuários', 'usuarios')}${item('/auditoria', 'auditoria', 'Auditoria', 'auditoria')}${item('/atualizacoes', 'atualizar', 'Atualizações', 'atualizacoes')}${item('/avisos', 'sino', 'Avisos', 'avisos')}${item('/chamados', 'chamado', 'Chamados', 'chamados')}${item('/endereco', 'globo', 'Endereço e HTTPS', 'endereco')}${item('/backup', 'caixa', 'Backup', 'backup')}${item('/configuracoes', 'ajustes', 'Configurações', 'configuracoes')}</ul></div>` : ''}</nav>`;
 }
 
 export function layout(titulo, corpo, c = {}, { ativo = '', refresh = 0 } = {}) {
@@ -490,6 +491,17 @@ export const telaInstalar = (c, arquivoToken) => acesso('Primeiro acesso', `${ma
     ${campo('campo-senha2', 'Repita a senha', '<input class="entrada" name="senha2" type="password" autocomplete="new-password" required minlength="12">')}
     <button class="botao botao--primario botao--bloco" type="submit">Criar administrador</button>
   </form>
+  <details class="restaurar-instalacao"${c.erroRestaurar ? ' open' : ''}>
+    <summary>Já usava a Sonda em outro servidor? Restaure um backup</summary>
+    <p class="acesso-texto">Em vez de criar o administrador, traga tudo de volta: usuários, sistemas, varreduras e histórico. Entre depois com um usuário do backup.</p>
+    ${c.erroRestaurar ? alerta('erro', esc(c.erroRestaurar)) : ''}
+    <form class="formulario formulario--compacto" method="post" action="/instalar/restaurar" enctype="multipart/form-data">
+      ${campo('restaurar-codigo', 'Código de instalação', '<input class="entrada entrada--mono" id="restaurar-codigo" name="token" type="text" autocomplete="off" required spellcheck="false">')}
+      ${campo('restaurar-arquivo', 'Arquivo do backup', '<input class="entrada" id="restaurar-arquivo" name="arquivo" type="file" accept=".sonda-backup" required>')}
+      ${campo('restaurar-senha', 'Senha do backup', '<input class="entrada" id="restaurar-senha" name="senhaBackup" type="password" autocomplete="off" required>')}
+      <button class="botao botao--secundario botao--bloco" type="submit">Restaurar backup</button>
+    </form>
+  </details>
 </div>`);
 
 export function telaConta(c) {
@@ -1515,6 +1527,7 @@ export function telaConfiguracoes(c, resumo = {}) {
     atalho('/endereco', 'globo', 'Endereço e HTTPS', resumo.https ? `HTTPS ligado${resumo.porta ? `, porta ${esc(resumo.porta)}` : ''}` : 'Sem HTTPS: configure antes de usar em rede', !!resumo.https),
     atalho('/avisos', 'sino', 'Avisos', canais.length ? `Ligado: ${esc(canais.join(', '))}` : 'Nenhum canal ligado', canais.length > 0),
     atalho('/chamados', 'chamado', 'Chamados', resumo.chamados ? `Ligado ao ${esc(NOMES_CHAMADO[resumo.chamados] || resumo.chamados)}` : 'Não configurado'),
+    atalho('/backup', 'caixa', 'Backup', preferencias.backup?.ativo ? (preferencias.backup.ultimo?.ok === false ? 'O último automático falhou' : `Automático todo dia às ${esc(preferencias.backup.hora)}`) : 'Automático desligado', !!preferencias.backup?.ativo && preferencias.backup.ultimo?.ok !== false),
     atalho('/atualizacoes', 'atualizar', 'Atualizações', `Versão ${esc(versaoAtual.numero || 'de desenvolvimento')}${temNovidade() ? ', há uma nova' : ''}`, !temNovidade()),
   ].join('');
 
@@ -1539,6 +1552,73 @@ export function telaConfiguracoes(c, resumo = {}) {
   <nav class="atalhos-ajuste" aria-labelledby="t-outros">${atalhos}</nav>
 </section>`, c, { ativo: 'configuracoes' });
 }
+
+// ---------- Backup ----------
+const tamanhoArq = n => n < 1048576 ? `${Math.max(1, Math.round(n / 1024))} KB` : `${(n / 1048576).toFixed(1).replace('.', ',')} MB`;
+export function telaBackup(c, { b = {}, guardados = [], pasta = '', antes = '', inicializador = true, rodando = 0, minimo = 12 }) {
+  const f = c.alvo === 'automatico' ? c.form || null : null;
+  const erroEm = alvo => c.alvo === alvo && c.erro ? alerta('erro', esc(c.erro)) : '';
+  const bloco = (id, titulo, texto, corpo, extra = '') => `<section class="ajuste${extra}" aria-labelledby="${id}"><div class="ajuste-texto"><h2 class="ajuste-titulo" id="${id}">${titulo}</h2>${texto}</div><div class="ajuste-campos">${corpo}</div></section>`;
+  const senhas = (rotulo, dica, salva = false) => `<div class="duas-colunas">
+      ${campo(`${rotulo}-1`, 'Senha do backup', `<input class="entrada" id="${rotulo}-1" name="senhaBackup" type="password" maxlength="200" autocomplete="new-password"${salva ? ' placeholder="••••••••  (salva)"' : ` required minlength="${minimo}"`}>`)}
+      ${campo(`${rotulo}-2`, 'Repita a senha', `<input class="entrada" id="${rotulo}-2" name="senhaBackup2" type="password" maxlength="200" autocomplete="new-password"${salva ? '' : ` required minlength="${minimo}"`}>`)}
+    </div>
+    <p class="campo-dica senha-backup-dica">${dica}</p>`;
+  const minhaSenha = id => campo(id, 'Sua senha da Sonda', `<input class="entrada" id="${id}" name="minhaSenha" type="password" autocomplete="current-password" required>`, { dica: 'Para confirmar que é você.' });
+
+  // Situação no topo: o que acontece se o servidor parar hoje.
+  const u = b.ultimo;
+  const proximo = b.ativo && b.hora ? proximaExecucao({ freq: 'diaria', hora: b.hora }, new Date(b.ultimaTentativa || b.desde || Date.now())) : null;
+  const situacao = !b.ativo
+    ? alerta('aviso', `<strong>Backup automático desligado.</strong> Se o disco do servidor falhar, as varreduras, os usuários e o histórico se perdem. Ligue abaixo, ou baixe um backup de vez em quando.`)
+    : u && !u.ok ? alerta('erro', `<strong>O último backup automático falhou</strong> (${relativa(u.em)}): ${esc(u.detalhe)}`)
+      : u ? alerta('sucesso', `<strong>Último backup automático ${relativa(u.em)}</strong> (${tamanhoArq(u.tamanho)}). Próximo: ${diaMes(proximo.toISOString())} às ${esc(b.hora)}.`)
+        : alerta('info', `Backup automático ligado. O primeiro sai ${diaMes(proximo.toISOString())} às ${esc(b.hora)}.`);
+
+  const lista = guardados.length ? `<div class="backups-lista"><p class="formulario-grupo-titulo">Guardados no servidor</p><ul class="lista-simples">${guardados.map(g => `<li class="backup-item"><span class="backup-item-nome"><span class="mono">${esc(g.nome)}</span><span class="minimo texto-3">${tamanhoArq(g.tamanho)} · ${relativa(g.em)}</span></span><form method="post" action="/backup/arquivo">${campoCsrf(c)}<input type="hidden" name="nome" value="${esc(g.nome)}"><button class="botao botao--secundario botao--pequeno" type="submit">${ic('baixar')}Baixar</button></form></li>`).join('')}</ul></div>` : '';
+
+  return layout('Backup', `${cabecalho('Backup', { sub: 'Uma cópia de tudo o que a Sonda guarda, num arquivo protegido por senha. Serve para voltar atrás ou para mudar de servidor.' })}${avisos({ ...c, erro: c.alvo ? '' : c.erro })}
+${situacao}
+<div class="ajustes">
+  ${bloco('t-automatico', 'Backup automático', `<p>Todo dia no horário escolhido, a Sonda gera um backup e guarda os mais recentes no próprio servidor, em <span class="mono">${esc(pasta)}</span>.</p><p>Se o servidor se perder, esses backups vão junto: de vez em quando baixe um e guarde em outro lugar.</p>`, `
+    <form class="formulario" method="post" action="/backup/automatico">${campoCsrf(c)}
+      ${erroEm('automatico')}
+      <label class="caixa-selecao"><input type="checkbox" name="ativo" value="1"${(f ? f.ativo === '1' : b.ativo) ? ' checked' : ''}><span class="caixa-selecao-texto">Fazer backup todo dia</span></label>
+      <div class="duas-colunas">
+        ${campo('backup-hora', 'Horário', `<input class="entrada num" id="backup-hora" name="hora" type="time" value="${esc(f ? f.hora : b.hora || '03:00')}">`, { dica: 'Escolha um horário sem varredura agendada.' })}
+        ${campo('backup-manter', 'Guardar os últimos', `<span class="entrada-sufixo"><input class="entrada num" id="backup-manter" name="manter" type="number" min="1" max="90" value="${esc(f ? f.manter : b.manter || 7)}"><span class="entrada-sufixo-texto" aria-hidden="true">backups</span></span>`, { dica: 'Os mais antigos são apagados.' })}
+      </div>
+      ${senhas('backup-auto', b.senha ? 'Salva. Preencha só para trocar (vale para os próximos).' : `Mínimo de ${minimo} caracteres. Guarde num cofre de senhas: sem ela, ninguém restaura.`, !!b.senha)}
+      <div class="formulario-acoes"><button class="botao botao--primario" type="submit">Salvar</button>${b.senha ? `<button class="botao botao--secundario" type="submit" name="agora" value="1">${ic('play')}Salvar e fazer um agora</button>` : ''}</div>
+      ${lista}
+    </form>`)}
+  ${bloco('t-baixar', 'Baixar um backup agora', `<p>Gera o arquivo na hora, com uma senha só dele. Bom antes de uma mudança grande ou para guardar fora do servidor.</p><p>Leva usuários, sistemas (com as senhas de teste, cifradas), varreduras, tratamentos das falhas, ajustes, avisos, auditoria e o certificado HTTPS gerado pela Sonda. Porta e HTTPS do instalador não vão: são desta máquina.</p>`, `
+    <form class="formulario" method="post" action="/backup/baixar">${campoCsrf(c)}
+      ${erroEm('baixar')}
+      ${senhas('backup-baixar', `Mínimo de ${minimo} caracteres. Quem tiver o arquivo e a senha entra na Sonda como qualquer usuário do backup.`)}
+      ${minhaSenha('backup-baixar-minha')}
+      <div class="formulario-acoes"><button class="botao botao--primario" type="submit">${ic('baixar')}Gerar e baixar</button></div>
+    </form>`)}
+  ${bloco('t-restaurar', 'Restaurar', `<p>Troca <strong>todos</strong> os dados desta Sonda pelos do backup. Todo mundo sai e entra de novo com os usuários e senhas do backup.</p><p>Os dados de agora não são apagados: ficam guardados em <span class="mono">${esc(antes)}</span>.</p>`, `
+    <form class="formulario" method="post" action="/backup/restaurar" enctype="multipart/form-data">${campoCsrf(c)}
+      ${erroEm('restaurar')}
+      ${!inicializador ? alerta('aviso', 'A Sonda não está rodando como serviço, e a restauração precisa reiniciá-la. Inicie pelo serviço para restaurar.') : rodando ? alerta('aviso', `${plural(rodando, 'varredura rodando', 'varreduras rodando')} agora. Espere terminar para restaurar.`) : ''}
+      ${campo('backup-arquivo', 'Arquivo do backup', '<input class="entrada" id="backup-arquivo" name="arquivo" type="file" accept=".sonda-backup" required>')}
+      ${campo('backup-restaurar-senha', 'Senha do backup', '<input class="entrada" id="backup-restaurar-senha" name="senhaBackup" type="password" maxlength="200" autocomplete="off" required>')}
+      ${minhaSenha('backup-restaurar-minha')}
+      <label class="caixa-selecao"><input type="checkbox" name="confirmo" value="1" required><span class="caixa-selecao-texto">Entendo que os dados de agora serão substituídos pelos do backup</span></label>
+      <div class="formulario-acoes"><button class="botao botao--perigo-cheio" type="submit">Restaurar e reiniciar</button></div>
+    </form>`, ' ajuste--perigo')}
+</div>`, c, { ativo: 'backup' });
+}
+// Depois de mandar restaurar: a Sonda reinicia; a página volta sozinha para a entrada.
+export const telaRestaurando = r => acesso('Restaurando', `${marcaAcesso}
+<div class="acesso-cartao">
+  <h1 class="acesso-titulo">Restaurando o backup</h1>
+  <p class="acesso-texto">Backup de ${esc(dataCompleta(r.criadoEm))}${r.empresa ? `, de ${esc(r.empresa)}` : ''}: ${plural(r.usuarios, 'usuário', 'usuários')} e ${plural(r.varreduras, 'varredura', 'varreduras')}.</p>
+  <p class="acesso-texto">A Sonda está reiniciando com esses dados. Em alguns segundos esta página vai para a entrada: use um usuário e senha do backup.</p>
+  <a class="botao botao--primario botao--bloco" href="/login?ok=restaurado">Ir para a entrada</a>
+</div>`, { refresh: '6; url=/login?ok=restaurado' });
 
 // ---------- Avisos ----------
 export function telaAvisos(c, { av = {}, sugestao = '', responsaveis = 0 }) {

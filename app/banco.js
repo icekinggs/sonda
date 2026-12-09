@@ -1,13 +1,42 @@
 // Dados em arquivos JSON: nada para instalar, funciona igual no Windows e no Linux.
-import { readFile, writeFile, rename, mkdir, appendFile, readdir, unlink } from 'node:fs/promises';
-import { readFileSync, writeFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { readFile, writeFile, rename, mkdir, appendFile, readdir, unlink, rm, stat } from 'node:fs/promises';
+import { readFileSync, writeFileSync, existsSync, renameSync, mkdirSync, readdirSync, rmSync } from 'node:fs';
+import { join, resolve, dirname } from 'node:path';
 import { randomBytes, scrypt, timingSafeEqual, createCipheriv, createDecipheriv, createHmac, createHash } from 'node:crypto';
 import { promisify } from 'node:util';
+import { gzip, gunzip } from 'node:zlib';
 
 const arg = process.argv.indexOf('--dados');
 export const DIR = resolve(arg > 0 ? process.argv[arg + 1] : process.env.SONDA_DADOS || join(import.meta.dirname, 'dados'));
 const PASTA_VARREDURAS = join(DIR, 'varreduras');
+
+// ---------- Backup: o que vai no arquivo ----------
+// Vai: usuários, sistemas, preferências, tratamentos, varreduras, auditoria, a chave das senhas, endereço e certificado próprio.
+// Não vai: config.json (porta e HTTPS do instalador, são desta máquina), versões baixadas e os próprios backups.
+const RAIZ_BACKUP = ['usuarios.json', 'sistemas.json', 'preferencias.json', 'tratamentos.json', 'auditoria.jsonl', 'chave.bin', 'dominio.json'];
+const nomeDeBackupOk = n => RAIZ_BACKUP.includes(n) || /^varreduras\/[0-9a-f-]{36}\.json$/.test(n) || /^tls-sonda\/[a-z0-9_-][a-z0-9._-]{0,59}$/i.test(n) && !n.endsWith('.tmp');
+export const PASTA_BACKUPS = join(DIR, 'backups');
+const PASTA_RESTAURAR = join(DIR, 'restaurar');
+export const PASTA_ANTES = join(DIR, 'antes-da-restauracao');
+
+// Restauração preparada (pasta "restaurar" com pronto.json): troca os dados antes de ler qualquer arquivo.
+// Os dados de agora vão para antes-da-restauracao/<data>, para dar para voltar à mão se precisar.
+function aplicarRestauracao() {
+  if (!existsSync(PASTA_RESTAURAR)) return;
+  const pronto = join(PASTA_RESTAURAR, 'pronto.json');
+  if (!existsSync(pronto)) { rmSync(PASTA_RESTAURAR, { recursive: true, force: true }); return; } // ficou pela metade
+  const info = JSON.parse(readFileSync(pronto, 'utf8'));
+  const guardar = join(PASTA_ANTES, new Date().toISOString().replace(/[:.]/g, '-'));
+  mkdirSync(guardar, { recursive: true, mode: 0o700 });
+  const mover = (de, para) => { for (let i = 0; ; i++) { try { return renameSync(de, para); } catch (e) { if (i >= 20 || !['EPERM', 'EBUSY', 'EACCES'].includes(e.code)) throw e; const t = Date.now(); while (Date.now() - t < 100) { /* espera o antivírus soltar */ } } } };
+  for (const n of [...RAIZ_BACKUP, 'varreduras', 'tls-sonda', 'codigo-instalacao.txt']) if (existsSync(join(DIR, n))) mover(join(DIR, n), join(guardar, n));
+  unlinkSyncSeguro(pronto);
+  for (const n of readdirSync(PASTA_RESTAURAR)) mover(join(PASTA_RESTAURAR, n), join(DIR, n));
+  rmSync(PASTA_RESTAURAR, { recursive: true, force: true });
+  writeFileSync(join(DIR, 'restaurado.json'), JSON.stringify({ ...info, aplicadoEm: new Date().toISOString(), anteriores: guardar }));
+}
+function unlinkSyncSeguro(a) { try { rmSync(a, { force: true }); } catch { /* sem problema */ } }
+aplicarRestauracao();
 await mkdir(PASTA_VARREDURAS, { recursive: true });
 
 async function lerJson(arquivo, padrao) {
@@ -293,4 +322,89 @@ export function qrSvg(texto, rotulo = 'QR code') {
   let d = '';
   m.forEach((lin, y) => lin.forEach((esc, x) => { if (esc) d += `M${x + 4} ${y + 4}h1v1h-1z`; }));
   return `<svg class="qr" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${t} ${t}" role="img" aria-label="${rotulo}" shape-rendering="crispEdges"><rect width="${t}" height="${t}" fill="#fff"/><path d="${d}" fill="#000"/></svg>`;
+}
+
+// ---------- Backup e restauração ----------
+// Arquivo .sonda-backup: "SONDABK1" + sal (16) + iv (12) + etiqueta (16) + AES-256-GCM(gzip(conteúdo)).
+// A chave sai da senha do backup com scrypt: sem a senha, o arquivo não serve para nada (ele leva a chave.bin e os hashes das senhas).
+// Conteúdo: 4 bytes com o tamanho do cabeçalho JSON, o cabeçalho e, para cada arquivo, 2 bytes + nome e 4 bytes + dados.
+const MAGICA = Buffer.from('SONDABK1');
+const SCRYPT_BACKUP = { N: 2 ** 15, r: 8, p: 1, maxmem: 64 * 1024 * 1024 };
+const chaveBackup = (senha, sal) => scryptA(String(senha).normalize('NFC'), sal, 32, SCRYPT_BACKUP);
+const gzipA = promisify(gzip); const gunzipA = promisify(gunzip);
+const num = (bytes, n) => { const b = Buffer.alloc(bytes); if (bytes === 2) b.writeUInt16BE(n); else b.writeUInt32BE(n); return b; };
+export const SENHA_BACKUP_MIN = 12;
+
+async function arquivosDoBackup() {
+  const lista = [];
+  const ler = async (rel, arq) => { try { lista.push([rel, await readFile(arq)]); } catch (e) { if (e.code !== 'ENOENT') throw e; } };
+  for (const n of RAIZ_BACKUP) await ler(n, join(DIR, n));
+  for (const pasta of ['varreduras', 'tls-sonda']) {
+    const nomes = await readdir(join(DIR, pasta)).catch(e => { if (e.code === 'ENOENT') return []; throw e; });
+    for (const n of nomes.sort()) if (nomeDeBackupOk(`${pasta}/${n}`)) await ler(`${pasta}/${n}`, join(DIR, pasta, n));
+  }
+  return lista;
+}
+export async function gerarBackup(senha, extra = {}) {
+  if (String(senha || '').length < SENHA_BACKUP_MIN) throw new Error(`A senha do backup precisa ter pelo menos ${SENHA_BACKUP_MIN} caracteres.`);
+  const arquivos = await arquivosDoBackup();
+  const cab = Buffer.from(JSON.stringify({ formato: 1, criadoEm: new Date().toISOString(), empresa: preferencias.empresa || '', arquivos: arquivos.length, ...extra }));
+  const partes = [num(4, cab.length), cab];
+  for (const [n, d] of arquivos) { const nb = Buffer.from(n); partes.push(num(2, nb.length), nb, num(4, d.length), d); }
+  const sal = randomBytes(16); const iv = randomBytes(12);
+  const c = createCipheriv('aes-256-gcm', await chaveBackup(senha, sal), iv); c.setAAD(MAGICA);
+  const corpo = Buffer.concat([c.update(await gzipA(Buffer.concat(partes))), c.final()]);
+  return Buffer.concat([MAGICA, sal, iv, c.getAuthTag(), corpo]);
+}
+// Abre e confere o backup inteiro antes de mexer em qualquer coisa. Devolve o cabeçalho e os arquivos.
+export async function abrirBackup(buf, senha) {
+  if (!Buffer.isBuffer(buf) || buf.length < 53 || !buf.subarray(0, 8).equals(MAGICA)) throw new Error('Este arquivo não é um backup da Sonda.');
+  let zip;
+  try {
+    const d = createDecipheriv('aes-256-gcm', await chaveBackup(senha, buf.subarray(8, 24)), buf.subarray(24, 36));
+    d.setAAD(MAGICA); d.setAuthTag(buf.subarray(36, 52));
+    zip = Buffer.concat([d.update(buf.subarray(52)), d.final()]);
+  } catch { throw new Error('Senha do backup incorreta, ou o arquivo está danificado.'); }
+  const dados = await gunzipA(zip, { maxOutputLength: 2 * 1024 ** 3 }).catch(() => { throw new Error('O backup está danificado.'); });
+  let p = 0;
+  const ler = n => { if (p + n > dados.length) throw new Error('O backup está incompleto.'); const r = dados.subarray(p, p + n); p += n; return r; };
+  let cab; try { cab = JSON.parse(ler(ler(4).readUInt32BE()).toString('utf8')); } catch { throw new Error('O backup está danificado.'); }
+  if (cab.formato !== 1) throw new Error('Este backup é de uma versão mais nova da Sonda. Atualize esta instalação antes de restaurar.');
+  const arquivos = new Map();
+  while (p < dados.length) {
+    const n = ler(ler(2).readUInt16BE()).toString('utf8'); const d = ler(ler(4).readUInt32BE());
+    if (!nomeDeBackupOk(n) || arquivos.has(n)) throw new Error('O backup tem um arquivo que não devia estar lá. Ele não foi restaurado.');
+    arquivos.set(n, d);
+  }
+  let us = null; try { us = JSON.parse(arquivos.get('usuarios.json')?.toString('utf8')); } catch { /* conferido abaixo */ }
+  if (!Array.isArray(us) || !us.some(u => u.papel === 'admin' && u.ativo)) throw new Error('O backup não tem nenhum administrador ativo: depois de restaurar, ninguém conseguiria entrar.');
+  if (arquivos.get('chave.bin')?.length !== 32) throw new Error('O backup não tem a chave das senhas: não dá para restaurar.');
+  for (const [n, d] of arquivos) if (n.endsWith('.json')) { try { JSON.parse(d.toString('utf8')); } catch { throw new Error(`O backup está danificado (${n}).`); } }
+  return { cab, arquivos, usuarios: us.length, varreduras: [...arquivos.keys()].filter(n => n.startsWith('varreduras/')).length };
+}
+// Deixa os arquivos prontos na pasta "restaurar". A troca acontece quando a Sonda reinicia (aplicarRestauracao).
+export async function prepararRestauracao({ arquivos }, info = {}) {
+  await rm(PASTA_RESTAURAR, { recursive: true, force: true });
+  for (const [n, d] of arquivos) {
+    const destino = join(PASTA_RESTAURAR, ...n.split('/'));
+    await mkdir(dirname(destino), { recursive: true, mode: 0o700 });
+    await writeFile(destino, d, { mode: 0o600 });
+  }
+  await writeFile(join(PASTA_RESTAURAR, 'pronto.json'), JSON.stringify({ ...info, preparadoEm: new Date().toISOString() }));
+}
+// Backups guardados no servidor (os automáticos), do mais novo para o mais antigo.
+export const NOME_BACKUP = /^sonda-\d{4}-\d{2}-\d{2}-\d{4}\.sonda-backup$/;
+export async function backupsGuardados() {
+  const nomes = (await readdir(PASTA_BACKUPS).catch(() => [])).filter(n => NOME_BACKUP.test(n)).sort().reverse();
+  return Promise.all(nomes.map(async nome => { const s = await stat(join(PASTA_BACKUPS, nome)); return { nome, tamanho: s.size, em: s.mtime.toISOString() }; }));
+}
+export async function guardarBackup(buf, agora, manter) {
+  await mkdir(PASTA_BACKUPS, { recursive: true, mode: 0o700 });
+  const d = agora.toLocaleString('sv-SE').replace(/[^\d]/g, '');
+  const nome = `sonda-${d.slice(0, 4)}-${d.slice(4, 6)}-${d.slice(6, 8)}-${d.slice(8, 12)}.sonda-backup`;
+  await writeFile(join(PASTA_BACKUPS, nome + '.tmp'), buf, { mode: 0o600 });
+  await trocarArquivo(join(PASTA_BACKUPS, nome + '.tmp'), join(PASTA_BACKUPS, nome));
+  const velhos = (await backupsGuardados()).slice(manter);
+  for (const v of velhos) await unlink(join(PASTA_BACKUPS, v.nome)).catch(() => {});
+  return nome;
 }
