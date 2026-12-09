@@ -160,6 +160,7 @@ async function avisar(msg, so = null) {
   av.estado ||= {};
   for (const canal of Object.keys(envios)) {
     if (so ? so !== canal : !av[canal]?.ativo) continue;
+    if (canal === 'email' && !so && !av.email.para) continue; // e-mail ligado só para os responsáveis dos sistemas
     const em = new Date().toISOString();
     try { await envios[canal](); av.estado[canal] = { em, ok: true }; } catch (e) {
       const detalhe = (e instanceof TypeError ? 'Canal sem configuração completa.' : e.message).slice(0, 300);
@@ -169,6 +170,27 @@ async function avisar(msg, so = null) {
   }
   await db.salvarPreferencias();
 }
+// Responsável pelo sistema: recebe por e-mail só o que é daquele sistema. Usa o servidor de e-mail da tela Avisos.
+// Quem já está nos destinatários gerais não recebe duas vezes.
+async function avisarResponsavel(sis, msg) {
+  const av = db.preferencias.avisos; const r = sis?.responsavel;
+  if (!A || !av?.email?.ativo || !r?.emails?.length) return;
+  const gerais = new Set(String(av.email.para || '').toLowerCase().split(/[,;\s]+/).filter(Boolean));
+  const para = r.emails.filter(e => !gerais.has(e.toLowerCase()));
+  if (!para.length) return;
+  const em = new Date().toISOString();
+  try {
+    await A.enviarEmail({ ...av.email, senha: av.email.senha ? db.decifrar(av.email.senha) : '', para: para.join(', ') }, msg);
+    r.ultimo = { em, ok: true };
+  } catch (e) {
+    const detalhe = (e instanceof TypeError ? 'E-mail sem configuração completa.' : e.message).slice(0, 300);
+    r.ultimo = { em, ok: false, detalhe };
+    db.auditar('sonda', 'aviso_falhou', `Responsável por ${sis.nome}: ${detalhe}`);
+  }
+  await db.salvarSistemas();
+}
+const sistemaDe = id => db.sistemas.find(s => s.id === id);
+const linkEvolucao = (av, sis) => av.endereco ? `${av.endereco}/evolucao/${sis.id}` : '';
 // Fim de uma varredura: falhas novas (agendadas, ou todas se o admin quis) e agendada que não deu certo.
 function avisarFim(v) {
   const av = db.preferencias.avisos;
@@ -185,7 +207,10 @@ function avisarFim(v) {
       linhas: [...novas.slice(0, 15).map(n => `• [${n.sev}] ${n.titulo}${n.paginas > 1 ? ` (${n.paginas} páginas)` : ''}`), ...(novas.length > 15 ? [`… e mais ${novas.length - 15}.`] : []), quando], link,
     };
   }
-  if (msg) avisar(msg).catch(e => console.error('Aviso:', e.message));
+  if (msg) {
+    avisar(msg).catch(e => console.error('Aviso:', e.message));
+    avisarResponsavel(sistemaDe(v.sistemaId), msg).catch(e => console.error('Aviso:', e.message));
+  }
 }
 // Resumo das falhas atrasadas: toda segunda às 8h.
 const RESUMO = { freq: 'semanal', dia: 1, hora: '08:00' };
@@ -202,6 +227,15 @@ function resumoSemanal(agora) {
     linhas: lista.flatMap(s => [`${s.sistema}:`, ...s.itens.slice(0, 10).map(i => `• [${i.sev}] ${i.titulo} (atrasada há ${i.dias} ${i.dias === 1 ? 'dia' : 'dias'})`)]),
     link: av.endereco ? `${av.endereco}/` : '',
   }).catch(e => console.error('Aviso:', e.message));
+  // Cada responsável recebe só as do seu sistema.
+  for (const x of lista) {
+    const sis = sistemaDe(x.sistemaId);
+    if (sis?.responsavel) avisarResponsavel(sis, {
+      titulo: `${sis.nome}: ${x.itens.length === 1 ? '1 falha atrasada' : `${x.itens.length} falhas atrasadas`}`,
+      linhas: [...x.itens.slice(0, 15).map(i => `• [${i.sev}] ${i.titulo} (atrasada há ${i.dias} ${i.dias === 1 ? 'dia' : 'dias'})`), ...(x.itens.length > 15 ? [`… e mais ${x.itens.length - 15}.`] : []), 'Estas falhas passaram do prazo de correção combinado.'],
+      link: av.endereco ? `${av.endereco}/varreduras/${x.varredura}` : '',
+    }).catch(e => console.error('Aviso:', e.message));
+  }
 }
 
 // Resumo executivo: dia 1 de cada mês às 8h, com os últimos 30 dias.
@@ -211,9 +245,15 @@ function resumoMensal(agora) {
   if (!A || !av?.executivo || !av.desde) return;
   if (P.proximaExecucao(MENSAL, new Date(av.ultimoExecutivo || av.desde)) > agora) return;
   av.ultimoExecutivo = agora.toISOString(); db.salvarPreferencias();
-  const r = P.resumoExecutivo(db.sistemas, lista(), 30);
+  const todas = lista();
+  const r = P.resumoExecutivo(db.sistemas, todas, 30);
   if (!r.com.length) return;
   avisar({ ...P.textoExecutivo(r), link: av.endereco ? `${av.endereco}/executivo` : '' }).catch(e => console.error('Aviso:', e.message));
+  // Cada responsável recebe o resumo só do seu sistema.
+  for (const sis of db.sistemas.filter(x => x.responsavel)) {
+    const rs = P.resumoExecutivo([sis], todas, 30);
+    if (rs.com.length) avisarResponsavel(sis, { ...P.textoExecutivo(rs, sis.nome), link: linkEvolucao(av, sis) }).catch(e => console.error('Aviso:', e.message));
+  }
 }
 
 // Certificados HTTPS: uma vez por dia (a partir das 8h) confere os sistemas cadastrados e a própria Sonda.
@@ -229,11 +269,17 @@ async function conferirCertificados(agora) {
   try {
     av.ultimaConferenciaCert = hoje;
     const alvos = new Map();
-    for (const s of db.sistemas) { try { const u = new URL(s.url); if (u.protocol === 'https:' && !alvos.has(u.origin)) alvos.set(u.origin, s.nome); } catch { /* endereço inválido */ } }
-    if (servidor.setSecureContext) alvos.set(`https://127.0.0.1:${db.config.porta}`, 'A própria Sonda');
+    for (const s of db.sistemas) {
+      try {
+        const u = new URL(s.url); if (u.protocol !== 'https:') continue;
+        if (!alvos.has(u.origin)) alvos.set(u.origin, { nome: s.nome, sistemas: [] });
+        alvos.get(u.origin).sistemas.push(s);
+      } catch { /* endereço inválido */ }
+    }
+    if (servidor.setSecureContext) alvos.set(`https://127.0.0.1:${db.config.porta}`, { nome: 'A própria Sonda', sistemas: [] });
     av.certAvisados ||= {};
-    const linhas = [];
-    for (const [origem, nome] of alvos) {
+    const linhas = []; const deResponsavel = [];
+    for (const [origem, { nome, sistemas }] of alvos) {
       const c = await certificadoDe(origem).catch(() => null);
       if (!c?.venceIso) continue; // fora do ar agora: tenta amanhã, sem alarme
       const ant = av.certAvisados[origem];
@@ -242,12 +288,17 @@ async function conferirCertificados(agora) {
       if (ant && ant.vence === c.venceIso && ant.faixa <= faixa) continue;
       av.certAvisados[origem] = { faixa, vence: c.venceIso };
       const onde = origem.startsWith('https://127.0.0.1') ? nome : `${nome} (${new URL(origem).host})`;
-      linhas.push(`• ${onde}: ${c.dias < 0 ? `venceu em ${c.vence}` : c.dias === 0 ? `vence hoje, ${c.vence}` : `vence em ${c.dias === 1 ? '1 dia' : `${c.dias} dias`}, ${c.vence}`}`);
+      const quando = c.dias < 0 ? `venceu em ${c.vence}` : c.dias === 0 ? `vence hoje, ${c.vence}` : `vence em ${c.dias === 1 ? '1 dia' : `${c.dias} dias`}, ${c.vence}`;
+      linhas.push(`• ${onde}: ${quando}`);
+      for (const sis of sistemas) if (sis.responsavel) deResponsavel.push({ sis, quando, host: new URL(origem).host });
     }
     await db.salvarPreferencias();
     if (linhas.length) {
       db.auditar('sonda', 'certificado_vencendo', linhas.map(l => l.slice(2)).join('; ').slice(0, 500));
       await avisar({ titulo: linhas.length === 1 ? 'Certificado HTTPS perto de vencer' : `${linhas.length} certificados HTTPS perto de vencer`, linhas: [...linhas, 'Quando vence, o navegador bloqueia o site para os usuários. Renove antes.'], link: av.endereco ? `${av.endereco}/sistemas` : '' });
+      for (const { sis, quando, host } of deResponsavel) {
+        await avisarResponsavel(sis, { titulo: `${sis.nome}: certificado HTTPS perto de vencer`, linhas: [`O certificado de ${host} ${quando}.`, 'Quando vence, o navegador bloqueia o site para os usuários. Renove antes.'], link: linkEvolucao(av, sis) });
+      }
     }
   } finally { conferindoCert = false; }
 }
@@ -269,7 +320,10 @@ function verificarAgenda() {
     if (emAndamento.size >= db.config.maxSimultaneas) break; // tenta de novo na próxima volta
     a.ultima = agora.toISOString(); db.salvarSistemas();
     const r = iniciarVarredura(AGENDA, new URLSearchParams({ sistema: sis.id, caminho: '', max: String(a.max || 80), post: a.post ? '1' : '' }), '', true);
-    if (typeof r === 'string') avisar({ titulo: `${sis.nome}: a varredura agendada não começou`, linhas: [r] }).catch(() => {});
+    if (typeof r === 'string') {
+      const msg = { titulo: `${sis.nome}: a varredura agendada não começou`, linhas: [r] };
+      avisar(msg).catch(() => {}); avisarResponsavel(sis, msg).catch(() => {});
+    }
   }
   resumoSemanal(agora);
   resumoMensal(agora);
@@ -632,11 +686,21 @@ async function rotear(req, res) {
     const freq = f.get('agendaFreq') || '';
     const diaAgenda = freq === 'semanal' ? Number(f.get('agendaDiaSemana')) : freq === 'mensal' ? Number(f.get('agendaDiaMes')) : undefined;
     const agendaForm = freq ? { freq, hora: f.get('agendaHora') || '', dia: diaAgenda, max: Number(f.get('agendaMax') || 80), post: f.get('agendaPost') === '1' } : null;
-    const rascunho = { ...atual, nome, url: f.get('url'), obs: f.get('obs'), inseguro: f.get('inseguro') === '1', login: loginUrl ? { url: loginUrl, usuario: f.get('loginUsuario') } : null, login2: f.get('login2Usuario') ? { usuario: f.get('login2Usuario') } : null, agenda: agendaForm, openapi: f.get('openapi'), navegador: f.get('navegador') === '1' };
+    const respNome = umaLinha(f.get('responsavelNome'), 80);
+    const respEmails = umaLinha(f.get('responsavelEmails'), 500).split(/[,;\s]+/).filter(Boolean);
+    const rascunho = { ...atual, responsavel: respNome || respEmails.length ? { nome: respNome, emails: respEmails, ultimo: atual?.responsavel?.ultimo } : null, nome, url: f.get('url'), obs: f.get('obs'), inseguro: f.get('inseguro') === '1', login: loginUrl ? { url: loginUrl, usuario: f.get('loginUsuario') } : null, login2: f.get('login2Usuario') ? { usuario: f.get('login2Usuario') } : null, agenda: agendaForm, openapi: f.get('openapi'), navegador: f.get('navegador') === '1' };
     const erro = m => responder(res, 400, P.telaSistemaForm({ ...c, erro: m }, rascunho));
     if (!nome) return erro('Dê um nome ao sistema.');
     if (!url) return erro('Endereço inválido. Use algo como https://homologacao.empresa.com.br/portal');
     if (db.sistemas.some(x => x.url === url && x.id !== atual?.id)) return erro('Já existe um sistema com esse endereço.');
+    let responsavel = null;
+    if (respNome || respEmails.length) {
+      if (!respEmails.length) return erro('Informe o e-mail do responsável, ou apague o nome.');
+      if (respEmails.length > 5) return erro('Informe no máximo 5 e-mails de responsável.');
+      const ruim = respEmails.find(e => !(A ? A.emailValido(e) : /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e))); if (ruim) return erro(`E-mail do responsável inválido: ${ruim}`);
+      const mesmos = atual?.responsavel && atual.responsavel.emails.join() === respEmails.join();
+      responsavel = { nome: respNome, emails: [...new Set(respEmails)], ...(mesmos && atual.responsavel.ultimo ? { ultimo: atual.responsavel.ultimo } : {}) };
+    }
     const HORA = /^([01]\d|2[0-3]):[0-5]\d$/;
     let openapi = null;
     if ((f.get('openapi') || '').trim()) {
@@ -685,11 +749,11 @@ async function rotear(req, res) {
       if (!senha2 && !senhaAntiga) return erro('Informe a senha do segundo usuário.');
       login2 = { usuario: usuario2, senha: senha2 ? db.cifrar(senha2) : senhaAntiga };
     }
-    const dados = { nome, url, obs: (f.get('obs') || '').trim().slice(0, 120), inseguro: f.get('inseguro') === '1', login, login2, agenda, bloqueio, openapi, navegador: f.get('navegador') === '1' };
+    const dados = { nome, url, obs: (f.get('obs') || '').trim().slice(0, 120), responsavel, inseguro: f.get('inseguro') === '1', login, login2, agenda, bloqueio, openapi, navegador: f.get('navegador') === '1' };
     if (atual) Object.assign(atual, dados);
     else db.sistemas.push({ id: randomUUID(), ...dados, criadoPor: s.u.id, criadoEm: new Date().toISOString() });
     await db.salvarSistemas();
-    db.auditar(s.u.login, atual ? 'sistema_alterado' : 'sistema_add', `${nome} (${url})${login ? ' com login automático' : ''}${login2 ? ' e usuário comum' : ''}${agenda ? `, agendada ${P.descricaoAgenda(agenda)}` : ''}`, ip);
+    db.auditar(s.u.login, atual ? 'sistema_alterado' : 'sistema_add', `${nome} (${url})${login ? ' com login automático' : ''}${login2 ? ' e usuário comum' : ''}${responsavel ? `, responsável ${responsavel.emails.join(' ')}` : ''}${agenda ? `, agendada ${P.descricaoAgenda(agenda)}` : ''}`, ip);
     return ir(res, '/sistemas?ok=sistema');
   }
 
@@ -821,7 +885,7 @@ async function rotear(req, res) {
   if (caminho === '/avisos') {
     const h = req.headers.host || '';
     const sugestao = /^[a-z0-9.-]{1,253}(:\d{1,5})?$/i.test(h) ? `${servidor.setSecureContext ? 'https' : 'http'}://${h}` : '';
-    const tela = (extra = {}, status = 200) => responder(res, status, P.telaAvisos({ ...c, ...extra }, { av: db.preferencias.avisos || {}, sugestao }));
+    const tela = (extra = {}, status = 200) => responder(res, status, P.telaAvisos({ ...c, ...extra }, { av: db.preferencias.avisos || {}, sugestao, responsaveis: db.sistemas.filter(x => x.responsavel).length }));
     if (!f) return tela(A ? {} : { erro: 'Falta um arquivo desta versão (avisos.js). A Sonda está buscando no GitHub e reinicia sozinha; recarregue em um minuto.' });
     if (!A) return tela({ erro: 'Falta um arquivo desta versão (avisos.js). Recarregue em um minuto.' }, 409);
     const CAMPOS = ['minimo', 'manuais', 'atrasadas', 'executivo', 'certificados', 'endereco', 'emailAtivo', 'smtpServidor', 'smtpPorta', 'smtpSeguranca', 'smtpUsuario', 'smtpDe', 'smtpPara', 'smtpInseguro', 'teamsAtivo', 'telegramAtivo', 'telegramChat'];
@@ -853,7 +917,9 @@ async function rotear(req, res) {
       if (email.usuario && !email.senha) return erro('Informe a senha do e-mail.');
       if (!A.emailValido(email.de)) return erro('Remetente inválido.');
       const para = email.para.split(', ').filter(Boolean);
-      if (!para.length || para.length > 20) return erro('Informe de 1 a 20 destinatários.');
+      if (para.length > 20) return erro('Informe no máximo 20 destinatários.');
+      if (!para.length && testar === 'email') return erro('Para o teste, informe pelo menos um destinatário.');
+      if (!para.length && !db.sistemas.some(x => x.responsavel)) return erro('Informe pelo menos um destinatário. (Só pode ficar em branco se algum sistema tiver responsável.)');
       const ruim = para.find(p => !A.emailValido(p)); if (ruim) return erro(`Destinatário inválido: ${ruim}`);
     }
     // Teams

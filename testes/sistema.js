@@ -46,6 +46,35 @@ const github = http.createServer((req, res) => {
   res.writeHead(404); res.end();
 });
 await new Promise(r => github.listen(0, '127.0.0.1', r));
+// --- Servidor de e-mail de mentira (sem criptografia, sem senha): guarda para quem foi e o assunto ---
+const emails = [];
+const smtpFalso = net.createServer(sock => {
+  let buf = ''; let dados = null; let para = [];
+  const w = t => sock.write(t + '\r\n');
+  sock.on('error', () => {});
+  sock.on('data', d => {
+    buf += d.toString('latin1'); let i;
+    while ((i = buf.indexOf('\r\n')) >= 0) {
+      const l = buf.slice(0, i); buf = buf.slice(i + 2);
+      if (dados !== null) {
+        if (l === '.') {
+          const corpo = Buffer.from(dados.split('\r\n\r\n')[1].replace(/\s/g, ''), 'base64').toString('utf8');
+          emails.push({ para, texto: corpo }); dados = null; para = []; w('250 ok');
+        } else dados += l + '\r\n';
+        continue;
+      }
+      const c = l.split(/[ :]/)[0].toUpperCase();
+      if (c === 'EHLO') w('250 teste');
+      else if (c === 'RCPT') { para.push(/<(.+)>/.exec(l)[1]); w('250 ok'); }
+      else if (c === 'DATA') { dados = ''; w('354 manda'); }
+      else if (c === 'QUIT') { w('221 tchau'); sock.end(); }
+      else w('250 ok');
+    }
+  });
+  w('220 teste');
+});
+await new Promise(r => smtpFalso.listen(0, '127.0.0.1', r));
+
 // --- Telegram de mentira: guarda as mensagens ---
 const telegram = [];
 const apiTelegram = http.createServer(async (req, res) => {
@@ -309,12 +338,20 @@ try {
   const certCurto = autoassinado(['localhost'], 5);
   const siteCert = https.createServer({ cert: certCurto.cert, key: certCurto.chave }, (req, res) => res.end('ok'));
   await new Promise(r => siteCert.listen(0, '127.0.0.1', r));
-  await admin('/sistemas', { csrf, nome: 'Portal com certificado curto', url: `https://localhost:${siteCert.address().port}/` });
+  const urlCurto = `https://localhost:${siteCert.address().port}/`;
+  const dadosCurto = { csrf, nome: 'Portal com certificado curto', url: urlCurto };
+  assert.match((await admin('/sistemas', { ...dadosCurto, responsavelNome: 'Equipe do Portal' })).html, /Informe o e-mail do responsável/, 'responsável sem e-mail é recusado');
+  assert.match((await admin('/sistemas', { ...dadosCurto, responsavelEmails: 'nao-e-email' })).html, /E-mail do responsável inválido/);
+  await admin('/sistemas', { ...dadosCurto, responsavelNome: 'Equipe do Portal', responsavelEmails: 'portal@empresa.com.br, ti@empresa.com.br' });
+  const telaComResp = (await admin('/sistemas')).html;
+  assert.ok(telaComResp.includes('Equipe do Portal'), 'a lista mostra o responsável');
   assert.match((await admin('/avisos')).html, /Nenhum canal ligado/, 'avisa quando nenhum canal está ligado');
   assert.match((await admin('/avisos', { csrf, minimo: 'alta', telegramAtivo: '1', telegramToken: 'ruim', telegramChat: '1' })).html, /Token do bot do Telegram inválido/);
   assert.match((await admin('/avisos', { csrf, minimo: 'alta', emailAtivo: '1', smtpServidor: 'smtp.empresa.com.br', smtpPorta: '25', smtpSeguranca: 'nenhuma', smtpUsuario: 'x', smtpSenha: 'y', smtpDe: 'a@empresa.com.br', smtpPara: 'b@empresa.com.br' })).html, /senha iria aberta/, 'recusa senha de e-mail sem criptografia');
   const TOKEN_TG = '123456789:' + 'B'.repeat(35);
-  const teste = await admin('/avisos', { csrf, minimo: 'baixa', endereco: 'https://sonda.empresa.com.br', atrasadas: '1', certificados: '1', telegramAtivo: '1', telegramToken: TOKEN_TG, telegramChat: '-1001234', testar: 'telegram' });
+  // E-mail ligado com "ti@" nos destinatários gerais: o responsável "ti@" não recebe duas vezes; "portal@" recebe só o do seu sistema.
+  const teste = await admin('/avisos', { csrf, minimo: 'baixa', endereco: 'https://sonda.empresa.com.br', atrasadas: '1', certificados: '1', telegramAtivo: '1', telegramToken: TOKEN_TG, telegramChat: '-1001234', testar: 'telegram',
+    emailAtivo: '1', smtpServidor: '127.0.0.1', smtpPorta: String(smtpFalso.address().port), smtpSeguranca: 'nenhuma', smtpDe: 'sonda@empresa.com.br', smtpPara: 'ti@empresa.com.br' });
   assert.match(teste.html, /Aviso de teste enviado por Telegram/);
   const tgTeste = telegram.findLast(t => t.text?.includes('aviso de teste'));
   assert.ok(tgTeste?.url === `/bot${TOKEN_TG}/sendMessage` && tgTeste.chat_id === '-1001234', 'o teste chega no Telegram');
@@ -324,6 +361,12 @@ try {
   assert.equal(telegram.filter(t => /Certificado HTTPS perto de vencer/.test(t.text)).length, avisosCert, 'não repete o aviso do certificado no mesmo dia');
   siteCert.close();
   console.log('ok: aviso de certificado HTTPS perto de vencer');
+  assert.ok(await esperar(() => emails.some(e => e.para.join() === 'portal@empresa.com.br' && /Portal com certificado curto: certificado HTTPS perto de vencer/.test(e.texto)), 10000), 'o responsável recebe o aviso do certificado do seu sistema');
+  assert.ok(emails.some(e => e.para.join() === 'ti@empresa.com.br' && /certificado/i.test(e.texto)), 'os destinatários gerais também recebem');
+  assert.ok(!emails.some(e => e.para.includes('ti@empresa.com.br') && e.para.includes('portal@empresa.com.br')), 'quem já é destinatário geral não recebe de novo como responsável');
+  let idCurto; for (const mm of telaComResp.matchAll(/id="s-([0-9a-f-]{36})"/g)) if (telaComResp.slice(mm.index, mm.index + 400).includes('certificado curto')) idCurto = mm[1];
+  assert.match((await admin(`/sistemas/${idCurto}`)).html, /Último aviso entregue/, 'o cadastro mostra que o aviso ao responsável chegou');
+  console.log('ok: responsável pelo sistema recebe por e-mail');
   assert.ok(!(await readFile(join(dados, 'preferencias.json'), 'utf8')).includes(TOKEN_TG), 'token do bot fica cifrado');
   const telaAv = (await admin('/avisos')).html;
   assert.ok(!telaAv.includes(TOKEN_TG) && telaAv.includes('Último envio deu certo') && telaAv.includes('Funcionando') && !telaAv.includes('Nenhum canal ligado'), 'token não volta para a tela; mostra o último envio e a situação do canal');
@@ -495,7 +538,7 @@ try {
 } catch (e) {
   console.error(saida.slice(-3000)); throw e;
 } finally {
-  proc.kill(); site.fechar(); github.close(); apiTelegram.close(); apiJira.close();
+  proc.kill(); site.fechar(); github.close(); apiTelegram.close(); smtpFalso.close(); apiJira.close();
   await new Promise(r => setTimeout(r, 500));
   await rm(dados, { recursive: true, force: true });
 }

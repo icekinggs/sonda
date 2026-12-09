@@ -2793,6 +2793,8 @@ html.tema-escuro .novidades-fundo { background: rgba(0, 0, 0, 0.6); }
 .so-semanal, .so-mensal { max-width: 16rem; }
 .agenda-proxima { display: inline-flex; align-items: flex-start; gap: var(--e-1); font-size: var(--t-12); color: var(--texto-2); }
 .agenda-proxima .icone { margin-top: 0.15em; flex: none; }
+.sistema-responsavel { display: inline-flex; align-items: center; gap: var(--e-1); }
+.sistema-responsavel .icone { flex: none; }
 .estado-aviso { display: flex; align-items: center; gap: var(--e-1); margin: 0; }
 
 /* Avisos: cartões com a situação de cada canal e canais que se abrem ao ligar */

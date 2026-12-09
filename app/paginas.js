@@ -214,7 +214,7 @@ export function atrasadasPorSistema(sistemas) {
     const hist = historicoAte(v);
     const itens = agrupar(abertos(v)).map(g => ({ g, p: prazoDe(g.info.sev, abertaDesde(hist, v, g.id)) })).filter(x => x.p && x.p.dias < 0)
       .map(({ g, p }) => ({ sev: rotuloSev(g.info.sev), titulo: g.info.titulo, dias: -p.dias }));
-    if (itens.length) r.push({ sistema: s.nome, varredura: v.id, itens });
+    if (itens.length) r.push({ sistema: s.nome, sistemaId: s.id, varredura: v.id, itens });
   }
   return r;
 }
@@ -269,11 +269,12 @@ export function resumoExecutivo(sistemas, lista, dias = 30) {
     pontos: atrasadasPorSistema(sistemas),
   };
 }
-// Texto curto do resumo executivo, para os avisos do mês.
-export function textoExecutivo(r) {
+// Texto curto do resumo executivo, para os avisos do mês. Com "nome", é o resumo de um sistema só (para o responsável).
+export function textoExecutivo(r, nome = '') {
   const total = soma4(r.n);
   return {
-    titulo: `Resumo dos últimos ${r.dias} dias: ${plural(total, 'falha aberta', 'falhas abertas')} em ${plural(r.com.length, 'sistema', 'sistemas')}`,
+    titulo: nome ? `${nome}: resumo dos últimos ${r.dias} dias, ${plural(total, 'falha aberta', 'falhas abertas')}`
+      : `Resumo dos últimos ${r.dias} dias: ${plural(total, 'falha aberta', 'falhas abertas')} em ${plural(r.com.length, 'sistema', 'sistemas')}`,
     linhas: [
       `${plural(r.corrigidas, 'falha corrigida', 'falhas corrigidas')}${r.tempoMedio != null ? ` (em média ${plural(r.tempoMedio, 'dia', 'dias')} para corrigir)` : ''}, ${plural(r.novas, 'nova', 'novas')}, ${plural(r.atrasadas, 'atrasada', 'atrasadas')}.`,
       ...r.com.map(x => `• ${x.s.nome}: ${resumoContagem(x.n)}${x.nBase ? ` (eram ${soma4(x.nBase)})` : ''}${x.atrasadas ? `, ${plural(x.atrasadas, 'atrasada', 'atrasadas')}` : ''}`),
@@ -1175,7 +1176,7 @@ export function telaSistemas(c, sistemas, nomes, lista) {
     const ultima = daqui[0]; const conc = daqui.find(v => v.situacao === 'concluída');
     const pior = conc && piorSev(contagem(abertos(conc)));
     return `<tr id="s-${s.id}">
-  <td class="celula-topo"><div class="celula-principal"><span class="nome">${esc(s.nome)}</span><span class="endereco">${esc(semProtocolo(s.url))}</span>${s.obs ? `<span class="minimo texto-3">${esc(s.obs)}</span>` : ''}</div></td>
+  <td class="celula-topo"><div class="celula-principal"><span class="nome">${esc(s.nome)}</span><span class="endereco">${esc(semProtocolo(s.url))}</span>${s.obs ? `<span class="minimo texto-3">${esc(s.obs)}</span>` : ''}${s.responsavel ? `<span class="minimo texto-2 sistema-responsavel" title="${esc(s.responsavel.emails.join(', '))}">${ic('usuarios', 'icone--14')}${esc(s.responsavel.nome || s.responsavel.emails[0])}${s.responsavel.ultimo?.ok === false ? ' <span class="texto-erro">· aviso falhou</span>' : ''}</span>` : ''}</div></td>
   <td data-rotulo="Login">${s.login ? `<div class="celula-principal"><span>automático</span><span class="endereco">${esc(s.login.usuario)}</span>${formBotao(c, `/sistemas/${s.id}/testar`, `${ic('entrar')}Testar login`, 'botao botao--link pequeno')}</div>` : '<span class="texto-3">—</span>'}</td>
   <td data-rotulo="Certificado" class="sem-quebra">${s.inseguro ? '<span class="selo selo--contorno">interno aceito</span>' : 'exige válido'}</td>
   <td data-rotulo="Última varredura"><div class="celula-principal">${!ultima ? '<span class="texto-3">nunca</span>' : ultima.situacao === 'concluída' ? quando(ultima.inicio) : `<span>${selo(ultima.situacao)}<span class="situacao-detalhe">${ultima.situacao === 'rodando' ? relativa(ultima.inicio) : `${diaMes(ultima.inicio)} ${hora(ultima.inicio)}`}</span></span>`}${s.agenda ? (p => `<span class="agenda-proxima">${ic('relogio', 'icone--14')}<span>${descricaoAgenda(s.agenda)}<span class="texto-3"> · próxima ${diaMes(p)} ${hora(p)}</span></span></span>`)(proximaDoSistema(s).toISOString()) : ''}${s.bloqueio ? `<span class="agenda-proxima">${ic('proibido', 'icone--14')}<span>${textoBloqueio(s.bloqueio)}</span></span>` : ''}</div></td>
@@ -1212,6 +1213,25 @@ function campoAgenda(a) {
   </fieldset>`;
 }
 
+// Quem cuida do sistema: recebe por e-mail os avisos e resumos só dele.
+function campoResponsavel(r = {}) {
+  const email = preferencias.avisos?.email;
+  const situacao = !email?.ativo
+    ? alerta('aviso', 'O e-mail está desligado na tela <a href="/avisos#canal-email">Avisos</a>. O responsável fica registrado, mas só recebe depois que o e-mail for ligado lá.')
+    : r.ultimo ? (r.ultimo.ok ? `<p class="minimo texto-sucesso">${ic('check', 'icone--14')}Último aviso entregue ${relativa(r.ultimo.em)}.</p>`
+      : alerta('erro', `<strong>O último aviso ao responsável falhou</strong> (${relativa(r.ultimo.em)}): ${esc(r.ultimo.detalhe)}`)) : '';
+  return `<fieldset class="formulario-grupo" aria-describedby="responsavel-nota">
+    <legend class="visualmente-oculto">Responsável</legend>
+    <p class="formulario-grupo-titulo" aria-hidden="true">Responsável ${opcional}</p>
+    <div class="duas-colunas">
+      ${campo('campo-resp-nome', 'Nome', `<input class="entrada" name="responsavelNome" type="text" maxlength="80" autocomplete="off" placeholder="Ex.: Equipe do Portal" value="${esc(r.nome)}">`)}
+      ${campo('campo-resp-emails', 'E-mail', `<input class="entrada" name="responsavelEmails" type="text" maxlength="500" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="portal@empresa.com.br" value="${esc((r.emails || []).join(', '))}">`)}
+    </div>
+    <p class="campo-dica" id="responsavel-nota">Recebe por e-mail só o que é deste sistema: falhas novas, varredura agendada que falhou, certificado perto de vencer, falhas atrasadas (toda segunda) e o resumo do mês. Segue as escolhas da tela Avisos. Até 5 e-mails, separados por vírgula. Apague para parar de enviar.</p>
+    ${situacao}
+  </fieldset>`;
+}
+
 export function telaSistemaForm(c, s = {}) {
   const editar = !!s.id;
   return layout(editar ? 'Editar sistema' : 'Cadastrar sistema', `${cabecalho(editar ? esc(s.nome) : 'Cadastrar sistema', { sobre: migalha('/sistemas', 'Sistemas', editar ? 'Editar' : 'Novo') })}${avisos(c)}
@@ -1221,6 +1241,7 @@ export function telaSistemaForm(c, s = {}) {
   ${campo('campo-url', 'Endereço do sistema', `<input class="entrada entrada--mono" name="url" type="url" maxlength="300" placeholder="https://homologacao.empresa.com.br/sistema" required spellcheck="false" autocapitalize="none" inputmode="url" value="${esc(s.url)}">`, { dica: 'A varredura não sai deste caminho.' })}
   <label class="caixa-selecao"><input type="checkbox" name="inseguro" value="1" aria-describedby="cert-dica"${s.inseguro ? ' checked' : ''}><span class="caixa-selecao-texto">Aceitar certificado interno</span><span class="campo-dica" id="cert-dica">Marque se o sistema usa certificado emitido pela CA da própria empresa ou autoassinado. Sem isso, a varredura para em erro de certificado.</span></label>
   ${campo('obs', 'Observação', `<textarea class="entrada" name="obs" rows="2" maxlength="120" placeholder="Ex.: Evitar entre 18h e 20h">${esc(s.obs)}</textarea>`, { opc: true })}
+  ${campoResponsavel(s.responsavel || {})}
   <fieldset class="formulario-grupo" aria-describedby="login-nota">
     <legend class="visualmente-oculto">Login automático</legend>
     <p class="formulario-grupo-titulo" aria-hidden="true">Login automático ${opcional}</p>
@@ -1520,7 +1541,7 @@ export function telaConfiguracoes(c, resumo = {}) {
 }
 
 // ---------- Avisos ----------
-export function telaAvisos(c, { av = {}, sugestao = '' }) {
+export function telaAvisos(c, { av = {}, sugestao = '', responsaveis = 0 }) {
   const f = c.form || null;
   const val = (campoForm, salvo) => esc(f ? f[campoForm] ?? '' : salvo ?? '');
   const marcado = (campoForm, salvo) => (f ? f[campoForm] === '1' : !!salvo) ? ' checked' : '';
@@ -1570,7 +1591,7 @@ ${nenhum ? alerta('aviso', '<strong>Nenhum canal ligado.</strong> A Sonda não a
   ${bloco('t-link', 'Link nos avisos', `<p>Cada aviso traz o link do relatório. Use o endereço que a equipe abre no navegador.</p>`,
     campo('avisos-endereco', 'Endereço da Sonda', `<input class="entrada entrada--mono" name="endereco" type="url" maxlength="200" spellcheck="false" autocapitalize="none" placeholder="https://sonda.empresa.com.br" value="${val('endereco', av.endereco || sugestao)}">`))}
 
-  ${canal('email', 'E-mail', e, 'emailAtivo', 'Enviar por e-mail', `<p>Funciona com Microsoft 365, Gmail (com senha de app) ou o servidor de e-mail da empresa.</p>`, `
+  ${canal('email', 'E-mail', e, 'emailAtivo', 'Enviar por e-mail', `<p>Funciona com Microsoft 365, Gmail (com senha de app) ou o servidor de e-mail da empresa.</p><p>${responsaveis ? `${plural(responsaveis, 'sistema tem', 'sistemas têm')} responsável cadastrado: ${responsaveis === 1 ? 'ele recebe' : 'cada um recebe'} por aqui só o que é do seu sistema.` : 'Em <a href="/sistemas">Sistemas</a>, cada sistema pode ter um responsável, que recebe por aqui só o que é dele.'}</p>`, `
   <div class="duas-colunas">
     ${campo('smtp-servidor', 'Servidor SMTP', `<input class="entrada entrada--mono" name="smtpServidor" type="text" maxlength="200" spellcheck="false" autocapitalize="none" placeholder="smtp.office365.com" value="${val('smtpServidor', e.servidor)}">`)}
     ${campo('smtp-porta', 'Porta', `<input class="entrada num" name="smtpPorta" type="number" min="1" max="65535" value="${val('smtpPorta', e.porta || 587)}">`)}
@@ -1581,7 +1602,7 @@ ${nenhum ? alerta('aviso', '<strong>Nenhum canal ligado.</strong> A Sonda não a
     ${campo('smtp-senha', 'Senha', `<input class="entrada" name="smtpSenha" type="password" maxlength="200" autocomplete="new-password"${e.senha ? ` placeholder="${salvo}"` : ''}>`, { opc: true })}
   </div>
   ${campo('smtp-de', 'Remetente', `<input class="entrada" name="smtpDe" type="email" maxlength="200" placeholder="sonda@empresa.com.br" value="${val('smtpDe', e.de)}">`)}
-  ${campo('smtp-para', 'Destinatários', `<input class="entrada" name="smtpPara" type="text" maxlength="1000" placeholder="ti@empresa.com.br, seguranca@empresa.com.br" value="${val('smtpPara', e.para)}">`, { dica: 'Separados por vírgula. Até 20.' })}
+  ${campo('smtp-para', 'Destinatários', `<input class="entrada" name="smtpPara" type="text" maxlength="1000" placeholder="ti@empresa.com.br, seguranca@empresa.com.br" value="${val('smtpPara', e.para)}">`, { opc: true, dica: 'Recebem os avisos de todos os sistemas. Separados por vírgula, até 20. Em branco, só os responsáveis de cada sistema recebem.' })}
   <label class="caixa-selecao"><input type="checkbox" name="smtpInseguro" value="1"${marcado('smtpInseguro', e.inseguro)}><span class="caixa-selecao-texto">Aceitar certificado interno</span><span class="campo-dica">Se o servidor de e-mail usa certificado da própria empresa.</span></label>`)}
 
   ${canal('teams', 'Microsoft Teams', t, 'teamsAtivo', 'Enviar para um canal do Teams', `<p>No canal do Teams: <strong>···</strong> → <strong>Fluxos de trabalho</strong> → "Enviar alertas de webhook para um canal". Copie o endereço que o fluxo gera e cole ao lado.</p>`,
