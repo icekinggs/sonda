@@ -150,6 +150,11 @@ ser testado.
 
 - **Login automático:** informe a página de login e um usuário criado só para testes. A Sonda entra sozinha, inclusive em
   formulário com token CSRF, mantém a sessão e entra de novo se ela cair. O botão **Testar login** confere na hora.
+  - **Código de verificação (2 fatores):** cole a chave do app autenticador do usuário de teste (ou o endereço
+    `otpauth://` do QR code). A Sonda gera o código de 6 dígitos sozinha. Fica cifrada.
+  - **SSO (Microsoft Entra ID, Keycloak, ADFS, Okta):** marque **Entrar pelo navegador**. A Sonda abre o login num Edge ou
+    Chrome sem janela, preenche cada etapa (usuário, senha, código, "continuar conectado") e volta ao sistema com a sessão.
+    O Google costuma bloquear navegador automático.
 - **Controle de acesso:** informe também um **segundo usuário, sem privilégios**. A Sonda navega com ele e tenta abrir,
   digitando o endereço, as páginas que só o usuário principal vê.
 - **APIs e sistemas modernos:** informe a especificação Swagger/OpenAPI, ou deixe a Sonda procurar sozinha. Para sistemas em

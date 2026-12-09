@@ -1,9 +1,22 @@
 // Site propositalmente vulnerável, usado só nos testes. Nunca rode isto exposto na rede.
 import http from 'node:http';
+import { createHmac } from 'node:crypto';
+
+// Código de 6 dígitos (TOTP) para o usuário com 2 fatores e para o SSO de mentira.
+export const SEGREDO_2FA = 'JBSWY3DPEHPK3PXPJBSWY3DP';
+export function codigo2fa(segredo = SEGREDO_2FA, agora = Date.now()) {
+  let bits = ''; const bytes = [];
+  for (const ch of segredo) bits += 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'.indexOf(ch).toString(2).padStart(5, '0');
+  for (let i = 0; i + 8 <= bits.length; i += 8) bytes.push(parseInt(bits.slice(i, i + 8), 2));
+  const c = Buffer.alloc(8); c.writeBigUInt64BE(BigInt(Math.floor(agora / 30e3)));
+  const h = createHmac('sha1', Buffer.from(bytes)).update(c).digest(); const o = h[19] & 15;
+  return String((h.readUInt32BE(o) & 0x7fffffff) % 1e6).padStart(6, '0');
+}
 
 export async function criarSite() {
   const esc = s => s.replace(/[<>"'&]/g, c => `&#${c.charCodeAt(0)};`);
   const visitados = [];
+  const pendentes2fa = new Set(); const tickets = new Map();
   const sessoes = new Map(); /* sessão → usuário */ const logins = { ok: 0, errado: 0 }; let expirou = false;
   // JWT sem assinatura (alg: none): token forjável que o "sistema" emite num cookie.
   const b64url = o => Buffer.from(JSON.stringify(o)).toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
@@ -24,14 +37,42 @@ const srv = http.createServer(async (req, res) => {
     if (req.method !== 'POST') return formLogin();
     let corpo = ''; for await (const p of req) corpo += p;
     const f = new URLSearchParams(corpo);
-    const SENHAS = { teste: 'segredo123', teste500: 'segredo123', quebra: 'segredo123', comum: 'comum123' };
+    const SENHAS = { teste2fa: 'segredo123', teste: 'segredo123', teste500: 'segredo123', quebra: 'segredo123', comum: 'comum123' };
     if (f.get('csrf') !== 'tok123' || SENHAS[f.get('usuario')] !== f.get('senha')) { logins.errado++; return formLogin(true); }
     // Como o sistema real em IIS: com usuário e senha certos, quebra (500, sem sessão) se o pedido não parecer de navegador
     const naoNavegador = f.has('manterConectado') || !req.headers.referer || !/Mozilla/.test(req.headers['user-agent'] || '');
     if (naoNavegador || f.get('usuario') === 'quebra') { res.writeHead(500, { 'content-type': 'text/html' }); return res.end('<html><head><title>NullReferenceException em LoginController</title></head><body>Erro</body></html>'); }
+    // "teste2fa": depois da senha, pede o código do app autenticador.
+    if (f.get('usuario') === 'teste2fa') { const p = Math.random().toString(36).slice(2); pendentes2fa.add(p); return html(`<p>Verificação em duas etapas: digite o código do app autenticador.</p><form method="post" action="/app/codigo"><input type="hidden" name="pendente" value="${p}"><input type="text" name="codigo" autocomplete="one-time-code" inputmode="numeric"><button>Verificar</button></form>`); }
     const t = Math.random().toString(36).slice(2); sessoes.set(t, f.get('usuario')); logins.ok++;
     // "teste500": entra, mas a página depois do login quebra (aconteceu num sistema real em IIS)
     res.writeHead(302, { location: f.get('usuario') === 'teste500' ? '/app/quebrada' : '/app/painel', 'set-cookie': `sid=${t}; Path=/app; HttpOnly` }); return res.end();
+  }
+  if (u.pathname === '/app/codigo' && req.method === 'POST') {
+    let corpo = ''; for await (const p of req) corpo += p;
+    const f = new URLSearchParams(corpo);
+    if (!pendentes2fa.has(f.get('pendente')) || f.get('codigo') !== codigo2fa()) { logins.errado++; return html('<p>Código de verificação incorreto.</p><form method="post" action="/app/codigo"><input type="text" name="codigo"><button>Verificar</button></form>'); }
+    pendentes2fa.delete(f.get('pendente'));
+    const t = Math.random().toString(36).slice(2); sessoes.set(t, 'teste2fa'); logins.ok++;
+    res.writeHead(302, { location: '/app/painel', 'set-cookie': `sid=${t}; Path=/app; HttpOnly` }); return res.end();
+  }
+  // SSO de mentira (como o login da Microsoft): e-mail → senha → código → "continuar conectado?" → volta ao sistema.
+  if (u.pathname === '/app/sso') { res.writeHead(302, { location: '/idp/login?volta=/app/sso-retorno' }); return res.end(); }
+  if (u.pathname === '/app/sso-retorno') {
+    const usuario = tickets.get(q('ticket')); tickets.delete(q('ticket'));
+    if (!usuario) { res.writeHead(302, { location: '/app/sso' }); return res.end(); }
+    const t = Math.random().toString(36).slice(2); sessoes.set(t, usuario); logins.ok++;
+    res.writeHead(302, { location: '/app/painel', 'set-cookie': `sid=${t}; Path=/app; HttpOnly` }); return res.end();
+  }
+  if (u.pathname === '/idp/login' || u.pathname === '/idp/fim') {
+    if (req.method !== 'POST') return html('<h1>Entrar</h1><form method="post" action="/idp/login"><input type="email" name="loginfmt" placeholder="E-mail"><input type="submit" value="Próximo"></form>');
+    let corpo = ''; for await (const p of req) corpo += p;
+    const f = new URLSearchParams(corpo); const conta = f.get('loginfmt') || '';
+    const oculto = `<input type="hidden" name="loginfmt" value="${esc(conta)}">`;
+    if (u.pathname === '/idp/fim') { const t = Math.random().toString(36).slice(2); tickets.set(t, conta); res.writeHead(302, { location: '/app/sso-retorno?ticket=' + t }); return res.end(); }
+    if (f.has('otc')) return f.get('otc') === codigo2fa() ? html(`<p>Continuar conectado?</p><form method="post" action="/idp/fim">${oculto}<input type="submit" value="Não"><input type="submit" value="Sim"></form>`) : html('<p>Código errado</p>');
+    if (f.has('passwd')) return f.get('passwd') === 'sso123' && conta === 'teste@exemplo.com.br' ? html(`<p>Digite o código do app</p><form method="post" action="/idp/login">${oculto}<input type="text" name="otc" placeholder="Código"><input type="submit" value="Verificar"></form>`) : html(`<p>Senha incorreta</p><form method="post" action="/idp/login">${oculto}<input type="password" name="passwd"><input type="submit" value="Entrar"></form>`);
+    return html(`<h1>Digite a senha</h1><form method="post" action="/idp/login">${oculto}<input type="password" name="passwd" placeholder="Senha"><input type="submit" value="Entrar"></form>`);
   }
   // Esqueceram de exigir login nesta página: abre para qualquer um, com o conteúdo da área logada.
   if (u.pathname === '/app/extrato') return html('Extrato da conta 12345: saldo R$ 1.000,00 <a href="/app/sair">sair</a>');

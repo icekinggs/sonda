@@ -1,7 +1,7 @@
 // Confere se a varredura acha cada falha do site vulnerável de mentira.
 import assert from 'node:assert/strict';
 import { varrer, acharNavegador, componentesEm, normasDe, referenciasDe } from '../app/scanner.js';
-import { criarSite } from './site-vulneravel.js';
+import { criarSite, SEGREDO_2FA } from './site-vulneravel.js';
 
 const site = await criarSite();
 const { visitados } = site;
@@ -130,6 +130,24 @@ const r3 = await varrer({ alvo: s3.url + 'app/painel', base: s3.url + 'app', log
 s3.fechar();
 assert.ok(!r3.sessao.ok && /recusados/.test(r3.sessao.detalhe), 'avisa quando a senha está errada');
 console.log('ok: sistema em caminho com login automático');
+
+// Login com código de verificação (2 fatores) e login pelo navegador (SSO em várias etapas).
+{
+  const s = await criarSite();
+  const sem = await varrer({ alvo: s.url + 'app/painel', base: s.url + 'app', login: { url: s.url + 'app/login', usuario: 'teste2fa', senha: 'segredo123' }, soLogin: true });
+  assert.ok(!sem.sessao.ok && /código de verificação/.test(sem.sessao.detalhe), 'sem o segredo, explica que o login pede o código: ' + sem.sessao.detalhe);
+  const com = await varrer({ alvo: s.url + 'app/painel', base: s.url + 'app', login: { url: s.url + 'app/login', usuario: 'teste2fa', senha: 'segredo123', totp: SEGREDO_2FA }, soLogin: true });
+  assert.ok(com.sessao.ok && /código de verificação/.test(com.sessao.detalhe), 'entra com o código gerado do segredo: ' + com.sessao.detalhe);
+  if (acharNavegador() && typeof WebSocket !== 'undefined') {
+    const sso = await varrer({ alvo: s.url + 'app/painel', base: s.url + 'app', maxPaginas: 5, login: { url: s.url + 'app/sso', usuario: 'teste@exemplo.com.br', senha: 'sso123', totp: SEGREDO_2FA, navegador: true } });
+    assert.ok(sso.sessao.ok, 'SSO pelo navegador: ' + sso.sessao.detalhe);
+    assert.ok(s.visitados.filter(p => p === '/app/painel').length >= 2, 'depois do SSO, a varredura segue logada');
+    const errada = await varrer({ alvo: s.url + 'app/painel', base: s.url + 'app', login: { url: s.url + 'app/sso', usuario: 'teste@exemplo.com.br', senha: 'errada', totp: SEGREDO_2FA, navegador: true }, soLogin: true });
+    assert.ok(!errada.sessao.ok && /parou/.test(errada.sessao.detalhe), 'senha errada no SSO não passa: ' + errada.sessao.detalhe);
+    console.log('ok: login com código de verificação e SSO pelo navegador');
+  } else console.log('ok: login com código de verificação; sem Edge/Chrome nesta máquina: SSO não testado');
+  s.fechar();
+}
 
 // Login certo, mas a página seguinte dá HTTP 500: considera logado e avisa.
 const s4 = await criarSite();

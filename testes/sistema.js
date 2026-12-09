@@ -10,7 +10,7 @@ import { existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { gzipSync } from 'node:zlib';
-import { criarSite } from './site-vulneravel.js';
+import { criarSite, SEGREDO_2FA } from './site-vulneravel.js';
 
 const RAIZ = join(import.meta.dirname, '..');
 const APP = join(RAIZ, 'app'); // o sistema fica em app/; o package.json, na raiz
@@ -150,6 +150,15 @@ try {
   assert.ok(!(await readFile(join(dados, 'sistemas.json'), 'utf8')).includes('comum123'), 'senha do usuário comum fica cifrada');
   assert.match((await admin(`/sistemas/${idSis}/testar`, { csrf })).html, /Usuário comum: Entrou como comum/, 'testar login confere os dois usuários');
   assert.match((await admin(`/sistemas/${idSis}/testar`, { csrf })).html, /Entrou como teste/, 'editar sem digitar a senha mantém a senha salva');
+  // Sistema com código de verificação (2 fatores) no login: o segredo fica cifrado e a Sonda gera o código.
+  assert.match((await admin('/sistemas', { csrf, nome: 'App 2FA', url: site.url + 'app/dois', loginUrl: site.url + 'app/login', loginUsuario: 'teste2fa', loginSenha: 'segredo123', loginTotp: 'não é base32!' })).html, /Segredo do código de verificação inválido/);
+  await admin('/sistemas', { csrf, nome: 'App 2FA', url: site.url + 'app/dois', loginUrl: site.url + 'app/login', loginUsuario: 'teste2fa', loginSenha: 'segredo123', loginTotp: `otpauth://totp/Teste:teste2fa?secret=${SEGREDO_2FA}&issuer=Teste` });
+  const tela2fa = (await admin('/sistemas')).html;
+  const id2fa = [...tela2fa.matchAll(/id="s-([0-9a-f-]{36})"/g)].find(m => tela2fa.slice(m.index, m.index + 300).includes('App 2FA'))[1];
+  assert.ok(!(await readFile(join(dados, 'sistemas.json'), 'utf8')).includes(SEGREDO_2FA), 'segredo do código fica cifrado');
+  assert.match((await admin(`/sistemas/${id2fa}/testar`, { csrf })).html, /Entrou como teste2fa[^<]*com o código de verificação/, 'testar login com código de verificação');
+  assert.ok((await admin(`/sistemas/${id2fa}`)).html.includes('(salvo)'), 'a tela diz que o segredo está salvo, sem mostrar');
+  await admin(`/sistemas/${id2fa}/remover`, { csrf });
 
   assert.match((await admin('/varreduras', { csrf, sistema: idSis, caminho: '../fora' })).html, /dentro do endereço/, 'caminho não sai do sistema');
   const novo = await admin('/usuarios', { csrf, nome: 'Ana Analista', login: 'ana', papel: 'analista' });

@@ -466,7 +466,7 @@ function formularios(html, base) {
   const out = [];
   for (const m of html.matchAll(/<form\b([^>]*)>([\s\S]*?)<\/form>/gi)) {
     let acao; try { acao = new URL(attr(m[1], 'action') || base, base).href; } catch { continue; }
-    const campos = {}; let senha = null, usuario = null;
+    const campos = {}; let senha = null, usuario = null, codigo = null;
     for (const i of m[2].matchAll(/<(?:input|textarea|select)\b([^>]*)>/gi)) {
       const nome = attr(i[1], 'name'); if (!nome) continue;
       const tipo = (attr(i[1], 'type') || 'text').toLowerCase();
@@ -475,10 +475,11 @@ function formularios(html, base) {
       if (tipo === 'radio' && nome in campos) continue;
       campos[nome] = attr(i[1], 'value') ?? (['checkbox', 'radio'].includes(tipo) ? 'on' : tipo === 'email' ? 'teste@exemplo.com' : tipo === 'number' ? '1' : 'teste');
       if (tipo === 'password') senha ??= nome;
+      if (['text', 'number', 'tel'].includes(tipo) && !codigo && (/one-time-code/i.test(attr(i[1], 'autocomplete') || '') || /otp|totp|mfa|2fa|codigo|code|verifica|pin|otc/i.test(nome)) && !/csrf|xsrf|state|nonce|authenticity/i.test(nome)) codigo = nome;
       // campo do usuário: o primeiro de texto, preferindo nomes como login/usuario/email/cpf
       if (['text', 'email', 'tel'].includes(tipo) && (!usuario || /user|login|email|cpf|usuario|matricula/i.test(nome) && !/user|login|email|cpf|usuario|matricula/i.test(usuario))) usuario = nome;
     }
-    out.push({ metodo: (attr(m[1], 'method') || 'get').toUpperCase(), acao, campos, temSenha: !!senha, senha, usuario });
+    out.push({ metodo: (attr(m[1], 'method') || 'get').toUpperCase(), acao, campos, temSenha: !!senha, senha, usuario, codigo });
   }
   return out;
 }
@@ -607,16 +608,22 @@ export const acharNavegador = () => process.env.SONDA_NAVEGADOR || NAVEGADORES.f
 // Sinais de página montada por JavaScript.
 const SPA = /<app-root|ng-version=|data-reactroot|id=["'](root|app|__next|__nuxt)["'][^>]*>\s*<\/div>|__NEXT_DATA__|window\.__NUXT__/i;
 
-// Abre o navegador, visita as páginas e devolve os links e as chamadas de API que o JavaScript fez.
-async function navegar({ paginas, cookies, inseguro, dentro, aoVisitar, sinal }) {
+// Abre o navegador sem janela e conecta pelo protocolo de depuração (CDP). Devolve a aba pronta para usar.
+async function abrirNavegador({ inseguro }) {
   const exe = acharNavegador();
-  if (!exe) return { ok: false, detalhe: 'Nenhum navegador (Edge ou Chrome) encontrado no servidor da Sonda.' };
-  if (typeof WebSocket === 'undefined') return { ok: false, detalhe: 'O Node do servidor é antigo para controlar o navegador (precisa da versão 22 ou mais nova).' };
+  if (!exe) throw Object.assign(new Error('Nenhum navegador (Edge ou Chrome) encontrado no servidor da Sonda.'), { simples: true });
+  if (typeof WebSocket === 'undefined') throw Object.assign(new Error('O Node do servidor é antigo para controlar o navegador (precisa da versão 22 ou mais nova).'), { simples: true });
   const pasta = await mkdtemp(join(tmpdir(), 'sonda-navegador-'));
   const args = ['--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check', '--disable-extensions', '--disable-sync',
     '--disable-background-networking', '--disable-dev-shm-usage', '--mute-audio', '--remote-debugging-port=0', `--user-data-dir=${pasta}`, 'about:blank'];
   // Primeiro com a sandbox do navegador. No Linux, se o sistema não deixar (serviço, root, AppArmor), tenta sem ela.
-  let proc = null; let semSandbox = false;
+  let proc = null; let semSandbox = false; let ws = null;
+  const fechar = async () => {
+    try { ws?.close(); } catch { /* já fechado */ }
+    proc?.kill();
+    await new Promise(r => setTimeout(r, 300));
+    await rm(pasta, { recursive: true, force: true }).catch(() => {});
+  };
   const abrir = async extra => {
     let saiu = false;
     proc = spawn(exe, [...extra, ...args], { stdio: 'ignore', env: { ...process.env, HOME: process.env.HOME || pasta } });
@@ -628,12 +635,10 @@ async function navegar({ paginas, cookies, inseguro, dentro, aoVisitar, sinal })
     }
     proc.kill(); return null;
   };
-  const chamadas = new Map(); const links = new Set(); const htmls = [];
-  let ws;
   try {
     let porta = await abrir([]);
     if (!porta && process.platform === 'linux') { semSandbox = true; porta = await abrir(['--no-sandbox']); }
-    if (!porta) return { ok: false, detalhe: 'O navegador não abriu.' };
+    if (!porta) throw Object.assign(new Error('O navegador não abriu.'), { simples: true });
     const versao = await (await fetch(`http://127.0.0.1:${porta}/json/version`)).json();
     ws = new WebSocket(versao.webSocketDebuggerUrl);
     await new Promise((ok, falha) => { ws.onopen = ok; ws.onerror = () => falha(new Error('não conectou no navegador')); });
@@ -652,9 +657,25 @@ async function navegar({ paginas, cookies, inseguro, dentro, aoVisitar, sinal })
     const { sessionId } = await cmd('Target.attachToTarget', { targetId, flatten: true });
     const s = (m, p) => cmd(m, p, sessionId);
     let carregou = () => {};
+    eventos.push(m => { if (m.sessionId === sessionId && m.method === 'Page.loadEventFired') carregou(); });
+    await s('Page.enable'); await s('Network.enable');
+    if (inseguro) await s('Security.setIgnoreCertificateErrors', { ignore: true });
+    // Espera a página carregar (no máximo 15 s) depois de uma ação: navegar, clicar.
+    const esperarCarga = async (acao, ms = 15000) => { await Promise.race([new Promise(r => { carregou = r; Promise.resolve(acao()).catch(r); }), new Promise(r => setTimeout(r, ms))]); };
+    const avaliar = async expr => { const { result } = await s('Runtime.evaluate', { expression: expr, returnByValue: true }).catch(() => ({})); return result?.value; };
+    return { s, eventos, sessionId, esperarCarga, avaliar, semSandbox, fechar };
+  } catch (e) { await fechar(); throw e; }
+}
+
+// Abre o navegador, visita as páginas e devolve os links e as chamadas de API que o JavaScript fez.
+async function navegar({ paginas, cookies, inseguro, dentro, aoVisitar, sinal }) {
+  const chamadas = new Map(); const links = new Set(); const htmls = [];
+  let nav;
+  try {
+    nav = await abrirNavegador({ inseguro });
+    const { s, eventos, sessionId } = nav;
     eventos.push(m => {
       if (m.sessionId !== sessionId) return;
-      if (m.method === 'Page.loadEventFired') carregou();
       if (m.method === 'Network.requestWillBeSent' && ['XHR', 'Fetch'].includes(m.params.type)) {
         const q = m.params.request; let u; try { u = new URL(q.url); } catch { return; }
         if (!dentro(u)) return;
@@ -662,29 +683,102 @@ async function navegar({ paginas, cookies, inseguro, dentro, aoVisitar, sinal })
         if (!chamadas.has(k) && chamadas.size < 200) chamadas.set(k, { metodo: q.method, url: u.href, corpo: q.postData || null, tipo: q.headers?.['Content-Type'] || q.headers?.['content-type'] || '' });
       }
     });
-    await s('Page.enable'); await s('Network.enable');
-    if (inseguro) await s('Security.setIgnoreCertificateErrors', { ignore: true });
     // Nada de sair, apagar ou excluir enquanto navega.
     await s('Network.setBlockedURLs', { urls: ['*logout*', '*logoff*', '*signout*', '*sign-out*', '*/sair*', '*excluir*', '*delete*', '*remover*'] });
     if (cookies.length) await s('Network.setCookies', { cookies });
     for (const url of paginas) {
       if (sinal?.aborted) break;
       aoVisitar?.(url);
-      await Promise.race([new Promise(r => { carregou = r; s('Page.navigate', { url }).catch(r); }), new Promise(r => setTimeout(r, 15000))]);
+      await nav.esperarCarga(() => s('Page.navigate', { url }));
       await new Promise(r => setTimeout(r, 1500)); // as chamadas de API que a tela faz logo depois de abrir
-      const { result } = await s('Runtime.evaluate', { expression: 'JSON.stringify({ l: [...document.querySelectorAll("a[href]")].map(a => a.href).slice(0, 500), h: document.documentElement.outerHTML.slice(0, 500000), u: location.href })', returnByValue: true }).catch(() => ({}));
-      const r = result?.value ? JSON.parse(result.value) : null;
+      const v = await nav.avaliar('JSON.stringify({ l: [...document.querySelectorAll("a[href]")].map(a => a.href).slice(0, 500), h: document.documentElement.outerHTML.slice(0, 500000), u: location.href })');
+      const r = v ? JSON.parse(v) : null;
       if (r) { r.l.forEach(l => links.add(l)); htmls.push({ url: r.u, html: r.h }); }
     }
-    return { ok: true, detalhe: `${paginas.length} ${paginas.length === 1 ? 'página aberta' : 'páginas abertas'} no navegador${semSandbox ? ' (sem a sandbox, que o servidor não permitiu)' : ''}; ${chamadas.size} ${chamadas.size === 1 ? 'chamada' : 'chamadas'} de API encontradas.`, chamadas: [...chamadas.values()], links: [...links], htmls };
+    return { ok: true, detalhe: `${paginas.length} ${paginas.length === 1 ? 'página aberta' : 'páginas abertas'} no navegador${nav.semSandbox ? ' (sem a sandbox, que o servidor não permitiu)' : ''}; ${chamadas.size} ${chamadas.size === 1 ? 'chamada' : 'chamadas'} de API encontradas.`, chamadas: [...chamadas.values()], links: [...links], htmls };
   } catch (e) {
-    return { ok: false, detalhe: `Não consegui usar o navegador: ${e.message}` };
-  } finally {
-    try { ws?.close(); } catch { /* já fechado */ }
-    proc?.kill();
-    await new Promise(r => setTimeout(r, 300));
-    await rm(pasta, { recursive: true, force: true }).catch(() => {});
-  }
+    return { ok: false, detalhe: e.simples ? e.message : `Não consegui usar o navegador: ${e.message}` };
+  } finally { await nav?.fechar(); }
+}
+
+// Login pelo navegador, para SSO (Microsoft Entra, Google, Keycloak, ADFS, Okta) e telas montadas por JavaScript.
+// Em cada etapa, preenche o que aparecer (usuário, senha, código de 6 dígitos), clica no botão e espera a próxima,
+// até voltar para o sistema. No fim, entrega os cookies do sistema para a varredura seguir sem navegador.
+const ETAPA_LOGIN = `(() => {
+  const vis = e => { const r = e.getBoundingClientRect(); const st = getComputedStyle(e); return r.width > 0 && r.height > 0 && st.visibility !== 'hidden' && !e.disabled && !e.readOnly; };
+  const txt = i => [i.name, i.id, i.placeholder, i.getAttribute('aria-label'), i.autocomplete].join(' ');
+  const ins = [...document.querySelectorAll('input')].filter(vis);
+  const senha = ins.find(i => i.type === 'password');
+  const codigo = ins.find(i => i !== senha && /^(text|number|tel)$/.test(i.type) && /one-time-code|otp|totp|mfa|2fa|codigo|código|code|verifica|pin\\b|otc/i.test(txt(i)));
+  const usuario = ins.find(i => i !== codigo && (i.type === 'email' || /^text$/.test(i.type) && /user|login|e-?mail|cpf|usuario|usuário|matricula|account|conta|loginfmt/i.test(txt(i))));
+  return JSON.stringify({ u: location.href, senha: !!senha, codigo: !!codigo, usuario: !!usuario && !usuario.value, titulo: document.title.slice(0, 120) });
+})()`;
+const PREENCHER = (valores) => `(() => {
+  const v = ${JSON.stringify(valores)};
+  const vis = e => { const r = e.getBoundingClientRect(); const st = getComputedStyle(e); return r.width > 0 && r.height > 0 && st.visibility !== 'hidden' && !e.disabled; };
+  const txt = i => [i.name, i.id, i.placeholder, i.getAttribute('aria-label'), i.autocomplete].join(' ');
+  const set = (el, x) => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, x); el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); };
+  const ins = [...document.querySelectorAll('input')].filter(vis);
+  const senha = ins.find(i => i.type === 'password');
+  const codigo = ins.find(i => i !== senha && /^(text|number|tel)$/.test(i.type) && /one-time-code|otp|totp|mfa|2fa|codigo|código|code|verifica|pin\\b|otc/i.test(txt(i)));
+  const usuario = ins.find(i => i !== codigo && (i.type === 'email' || /^text$/.test(i.type) && /user|login|e-?mail|cpf|usuario|usuário|matricula|account|conta|loginfmt/i.test(txt(i))));
+  let ultimo = null;
+  if (usuario && !usuario.value && v.usuario) { set(usuario, v.usuario); ultimo = usuario; }
+  if (senha && v.senha) { set(senha, v.senha); ultimo = senha; }
+  if (codigo && v.codigo) { set(codigo, v.codigo); ultimo = codigo; }
+  const raiz = ultimo?.form || document;
+  const botoes = [...raiz.querySelectorAll('button, input[type=submit], [role=button]')].filter(vis);
+  const nome = b => (b.innerText || b.value || b.getAttribute('aria-label') || '').trim();
+  const PROXIMO = /^(entrar|acessar|login|log in|sign in|next|próximo|proximo|avançar|avancar|continuar|continue|verificar|verify|confirmar|confirm|enviar|submit|ok|sim|yes|aceitar|accept)$/i;
+  const SAIR = /cancel|voltar|back|esqueci|forgot|sair|logout|não|nao|^no$/i;
+  const b = botoes.find(x => PROXIMO.test(nome(x))) || (ultimo && botoes.find(x => (x.type === 'submit') && !SAIR.test(nome(x))));
+  if (b) { b.click(); return 'clicou: ' + nome(b); }
+  if (ultimo?.form) { ultimo.form.requestSubmit ? ultimo.form.requestSubmit() : ultimo.form.submit(); return 'enviou o formulário'; }
+  return '';
+})()`;
+async function loginNavegador({ cred, codigo, origem, caminhoLogin, inseguro, sinal }) {
+  let nav;
+  try {
+    nav = await abrirNavegador({ inseguro });
+    await nav.esperarCarga(() => nav.s('Page.navigate', { url: cred.url }));
+    let ultimaUrl = ''; let repeticoes = 0; const passos = [];
+    for (let i = 0; i < 12; i++) {
+      if (sinal?.aborted) throw new Error('cancelada');
+      await new Promise(r => setTimeout(r, 1200)); // telas que montam o formulário por JavaScript
+      const e = JSON.parse(await nav.avaliar(ETAPA_LOGIN) || '{}');
+      if (e.codigo && codigo) e.valorCodigo = await codigo();
+      if (!e.u) break;
+      const aqui = new URL(e.u);
+      const deVolta = aqui.origin === origem && !e.senha && !e.codigo && !e.usuario && aqui.pathname !== caminhoLogin;
+      if (deVolta) {
+        const { cookies } = await nav.s('Network.getAllCookies');
+        const host = new URL(origem).hostname;
+        const doSistema = cookies.filter(c => { const d = c.domain.replace(/^\./, ''); return host === d || host.endsWith('.' + d); });
+        return { ok: true, cookies: doSistema.map(c => [c.name, c.value]), detalhe: `Entrou como ${cred.usuario} pelo navegador${passos.length > 1 ? ` (${passos.length} etapas: ${[...new Set(passos)].join(' → ')})` : ''}.` };
+      }
+      if (e.codigo && !codigo) return { ok: false, detalhe: `O login pediu o código de verificação (2 fatores) em ${aqui.host}. Cadastre o segredo do app autenticador do usuário de teste no sistema.` };
+      repeticoes = e.u === ultimaUrl ? repeticoes + 1 : 0; ultimaUrl = e.u;
+      if (repeticoes >= 3) return { ok: false, detalhe: `O login parou em ${aqui.host}${aqui.pathname} ("${e.titulo}"): usuário ou senha recusados, captcha, ou uma etapa que a Sonda não sabe preencher.` };
+      const feito = await nav.avaliar(PREENCHER({ usuario: cred.usuario, senha: e.senha ? cred.senha : '', codigo: e.valorCodigo || '' }));
+      if (!feito && !e.senha && !e.codigo && !e.usuario) continue; // página intermediária que redireciona sozinha
+      passos.push(aqui.host);
+      await nav.esperarCarga(() => new Promise(r => setTimeout(r, 50)), 10000);
+    }
+    return { ok: false, detalhe: 'O login pelo navegador não voltou para o sistema depois de 12 etapas.' };
+  } catch (e) {
+    if (e.message === 'cancelada') throw e;
+    return { ok: false, detalhe: e.simples ? e.message : `Não consegui entrar pelo navegador: ${e.message}` };
+  } finally { await nav?.fechar(); }
+}
+
+// Código de 6 dígitos do app autenticador (TOTP, RFC 6238) a partir do segredo em base32.
+function codigoTotp(segredo, agora = Date.now()) {
+  const b32 = String(segredo).toUpperCase().replace(/[^A-Z2-7]/g, ''); let bits = ''; const bytes = [];
+  for (const ch of b32) bits += 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'.indexOf(ch).toString(2).padStart(5, '0');
+  for (let i = 0; i + 8 <= bits.length; i += 8) bytes.push(parseInt(bits.slice(i, i + 8), 2));
+  const c = Buffer.alloc(8); c.writeBigUInt64BE(BigInt(Math.floor(agora / 30e3)));
+  const h = createHmac('sha1', Buffer.from(bytes)).update(c).digest(); const o = h[19] & 15;
+  return String((h.readUInt32BE(o) & 0x7fffffff) % 1e6).padStart(6, '0');
 }
 
 // base: endereço do sistema (ex.: https://homologacao.empresa.com.br/portal). A varredura não sai desse caminho.
@@ -753,7 +847,20 @@ export async function varrer({ perfil = 'padrao', alvo, base = alvo, login = nul
 
   let sessao = null; let sessao2 = null; let relogins = 0;
   const paginasLogadas = new Map(); // url → tamanho, das páginas da área logada vistas pelo usuário principal
+  // Código de 6 dígitos do usuário de teste: nunca usa o mesmo duas vezes (muitos sistemas recusam), espera o próximo.
+  let passoUsado = 0;
+  const proximoCodigo = async () => {
+    let p = Math.floor(Date.now() / 30e3);
+    if (p <= passoUsado) { await new Promise(r => setTimeout(r, (passoUsado + 1) * 30e3 - Date.now() + 300)); p = Math.floor(Date.now() / 30e3); }
+    passoUsado = p; return codigoTotp(login.totp);
+  };
+  const PEDE_CODIGO = /autenticador|authenticator|duas etapas|dois fatores|2 fatores|two-factor|2fa|c[óo]digo de verifica|verification code|one-time/i;
   async function entrar(cred = login, jar = pote) {
+    if (login.navegador) {
+      const r = await loginNavegador({ cred, codigo: cred === login && login.totp ? proximoCodigo : null, origem, caminhoLogin: new URL(cred.url).pathname, inseguro, sinal });
+      if (r.ok) for (const [k, v] of r.cookies) jar.set(k, v);
+      return { ok: r.ok, detalhe: r.detalhe };
+    }
     const pg = await seguir(cred.url, {}, jar);
     if (!pg) return { ok: false, detalhe: 'A página de login não respondeu.' };
     const f = formularios(pg.corpo, pg.url).find(x => x.temSenha);
@@ -761,12 +868,26 @@ export async function varrer({ perfil = 'padrao', alvo, base = alvo, login = nul
     if (!f.usuario) return { ok: false, detalhe: 'Achei o campo de senha, mas não o campo de usuário.' };
     const antes = new Map(jar);
     const dados = new URLSearchParams({ ...f.campos, [f.usuario]: cred.usuario, [f.senha]: cred.senha });
-    const r = f.metodo === 'GET'
+    let r = f.metodo === 'GET'
       ? await seguir(Object.assign(new URL(f.acao), { search: dados }).href, {}, jar)
       : await seguir(f.acao, { method: 'POST', body: dados, headers: { origin: origem, referer: pg.url } }, jar);
     if (!r) return { ok: false, detalhe: 'O envio do login não teve resposta.' };
+    // Segunda etapa: a tela pede o código do app autenticador.
+    const fc = !formularios(r.corpo, r.url).some(x => x.temSenha) && formularios(r.corpo, r.url).find(x => x.codigo);
+    let comCodigo = false;
+    if (fc && (cred === login && login.totp || PEDE_CODIGO.test(r.corpo))) {
+      if (!(cred === login && login.totp)) return { ok: false, detalhe: 'O sistema pediu o código de verificação (2 fatores). Cadastre o segredo do app autenticador do usuário de teste no sistema.' };
+      const d2 = new URLSearchParams({ ...fc.campos, [fc.codigo]: await proximoCodigo() });
+      const pgCodigo = r.url;
+      r = fc.metodo === 'GET'
+        ? await seguir(Object.assign(new URL(fc.acao), { search: d2 }).href, {}, jar)
+        : await seguir(fc.acao, { method: 'POST', body: d2, headers: { origin: origem, referer: pgCodigo } }, jar);
+      if (!r) return { ok: false, detalhe: 'O envio do código de verificação não teve resposta.' };
+      if (formularios(r.corpo, r.url).some(x => x.codigo && !x.temSenha) && PEDE_CODIGO.test(r.corpo)) return { ok: false, detalhe: 'O código de verificação foi recusado. Confira o segredo cadastrado e se o relógio do servidor da Sonda está certo.' };
+      comCodigo = true;
+    }
     if (formularios(r.corpo, r.url).some(x => x.temSenha)) return { ok: false, detalhe: 'O sistema voltou para a tela de login: usuário ou senha recusados (ou o login exige captcha/2 fatores).' };
-    const ok = { ok: true, detalhe: `Entrou como ${cred.usuario} (campos "${f.usuario}" e "${f.senha}").` };
+    const ok = { ok: true, detalhe: `Entrou como ${cred.usuario} (campos "${f.usuario}" e "${f.senha}"${comCodigo ? ', com o código de verificação' : ''}).` };
     // Session fixation: algum cookie de sessão de antes do login continuou igual depois de entrar.
     for (const [k, v] of jar)
       if (SESSAO.test(k) && !/csrf|xsrf/i.test(k) && antes.has(k) && antes.get(k) === v) { add('sessao_fixa', login.url, `Cookie "${k}" não mudou após o login`); break; }

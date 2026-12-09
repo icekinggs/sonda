@@ -2951,3 +2951,7 @@ html.tema-escuro .novidades-fundo { background: rgba(0, 0, 0, 0.6); }
 .perfil-opcao:has(input:checked) { border-color: var(--marca); background: var(--fundo-realce); }
 .perfil-opcao:has(input:checked) .perfil-opcao-nome { color: var(--marca-texto); }
 .perfil-opcao:has(input:focus-visible) { outline: 2px solid var(--marca); outline-offset: 2px; }
+
+/* Caixa de seleção pequena dentro de uma dica ("Apagar" o segredo salvo) */
+.caixa-selecao--inline { display: inline-grid; vertical-align: top; margin-left: var(--e-2); }
+.caixa-selecao--inline .caixa-selecao-texto { font-size: inherit; }

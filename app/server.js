@@ -193,7 +193,14 @@ const dentroDoSistema = (url, base) => {
   const u = new URL(url); const b = new URL(base);
   return u.origin === b.origin && (u.pathname === b.pathname || u.pathname.startsWith(b.pathname.replace(/\/$/, '') + '/'));
 };
-const loginDe = s => s.login && { url: s.login.url, usuario: s.login.usuario, senha: db.decifrar(s.login.senha) };
+const loginDe = s => s.login && { url: s.login.url, usuario: s.login.usuario, senha: db.decifrar(s.login.senha), totp: s.login.totp ? db.decifrar(s.login.totp) : null, navegador: !!s.login.navegador };
+// Segredo do app autenticador do usuário de teste: base32, ou o endereço otpauth:// do QR code.
+function segredoTotp(t) {
+  let x = String(t || '').trim();
+  if (/^otpauth:\/\//i.test(x)) { try { x = new URL(x).searchParams.get('secret') || ''; } catch { return null; } }
+  x = x.toUpperCase().replace(/[\s-]/g, '').replace(/=+$/, '');
+  return /^[A-Z2-7]{16,128}$/.test(x) ? x : null;
+}
 // Configuração dos chamados com os segredos abertos (só na hora de usar).
 const cfgChamados = () => { const x = db.preferencias.chamados; return x?.tipo ? { ...x, token: db.decifrar(x.token), appToken: x.appToken ? db.decifrar(x.appToken) : '' } : null; };
 const abrindoChamado = new Set();
@@ -835,7 +842,7 @@ async function rotear(req, res) {
     const agendaForm = freq ? { freq, hora: f.get('agendaHora') || '', dia: diaAgenda, max: Number(f.get('agendaMax') || 80), post: f.get('agendaPost') === '1' } : null;
     const respNome = umaLinha(f.get('responsavelNome'), 80);
     const respEmails = umaLinha(f.get('responsavelEmails'), 500).split(/[,;\s]+/).filter(Boolean);
-    const rascunho = { ...atual, responsavel: respNome || respEmails.length ? { nome: respNome, emails: respEmails, ultimo: atual?.responsavel?.ultimo } : null, nome, url: f.get('url'), obs: f.get('obs'), inseguro: f.get('inseguro') === '1', login: loginUrl ? { url: loginUrl, usuario: f.get('loginUsuario') } : null, login2: f.get('login2Usuario') ? { usuario: f.get('login2Usuario') } : null, agenda: agendaForm, openapi: f.get('openapi'), navegador: f.get('navegador') === '1', perfil: PERFIS[f.get('perfil')] ? f.get('perfil') : 'padrao' };
+    const rascunho = { ...atual, responsavel: respNome || respEmails.length ? { nome: respNome, emails: respEmails, ultimo: atual?.responsavel?.ultimo } : null, nome, url: f.get('url'), obs: f.get('obs'), inseguro: f.get('inseguro') === '1', login: loginUrl ? { url: loginUrl, usuario: f.get('loginUsuario'), totp: atual?.login?.totp, navegador: f.get('loginNavegador') === '1' } : null, login2: f.get('login2Usuario') ? { usuario: f.get('login2Usuario') } : null, agenda: agendaForm, openapi: f.get('openapi'), navegador: f.get('navegador') === '1', perfil: PERFIS[f.get('perfil')] ? f.get('perfil') : 'padrao' };
     const erro = m => responder(res, 400, P.telaSistemaForm({ ...c, erro: m }, rascunho));
     if (!nome) return erro('Dê um nome ao sistema.');
     if (!url) return erro('Endereço inválido. Use algo como https://homologacao.empresa.com.br/portal');
@@ -885,7 +892,11 @@ async function rotear(req, res) {
       if (!lu || new URL(lu).origin !== new URL(url).origin) return erro('A página de login precisa ser do mesmo endereço do sistema.');
       if (!usuario) return erro('Informe o usuário de teste do login automático.');
       if (!senha && !atual?.login) return erro('Informe a senha do usuário de teste.');
-      login = { url: lu, usuario, senha: senha ? db.cifrar(senha) : atual.login.senha };
+      const totpTexto = (f.get('loginTotp') || '').trim(); const totp = totpTexto ? segredoTotp(totpTexto) : null;
+      if (totpTexto && !totp) return erro('Segredo do código de verificação inválido. Cole a chave que o sistema mostra ao lado do QR code (letras A-Z e números 2-7) ou o endereço otpauth://.');
+      login = { url: lu, usuario, senha: senha ? db.cifrar(senha) : atual.login.senha,
+        ...(totp ? { totp: db.cifrar(totp) } : f.get('loginTotpTirar') !== '1' && atual?.login?.totp ? { totp: atual.login.totp } : {}),
+        ...(f.get('loginNavegador') === '1' && { navegador: true }) };
     }
     let login2 = null;
     const usuario2 = (f.get('login2Usuario') || '').trim().slice(0, 120); const senha2 = f.get('login2Senha') || '';
@@ -900,7 +911,7 @@ async function rotear(req, res) {
     if (atual) Object.assign(atual, dados);
     else db.sistemas.push({ id: randomUUID(), ...dados, criadoPor: s.u.id, criadoEm: new Date().toISOString() });
     await db.salvarSistemas();
-    db.auditar(s.u.login, atual ? 'sistema_alterado' : 'sistema_add', `${nome} (${url})${login ? ' com login automático' : ''}${login2 ? ' e usuário comum' : ''}${responsavel ? `, responsável ${responsavel.emails.join(' ')}` : ''}${agenda ? `, agendada ${P.descricaoAgenda(agenda)}` : ''}`, ip);
+    db.auditar(s.u.login, atual ? 'sistema_alterado' : 'sistema_add', `${nome} (${url})${login ? ` com login automático${login.navegador ? ' pelo navegador' : ''}${login.totp ? ' e código de verificação' : ''}` : ''}${login2 ? ' e usuário comum' : ''}${responsavel ? `, responsável ${responsavel.emails.join(' ')}` : ''}${agenda ? `, agendada ${P.descricaoAgenda(agenda)}` : ''}`, ip);
     return ir(res, '/sistemas?ok=sistema');
   }
 
