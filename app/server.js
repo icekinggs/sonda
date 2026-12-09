@@ -797,17 +797,31 @@ async function rotear(req, res) {
     return tela({ aviso: 'Chamados salvos.' });
   }
 
-  if (caminho === '/configuracoes') {
-    if (!f) return responder(res, 200, P.telaConfiguracoes(c));
+  if (caminho === '/configuracoes' || caminho === '/configuracoes/prazos-sugeridos') {
+    const av = db.preferencias.avisos || {};
+    const resumo = {
+      usuarios: db.usuarios.filter(u => u.ativo).length, https: !!servidor.setSecureContext, porta: db.config.porta,
+      avisos: [['email', 'e-mail'], ['teams', 'Teams'], ['telegram', 'Telegram']].filter(([k]) => av[k]?.ativo).map(([, n]) => n),
+      chamados: db.preferencias.chamados?.tipo || '',
+    };
+    const tela = (extra = {}, status = 200) => responder(res, status, P.telaConfiguracoes({ ...c, ...extra }, resumo));
+    if (!f) return caminho === '/configuracoes' ? tela() : ir(res, '/configuracoes');
+    // Só volta os prazos: nome da empresa e fuso ficam como estão.
+    if (caminho === '/configuracoes/prazos-sugeridos') {
+      Object.assign(db.preferencias.prazos, db.PRAZOS_PADRAO); await db.salvarPreferencias();
+      db.auditar(s.u.login, 'config_alterada', `Prazos (dias) de volta aos sugeridos: ${Object.entries(db.preferencias.prazos).map(([k, d]) => `${k} ${d}`).join(', ')}`, ip);
+      return tela({ aviso: 'Prazos de volta aos sugeridos.' });
+    }
+    const form = Object.fromEntries(['empresa', 'fuso', 'prazo-critica', 'prazo-alta', 'prazo-media', 'prazo-baixa'].map(k => [k, String(f.get(k) ?? '').slice(0, 100)]));
     const antes = db.preferencias.empresa;
     const prazosAntes = JSON.stringify(db.preferencias.prazos);
     const prazos = {};
     for (const [k, nomeCampo] of [['crítica', 'critica'], ['alta', 'alta'], ['média', 'media'], ['baixa', 'baixa']]) {
       prazos[k] = Number(f.get('prazo-' + nomeCampo));
-      if (!Number.isInteger(prazos[k]) || prazos[k] < 1 || prazos[k] > 3650) return responder(res, 400, P.telaConfiguracoes({ ...c, erro: 'Cada prazo precisa ser um número inteiro de dias, entre 1 e 3650.', empresa: f.get('empresa') }));
+      if (!Number.isInteger(prazos[k]) || prazos[k] < 1 || prazos[k] > 3650) return tela({ erro: 'Cada prazo precisa ser um número inteiro de dias, entre 1 e 3650.', form }, 400);
     }
     const fuso = f.get('fuso') || '';
-    if (fuso && !Object.hasOwn(db.FUSOS, fuso) && fuso !== db.FUSO_SERVIDOR) return responder(res, 400, P.telaConfiguracoes({ ...c, erro: 'Escolha um fuso horário da lista.', empresa: f.get('empresa') }));
+    if (fuso && !Object.hasOwn(db.FUSOS, fuso) && fuso !== db.FUSO_SERVIDOR) return tela({ erro: 'Escolha um fuso horário da lista.', form }, 400);
     if (fuso !== (db.preferencias.fuso || '')) {
       if (fuso) db.preferencias.fuso = fuso; else delete db.preferencias.fuso;
       db.aplicarFuso(); db.auditar(s.u.login, 'config_alterada', `Fuso horário: ${db.fusoAtual()}`, ip);
@@ -816,7 +830,7 @@ async function rotear(req, res) {
     db.preferencias.empresa = nomeEmpresa(f.get('empresa')); await db.salvarPreferencias();
     if (prazosAntes !== JSON.stringify(db.preferencias.prazos)) db.auditar(s.u.login, 'config_alterada', `Prazos (dias): ${Object.entries(db.preferencias.prazos).map(([k, d]) => `${k} ${d}`).join(', ')}`, ip);
     if (antes !== db.preferencias.empresa) db.auditar(s.u.login, 'config_alterada', `Empresa: "${antes}" → "${db.preferencias.empresa}"`, ip);
-    return responder(res, 200, P.telaConfiguracoes({ ...c, aviso: 'Configurações salvas.' }));
+    return tela({ aviso: 'Configurações salvas.' });
   }
 
   if ((caminho === '/auditoria' || caminho === '/auditoria/exportar') && !f) {

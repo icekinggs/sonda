@@ -246,6 +246,15 @@ try {
   await admin('/configuracoes', { csrf, empresa: 'ACME <Teste>\nLtda', 'prazo-critica': '3', 'prazo-alta': '30', 'prazo-media': '90', 'prazo-baixa': '180' });
   assert.ok((await admin('/')).html.includes('<span class="marca-empresa">ACME &#60;Teste&#62; Ltda</span>'), 'nome da empresa aparece no menu, escapado');
   assert.ok((await readFile(join(dados, 'preferencias.json'), 'utf8')).includes('ACME'), 'empresa fica salva');
+  const cfgErro = await admin('/configuracoes', { csrf, empresa: 'Outra Ltda', 'prazo-critica': '0', 'prazo-alta': '30', 'prazo-media': '90', 'prazo-baixa': '180' });
+  assert.ok(cfgErro.status === 400 && cfgErro.html.includes('value="Outra Ltda"') && cfgErro.html.includes('value="0"'), 'com erro, a tela volta com o que foi digitado');
+  assert.ok(!(await readFile(join(dados, 'preferencias.json'), 'utf8')).includes('Outra'), 'com erro, nada é salvo');
+  assert.ok((await admin('/configuracoes')).html.includes('Voltar aos sugeridos'), 'oferece voltar aos prazos sugeridos');
+  await admin('/configuracoes/prazos-sugeridos', { csrf });
+  const prefSug = JSON.parse(await readFile(join(dados, 'preferencias.json'), 'utf8'));
+  assert.ok(prefSug.prazos['crítica'] === 7 && prefSug.empresa.includes('ACME'), 'volta só os prazos, sem mexer no resto');
+  await admin('/configuracoes', { csrf, empresa: 'ACME <Teste>\nLtda', 'prazo-critica': '3', 'prazo-alta': '30', 'prazo-media': '90', 'prazo-baixa': '180' });
+  console.log('ok: configurações (erro mantém o digitado, prazos sugeridos)');
 
   const aud = (await admin('/auditoria')).html;
   for (const t of ['Instalou o sistema', 'Iniciou varredura', 'Login recusado', 'Criou usuário', 'Cadastrou sistema', 'Testou login de sistema', 'Tratou falha']) assert.ok(aud.includes(t), 'auditoria registra ' + t);

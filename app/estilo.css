@@ -922,6 +922,36 @@ textarea.entrada {
 }
 .entrada-prefixo .entrada:focus { box-shadow: none; }
 
+/* Campo com unidade no fim ("30 dias") */
+.entrada-sufixo {
+  display: flex;
+  align-items: stretch;
+  border: 1px solid var(--borda-campo);
+  border-radius: var(--r-2);
+  background: var(--superficie);
+  transition: border-color var(--transicao), box-shadow var(--transicao);
+}
+.entrada-sufixo:hover { border-color: var(--cinza-400); }
+.entrada-sufixo:focus-within { border-color: var(--marca); box-shadow: var(--anel-foco); }
+.entrada-sufixo .entrada { border: 0; box-shadow: none; background: transparent; min-width: 0; font-variant-numeric: tabular-nums; }
+.entrada-sufixo .entrada:focus { box-shadow: none; }
+.entrada-sufixo-texto { display: flex; align-items: center; padding: 0 10px 0 0; font-size: var(--t-13); color: var(--texto-3); flex-shrink: 0; }
+
+/* Botão com cara de link (ação secundária dentro de um texto) */
+.botao-link {
+  appearance: none;
+  border: 0;
+  padding: 0;
+  background: none;
+  font: inherit;
+  color: var(--marca-texto);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+.botao-link:hover { color: var(--texto); }
+.botao-link:focus-visible { outline: 2px solid var(--marca); outline-offset: 2px; border-radius: 2px; }
+
 .caixa-selecao {
   display: grid;
   grid-template-columns: 16px minmax(0, 1fr);
@@ -2635,6 +2665,49 @@ html.tema-escuro .novidades-fundo { background: rgba(0, 0, 0, 0.6); }
 .lista-corrigidas { display: grid; gap: 6px; margin-top: var(--e-2); }
 .lista-corrigidas li { display: flex; align-items: flex-start; gap: 6px; font-size: var(--t-13); color: var(--texto-2); }
 .lista-corrigidas .icone { width: 14px; height: 14px; flex-shrink: 0; margin-top: 2px; color: var(--sucesso-texto); stroke-width: 2.2; }
+/* Configurações: cada ajuste com explicação à esquerda e campos à direita */
+.ajustes { margin-bottom: var(--e-8); }
+.ajustes > .ajuste:first-of-type { padding-top: var(--e-2); }
+.ajuste {
+  display: grid;
+  grid-template-columns: minmax(220px, 1fr) minmax(0, 2fr);
+  gap: var(--e-4) var(--e-8);
+  padding: var(--e-6) 0;
+  border-bottom: var(--linha);
+}
+.ajuste-texto p { margin: 4px 0 0; font-size: var(--t-13); color: var(--texto-2); line-height: 1.55; max-width: 46ch; }
+.ajuste-titulo { margin: 0; font-size: var(--t-15); font-weight: var(--peso-forte); }
+.ajuste-campos { display: grid; gap: var(--e-3); max-width: 640px; align-content: start; }
+.ajuste-campos .formulario-grupo { border: 0; padding: 0; margin: 0; }
+.prazos-padrao { margin: 0; }
+.ajustes-rodape { padding-top: var(--e-5); display: grid; grid-template-columns: minmax(220px, 1fr) minmax(0, 2fr); gap: 0 var(--e-8); }
+.ajustes-rodape .botao { grid-column: 2; justify-self: start; }
+.atalhos-ajuste { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: var(--e-3); }
+.atalho-ajuste {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--e-3);
+  padding: var(--e-4);
+  border: var(--linha);
+  border-radius: var(--r-3);
+  background: var(--superficie);
+  color: var(--texto);
+  text-decoration: none;
+  transition: border-color var(--transicao), background-color var(--transicao);
+}
+.atalho-ajuste:hover { border-color: var(--cinza-300); background: var(--fundo-sutil); text-decoration: none; }
+.atalho-ajuste > .icone:first-child { color: var(--texto-2); }
+.atalho-ajuste > .icone:last-child { color: var(--texto-3); }
+.atalho-ajuste-texto { display: grid; gap: 2px; min-width: 0; }
+.atalho-ajuste-titulo { font-weight: var(--peso-forte); font-size: var(--t-14); }
+.atalho-ajuste-estado { font-size: var(--t-12); color: var(--texto-3); line-height: 1.4; }
+.atalho-ajuste-estado--pendente { color: var(--aviso-texto); }
+@media (max-width: 900px) {
+  .ajuste { grid-template-columns: 1fr; }
+  .ajustes-rodape { grid-template-columns: 1fr; }
+  .ajustes-rodape .botao { grid-column: 1; }
+}
 .prazos-linha { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--e-3); }
 .prazos-linha .campo-rotulo .gravidade { font-size: var(--t-13); }
 .doc-desconsideradas { font-size: 9pt; color: #566175; padding-left: 14pt; list-style: disc; }

@@ -2,7 +2,7 @@
 // O visual segue o projeto em sonda-interface/ (sonda.css + classes de lá).
 import { CATALOGO, SEVERIDADES, OWASP, PCI, LGPD, normasDe } from './scanner.js';
 import { versaoAtual, temNovidade, notas as notasAtualizacao, estado as estadoAtualizacao } from './atualizacao.js';
-import { varreduras as todasVarreduras, config, preferencias, tratamentos, FUSOS, FUSO_SERVIDOR, fusoPadrao } from './banco.js';
+import { varreduras as todasVarreduras, config, preferencias, tratamentos, FUSOS, FUSO_SERVIDOR, fusoPadrao, PRAZOS_PADRAO as PRAZOS_SUGERIDOS } from './banco.js';
 // Muda a cada versão: o navegador baixa o CSS novo logo depois de atualizar (sem versão, a cada reinício).
 const INICIO = Date.now();
 
@@ -1365,25 +1365,47 @@ ${navegar}` : `<div class="vazio-auditoria"><p>${registros.length ? 'Nenhum regi
 }
 
 // ---------- Configurações ----------
-export const telaConfiguracoes = c => layout('Configurações', `${cabecalho('Configurações', { sub: 'Ajustes que valem para todos que usam esta Sonda.' })}${avisos(c)}
-<div class="grade-lateral grade-lateral--larga">
-  <form class="formulario" method="post" action="/configuracoes">${campoCsrf(c)}
-    <h2 class="secao-titulo">Empresa</h2>
-    ${campo('campo-empresa', 'Nome da empresa', `<input class="entrada" name="empresa" type="text" maxlength="60" autocomplete="organization" placeholder="Ex.: Minha Empresa Ltda" value="${esc(c.empresa ?? preferencias.empresa)}">`, { opc: true, dica: 'Deixe em branco para não mostrar nome nenhum.' })}
-    ${(() => {
-      const opcoes = [['', `Automático: ${FUSOS[fusoPadrao()] || fusoPadrao()}`], ...Object.entries(FUSOS), ...(FUSOS[FUSO_SERVIDOR] ? [] : [[FUSO_SERVIDOR, `O do servidor (${FUSO_SERVIDOR})`]])];
-      const atual = c.fuso ?? preferencias.fuso ?? '';
-      return campo('campo-fuso', 'Fuso horário', `<span class="selecao"><select class="entrada" id="campo-fuso" name="fuso">${opcoes.map(([v, t]) => `<option value="${esc(v)}"${v === atual ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select>${ic('baixo')}</span>`, { dica: `Vale para as horas das telas, dos relatórios e da agenda das varreduras. Agora: ${new Date().toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).replace(',', '')}.` });
-    })()}
-    <fieldset class="formulario-grupo" aria-describedby="prazos-dica">
-      <legend class="visualmente-oculto">Prazo para corrigir</legend><h2 class="secao-titulo" aria-hidden="true">Prazo para corrigir</h2>
-      <div class="prazos-linha">${SEV4.map(k => campo(`prazo-${CL[k]}`, `${gravidade(k)}`, `<input class="entrada num" name="prazo-${CL[k]}" type="number" min="1" max="3650" required value="${preferencias.prazos[k]}">`)).join('')}</div>
-      <p class="campo-dica" id="prazos-dica">Em dias, contados da primeira varredura que encontrou a falha. Passou do prazo, a falha aparece como atrasada no relatório e na visão geral.</p>
+export function telaConfiguracoes(c, resumo = {}) {
+  // Com erro, a tela volta com o que a pessoa digitou, não com o que estava salvo.
+  const f = c.form || null;
+  const empresa = f ? f.empresa ?? '' : preferencias.empresa;
+  const fusoAtual = f ? f.fuso ?? '' : preferencias.fuso ?? '';
+  const prazo = k => f ? f[`prazo-${CL[k]}`] ?? '' : preferencias.prazos[k];
+  const opcoesFuso = [['', `Automático: ${FUSOS[fusoPadrao()] || fusoPadrao()}`], ...Object.entries(FUSOS), ...(FUSOS[FUSO_SERVIDOR] ? [] : [[FUSO_SERVIDOR, `O do servidor (${FUSO_SERVIDOR})`]])];
+  const agora = new Date().toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).replace(',', '');
+  const ehPadrao = SEV4.every(k => Number(preferencias.prazos[k]) === PRAZOS_SUGERIDOS[k]);
+  const bloco = (id, titulo, texto, corpo) => `<section class="ajuste" aria-labelledby="${id}"><div class="ajuste-texto"><h2 class="ajuste-titulo" id="${id}">${titulo}</h2><p>${texto}</p></div><div class="ajuste-campos">${corpo}</div></section>`;
+
+  // Atalhos para os outros ajustes, com o estado de cada um.
+  const atalho = (href, icone, titulo, estado, ok) => `<a class="atalho-ajuste" href="${href}">${ic(icone)}<span class="atalho-ajuste-texto"><span class="atalho-ajuste-titulo">${titulo}</span><span class="atalho-ajuste-estado${ok === false ? ' atalho-ajuste-estado--pendente' : ''}">${estado}</span></span>${ic('direita', 'icone--14')}</a>`;
+  const canais = resumo.avisos || [];
+  const atalhos = [
+    atalho('/usuarios', 'usuarios', 'Usuários', resumo.usuarios != null ? plural(resumo.usuarios, 'pessoa com acesso', 'pessoas com acesso') : 'Quem pode entrar'),
+    atalho('/endereco', 'globo', 'Endereço e HTTPS', resumo.https ? `HTTPS ligado${resumo.porta ? `, porta ${esc(resumo.porta)}` : ''}` : 'Sem HTTPS: configure antes de usar em rede', !!resumo.https),
+    atalho('/avisos', 'sino', 'Avisos', canais.length ? `Ligado: ${esc(canais.join(', '))}` : 'Nenhum canal ligado', canais.length > 0),
+    atalho('/chamados', 'chamado', 'Chamados', resumo.chamados ? `Ligado ao ${esc(NOMES_CHAMADO[resumo.chamados] || resumo.chamados)}` : 'Não configurado'),
+    atalho('/atualizacoes', 'atualizar', 'Atualizações', `Versão ${esc(versaoAtual.numero || 'de desenvolvimento')}${temNovidade() ? ', há uma nova' : ''}`, !temNovidade()),
+  ].join('');
+
+  return layout('Configurações', `${cabecalho('Configurações', { sub: 'Ajustes que valem para todos que usam esta Sonda. Cada mudança fica registrada na auditoria.' })}${avisos(c)}
+<form class="ajustes" method="post" action="/configuracoes">${campoCsrf(c)}
+  ${bloco('t-empresa', 'Nome da empresa', 'Aparece no menu lateral, nas telas de entrada e no topo do relatório impresso ou salvo em PDF.',
+    campo('campo-empresa', 'Nome', `<input class="entrada" name="empresa" type="text" maxlength="60" autocomplete="organization" placeholder="Ex.: Minha Empresa Ltda" value="${esc(empresa)}">`, { opc: true, dica: 'Deixe em branco para não mostrar nome nenhum.' }))}
+  ${bloco('t-fuso', 'Fuso horário', 'Vale para as horas das telas, dos relatórios, da auditoria e da agenda das varreduras.',
+    `<div class="campo"><label class="campo-rotulo" for="campo-fuso">Fuso</label><span class="selecao"><select class="entrada" id="campo-fuso" name="fuso" aria-describedby="campo-fuso-dica">${opcoesFuso.map(([v, t]) => `<option value="${esc(v)}"${v === fusoAtual ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select>${ic('baixo')}</span><p class="campo-dica" id="campo-fuso-dica">Agora são ${agora} neste fuso.</p></div>`)}
+  ${bloco('t-prazos', 'Prazo para corrigir', 'Contado da primeira varredura que encontrou a falha. Passou do prazo, ela aparece como atrasada no relatório e na visão geral. Falha em correção continua contando; falso positivo e risco aceito não têm prazo.',
+    `<fieldset class="formulario-grupo"><legend class="visualmente-oculto">Prazo para corrigir, em dias</legend>
+      <div class="prazos-linha">${SEV4.map(k => `<div class="campo"><label class="campo-rotulo" for="prazo-${CL[k]}">${gravidade(k)}</label><span class="entrada-sufixo"><input class="entrada num" id="prazo-${CL[k]}" name="prazo-${CL[k]}" type="number" inputmode="numeric" min="1" max="3650" required value="${esc(prazo(k))}"><span class="entrada-sufixo-texto" aria-hidden="true">dias</span></span></div>`).join('')}</div>
     </fieldset>
-    <div class="formulario-acoes"><button class="botao botao--primario" type="submit">Salvar</button></div>
-  </form>
-  <aside class="prosa pequeno"><h2 class="lado-titulo">Onde aparece</h2><p>No menu lateral, abaixo de "sonda"; no rodapé das telas de entrada; e no topo do relatório impresso ou salvo em PDF.</p><h2 class="lado-titulo mt-4">Prazos</h2><p>Falha em correção continua contando no prazo. Falso positivo e risco aceito não têm prazo.</p><p>As mudanças ficam registradas na auditoria.</p></aside>
-</div>`, c, { ativo: 'configuracoes' });
+    <p class="campo-dica prazos-padrao">${ehPadrao ? 'Usando os prazos sugeridos.' : `Sugeridos: ${SEV4.map(k => `${MINUSC[k][0]} ${PRAZOS_SUGERIDOS[k]}`).join(', ')} dias.`}${ehPadrao ? '' : ' <button class="botao-link" type="submit" form="form-prazos-padrao">Voltar aos sugeridos</button>'}</p>`)}
+  <div class="ajustes-rodape"><button class="botao botao--primario" type="submit">Salvar ajustes</button></div>
+</form>
+<form id="form-prazos-padrao" method="post" action="/configuracoes/prazos-sugeridos" hidden>${campoCsrf(c)}</form>
+<section class="secao" aria-labelledby="t-outros">
+  <div class="secao-cabecalho"><h2 class="secao-titulo" id="t-outros">Outros ajustes</h2></div>
+  <nav class="atalhos-ajuste" aria-labelledby="t-outros">${atalhos}</nav>
+</section>`, c, { ativo: 'configuracoes' });
+}
 
 // ---------- Avisos ----------
 export function telaAvisos(c, { av = {}, sugestao = '' }) {
