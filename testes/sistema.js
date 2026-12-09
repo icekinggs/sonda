@@ -87,6 +87,7 @@ function navegador() {
     const sc = r.headers.get('set-cookie'); if (sc) cookie = sc.split(';')[0];
     return { status: r.status, local: r.headers.get('location'), html: await r.text() };
   };
+  ir.cookie = () => cookie;
   ir.csrf = async () => /name="csrf" value="([a-f0-9]+)"/.exec((await ir('/')).html)?.[1];
   return ir;
 }
@@ -248,6 +249,16 @@ try {
 
   const aud = (await admin('/auditoria')).html;
   for (const t of ['Instalou o sistema', 'Iniciou varredura', 'Login recusado', 'Criou usuário', 'Cadastrou sistema', 'Testou login de sistema', 'Tratou falha']) assert.ok(aud.includes(t), 'auditoria registra ' + t);
+  assert.ok(aud.includes('senha incorreta') && aud.includes('Logins recusados'), 'login recusado diz o motivo e aparece no topo');
+  const audSist = (await admin('/auditoria?acao=sistemas')).html;
+  assert.ok(audSist.includes('Cadastrou sistema') && !audSist.includes('Instalou o sistema'), 'filtro por ação');
+  const audBusca = (await admin('/auditoria?busca=' + encodeURIComponent('Criou usu'))).html;
+  assert.ok(audBusca.includes('Criou usuário') && !audBusca.includes('Cadastrou sistema'), 'procurar na auditoria');
+  const csv = await fetch(BASE + '/auditoria/exportar?acao=acessos', { headers: { cookie: admin.cookie() } });
+  const csvBytes = Buffer.from(await csv.arrayBuffer()); const csvTxt = csvBytes.toString('utf8');
+  assert.ok(csv.headers.get('content-type').startsWith('text/csv') && csvBytes.subarray(0, 3).equals(Buffer.from([0xEF, 0xBB, 0xBF])) && csvTxt.includes('"Login recusado"') && !csvTxt.includes('Cadastrou sistema'), 'baixa a auditoria filtrada em planilha');
+  assert.ok((await admin('/auditoria')).html.includes('Baixou a auditoria'), 'baixar a auditoria fica registrado');
+  console.log('ok: auditoria com busca, filtros e planilha');
   await admin(r.local + '/excluir', { csrf });
   assert.equal((await admin(r.local)).status, 404, 'admin exclui varredura');
 

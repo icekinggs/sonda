@@ -309,7 +309,7 @@ async function rotear(req, res) {
     if (bloqueado(ip, 'u:' + login)) return responder(res, 429, P.telaLogin({ erro: 'Muitas tentativas. Espere 15 minutos.', login }));
     const u = db.usuarios.find(x => x.login === login);
     if (!await db.confereSenha(f.get('senha') || '', u) || !u.ativo) {
-      errou(ip, 'u:' + login); db.auditar(login.slice(0, 40), 'login_falhou', '', ip);
+      errou(ip, 'u:' + login); db.auditar(login.slice(0, 40), 'login_falhou', !login ? 'usuário em branco' : !u ? 'usuário não existe' : !u.ativo ? 'conta desativada' : 'senha incorreta', ip);
       return responder(res, 401, P.telaLogin({ erro: 'Usuário ou senha incorretos.', login }));
     }
     tentativas.delete('u:' + login);
@@ -817,9 +817,18 @@ async function rotear(req, res) {
     return responder(res, 200, P.telaConfiguracoes({ ...c, aviso: 'Configurações salvas.' }));
   }
 
-  if (caminho === '/auditoria' && !f) {
-    const filtro = { pessoa: (url.searchParams.get('pessoa') || '').slice(0, 40), acao: (url.searchParams.get('acao') || '').replace(/[^a-z]/g, '') };
-    return responder(res, 200, P.telaAuditoria(c, await db.lerAuditoria(5000), { filtro, usuarios: db.usuarios }));
+  if ((caminho === '/auditoria' || caminho === '/auditoria/exportar') && !f) {
+    const q = k => url.searchParams.get(k) || '';
+    const filtro = { busca: q('busca').trim().slice(0, 80), pessoa: q('pessoa').slice(0, 40), acao: q('acao').replace(/[^a-z]/g, ''), periodo: q('periodo').replace(/[^0-9dh]/g, ''), pagina: q('pagina').replace(/[^0-9]/g, '').slice(0, 6) };
+    const registros = await db.lerAuditoria(50000);
+    if (caminho === '/auditoria/exportar') {
+      const lista = P.filtrarAuditoria(registros, filtro, db.usuarios);
+      const resumo = P.resumoFiltroAuditoria(filtro, db.usuarios);
+      db.auditar(s.u.login, 'auditoria_exportada', `${lista.length} registros${resumo ? ` (${resumo})` : ''}`, ip);
+      const dia = new Date().toLocaleDateString('sv-SE');
+      return responder(res, 200, P.auditoriaCsv(lista, db.usuarios), { 'content-type': 'text/csv; charset=utf-8', 'content-disposition': `attachment; filename="sonda-auditoria-${dia}.csv"`, 'cache-control': 'no-store' });
+    }
+    return responder(res, 200, P.telaAuditoria(c, registros, { filtro, usuarios: db.usuarios }));
   }
 
   responder(res, 404, P.telaErro(c, 404, 'Página não encontrada.', 'O endereço pode ter sido digitado errado, ou a página não existe mais.'));

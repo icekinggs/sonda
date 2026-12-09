@@ -1229,6 +1229,44 @@ th .marcador-g {
 .filtro .contagem { color: var(--texto-3); font-weight: var(--peso-normal); font-variant-numeric: tabular-nums; }
 .filtro-limpar { font-size: var(--t-13); }
 
+/* 6.6b Auditoria: filtro por formulário, dias e links discretos */
+.filtros-auditoria {
+  display: grid;
+  grid-template-columns: minmax(220px, 2fr) repeat(3, minmax(140px, 1fr)) auto;
+  gap: var(--e-3);
+  align-items: end;
+  margin-bottom: var(--e-5);
+}
+.filtros-auditoria-botoes { display: flex; gap: var(--e-2); }
+.tabela-auditoria .linha-dia th {
+  padding-top: 18px;
+  padding-bottom: 6px;
+  font-size: var(--t-12);
+  font-weight: var(--peso-forte);
+  color: var(--texto);
+  background: var(--superficie);
+}
+.tabela-auditoria tbody tr.linha-dia:first-child th { padding-top: 10px; }
+.tabela-auditoria tbody tr.linha-dia:hover { background: transparent; }
+.tabela-auditoria .linha-dia .contagem { color: var(--texto-3); font-weight: var(--peso-normal); }
+.tabela-auditoria td:first-child { font-variant-numeric: tabular-nums; color: var(--texto-2); }
+.aud-link { color: inherit; text-decoration: none; }
+.aud-link.texto-3 { color: var(--texto-3); }
+.aud-link:hover { color: var(--marca-texto); text-decoration: underline; text-underline-offset: 2px; }
+.kpi-link { text-decoration: none; justify-self: start; }
+.kpi-link:hover { text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 2px; }
+.kpi-valor.kpi-valor--alerta { color: var(--erro-texto); }
+.vazio-auditoria { display: flex; align-items: center; gap: var(--e-4); padding: var(--e-6) 0; color: var(--texto-3); font-size: var(--t-13); }
+.vazio-auditoria p { margin: 0; }
+@media (max-width: 1100px) {
+  .filtros-auditoria { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .filtros-auditoria-busca { grid-column: 1 / -1; }
+}
+@media (max-width: 760px) {
+  .filtros-auditoria { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .filtros-auditoria-botoes { grid-column: 1 / -1; }
+}
+
 /* 6.7 Abas (links para URLs diferentes) */
 .abas {
   display: flex;

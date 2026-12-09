@@ -23,9 +23,10 @@ const ACOES = {
   endereco_configurado: 'Configurou endereço e HTTPS', dns_apontado: 'Apontou o nome no DNS', certificado_instalado: 'Instalou certificado HTTPS', certificado_falhou: 'Certificado HTTPS falhou', porta_alterada: 'Mudou a porta', so_cloudflare: 'Mudou o acesso só pela Cloudflare', falha_retestada: 'Testou falha de novo',
   avisos_configurados: 'Configurou avisos', aviso_falhou: 'Aviso não enviado', aviso_teste: 'Enviou aviso de teste',
   chamados_configurados: 'Configurou chamados', chamado_aberto: 'Abriu chamado', chamado_falhou: 'Chamado não aberto',
+  auditoria_exportada: 'Baixou a auditoria',
 };
 const GRUPOS_AUDITORIA = {
-  acessos: ['Acessos', ['login', 'login_falhou', 'sair', 'senha_trocada', 'instalar']],
+  acessos: ['Acessos', ['login', 'login_falhou', 'sair', 'senha_trocada', 'instalar', 'auditoria_exportada']],
   varreduras: ['Varreduras', ['varredura_iniciada', 'varredura_cancelada', 'varredura_excluida', 'varredura_recusada', 'falha_tratada', 'falha_retestada']],
   sistemas: ['Sistemas', ['sistema_add', 'sistema_alterado', 'sistema_remove', 'login_testado']],
   usuarios: ['Usuários', ['usuario_criado', 'usuario_alterado', 'senha_redefinida']],
@@ -1249,29 +1250,118 @@ ${senhaNova ? `<section class="senha-provisoria" role="status" aria-labelledby="
 }
 
 // ---------- 11 Auditoria ----------
-export function telaAuditoria(c, registros, { filtro = {}, usuarios = [] } = {}) {
+const PERIODOS_AUD = { '24h': ['Últimas 24 horas', 1], '7d': ['Últimos 7 dias', 7], '30d': ['Últimos 30 dias', 30], '90d': ['Últimos 90 dias', 90] };
+const DIA_MS = 86400000;
+const AUD_POR_PAGINA = 100;
+const gruposDe = acao => acao === 'risco' ? RISCO : GRUPOS_AUDITORIA[acao]?.[1];
+
+// Mesmo filtro na tela e na planilha baixada.
+export function filtrarAuditoria(registros, filtro = {}, usuarios = [], agora = Date.now()) {
   const nomePor = Object.fromEntries(usuarios.map(u => [u.login, u.nome]));
-  const doFiltroPessoa = filtro.pessoa ? registros.filter(r => r.usuario === filtro.pessoa) : registros;
-  const mostrados = doFiltroPessoa.filter(r => !filtro.acao ? true : filtro.acao === 'risco' ? RISCO.includes(r.acao) : GRUPOS_AUDITORIA[filtro.acao]?.[1].includes(r.acao));
-  const link = q => { const p = new URLSearchParams(Object.entries({ ...filtro, ...q }).filter(([, x]) => x)); return '/auditoria' + (p.size ? '?' + p : ''); };
-  const f = (href, texto, atual, n) => `<a class="filtro" href="${esc(href)}"${atual ? ' aria-current="true"' : ''}>${texto}${n ? ` <span class="contagem">${n}</span>` : ''}</a>`;
-  const riscos = doFiltroPessoa.filter(r => RISCO.includes(r.acao)).length;
-  const LIMITE = 300;
-  return layout('Auditoria', `${cabecalho('Auditoria', { sub: 'Tudo o que foi feito na Sonda, por quem e de onde. Os registros não podem ser apagados pela tela.' })}${avisos(c)}
-<nav class="filtros" aria-label="Filtrar auditoria">
-  <div class="filtro-grupo"><span class="filtro-grupo-rotulo">Pessoa</span>${f(link({ pessoa: '' }), 'Todas', !filtro.pessoa)}${usuarios.map(u => f(link({ pessoa: u.login }), esc(u.nome), filtro.pessoa === u.login)).join('')}</div>
-  <div class="filtro-grupo"><span class="filtro-grupo-rotulo">Ação</span>${f(link({ acao: '' }), 'Todas', !filtro.acao)}${Object.entries(GRUPOS_AUDITORIA).map(([k, [t]]) => f(link({ acao: k }), t, filtro.acao === k)).join('')}${f(link({ acao: 'risco' }), 'Eventos de risco', filtro.acao === 'risco', riscos)}</div>
-</nav>
-${mostrados.length ? `<div class="tabela-envoltorio" tabindex="0" role="region" aria-label="Registros de auditoria (role para o lado no celular)">
-<table class="tabela tabela--densa tabela--rolagem">
-  <caption class="visualmente-oculto">Registros de auditoria, do mais recente para o mais antigo</caption>
-  <thead><tr><th scope="col">Quando</th><th scope="col">Quem</th><th scope="col">O quê</th><th scope="col">Detalhe</th><th scope="col">IP</th></tr></thead>
-  <tbody>${mostrados.slice(0, LIMITE).map(r => {
+  const dias = PERIODOS_AUD[filtro.periodo]?.[1];
+  const desde = dias ? agora - dias * DIA_MS : 0;
+  const acoes = gruposDe(filtro.acao);
+  const busca = String(filtro.busca || '').trim().toLowerCase();
+  return registros.filter(r =>
+    (!filtro.pessoa || r.usuario === filtro.pessoa) &&
+    (!acoes || acoes.includes(r.acao)) &&
+    (!desde || new Date(r.em).getTime() >= desde) &&
+    (!busca || [r.detalhe, r.usuario, nomePor[r.usuario], r.ip, ACOES[r.acao]].some(t => String(t || '').toLowerCase().includes(busca))));
+}
+
+// Texto curto do filtro, para a própria auditoria registrar o que foi baixado.
+export function resumoFiltroAuditoria(filtro = {}, usuarios = []) {
+  const partes = [];
+  if (filtro.busca) partes.push(`procura "${filtro.busca}"`);
+  if (filtro.pessoa) partes.push(`pessoa ${usuarios.find(u => u.login === filtro.pessoa)?.nome || filtro.pessoa}`);
+  if (gruposDe(filtro.acao)) partes.push(filtro.acao === 'risco' ? 'eventos de risco' : GRUPOS_AUDITORIA[filtro.acao][0].toLowerCase());
+  if (PERIODOS_AUD[filtro.periodo]) partes.push(PERIODOS_AUD[filtro.periodo][0].toLowerCase());
+  return partes.join(', ');
+}
+
+// Planilha para o Excel em português: separador ";", BOM para acentos e nada que vire fórmula.
+export function auditoriaCsv(registros, usuarios = []) {
+  const nomePor = Object.fromEntries(usuarios.map(u => [u.login, u.nome]));
+  const cel = v => { let s = String(v ?? ''); if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; return '"' + s.replace(/"/g, '""') + '"'; };
+  const dataHora = iso => fmt(iso, { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit' }).replace(',', '');
+  const linhas = [['Data e hora', 'Login', 'Nome', 'Ação', 'Detalhe', 'IP', 'Evento de risco'],
+    ...registros.map(r => [dataHora(r.em), r.usuario, nomePor[r.usuario] || '', ACOES[r.acao] || r.acao, r.detalhe, r.ip, RISCO.includes(r.acao) ? 'sim' : 'não'])];
+  return '﻿' + linhas.map(l => l.map(cel).join(';')).join('\r\n') + '\r\n';
+}
+
+export function telaAuditoria(c, registros, { filtro = {}, usuarios = [] } = {}) {
+  const agora = Date.now();
+  const nomePor = Object.fromEntries(usuarios.map(u => [u.login, u.nome]));
+  const mostrados = filtrarAuditoria(registros, filtro, usuarios, agora);
+  const temFiltro = Boolean(filtro.busca || filtro.pessoa || gruposDe(filtro.acao) || PERIODOS_AUD[filtro.periodo]);
+  const consulta = q => { const p = new URLSearchParams(Object.entries({ ...filtro, ...q }).filter(([, x]) => x)); return p.size ? '?' + p : ''; };
+  const link = q => '/auditoria' + consulta({ pagina: '', ...q });
+
+  // Números do topo: sempre sobre tudo, sem filtro, para o alerta não sumir.
+  const recentes = dias => registros.filter(r => agora - new Date(r.em).getTime() < dias * DIA_MS);
+  const recusados = recentes(1).filter(r => r.acao === 'login_falhou');
+  const ipsRecusa = new Set(recusados.map(r => r.ip)).size;
+  const riscos7 = recentes(7).filter(r => RISCO.includes(r.acao)).length;
+  // IP novo: a pessoa entrou nos últimos 7 dias de um IP de onde nunca tinha entrado (a primeira entrada de cada um não conta).
+  const ipsDe = new Map(); const novos = [];
+  for (const r of [...registros].reverse()) {
+    if (r.acao !== 'login') continue;
+    const ips = ipsDe.get(r.usuario) || new Set(); ipsDe.set(r.usuario, ips);
+    if (ips.size && !ips.has(r.ip) && agora - new Date(r.em).getTime() < 7 * DIA_MS) novos.push(r);
+    ips.add(r.ip);
+  }
+  const kpi = (rotulo, valor, sub, href, alerta = true) => `<div class="kpi"><dt>${rotulo}</dt><dd><a class="kpi-valor kpi-link${valor && alerta ? ' kpi-valor--alerta' : ''}" href="${esc(href)}">${valor}</a><span class="kpi-sub">${sub}</span></dd></div>`;
+  const quemNovo = novos.slice(-2).reverse().map(r => `${esc(nomePor[r.usuario] || r.usuario)} de <span class="mono">${esc(r.ip)}</span>`).join('; ');
+
+  // Formulário de filtro (GET, funciona sem JavaScript).
+  const sel = (id, nome, rotulo, opcoes, atual) => `<div class="campo"><label class="campo-rotulo" for="${id}">${rotulo}</label><span class="selecao"><select class="entrada" id="${id}" name="${nome}">${opcoes.map(([v, t]) => `<option value="${esc(v)}"${String(atual || '') === v ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select>${ic('baixo')}</span></div>`;
+  const pessoas = [['', 'Todas'], ...usuarios.map(u => [u.login, u.nome])];
+  if (filtro.pessoa && !nomePor[filtro.pessoa]) pessoas.push([filtro.pessoa, `${filtro.pessoa} (não é usuário)`]);
+  const formulario = `<form class="filtros-auditoria" method="get" action="/auditoria" role="search" aria-label="Filtrar auditoria">
+  <div class="campo filtros-auditoria-busca"><label class="campo-rotulo" for="aud-busca">Procurar</label><input class="entrada" type="search" id="aud-busca" name="busca" value="${esc(filtro.busca)}" maxlength="80" placeholder="Nome, IP, sistema, endereço"></div>
+  ${sel('aud-pessoa', 'pessoa', 'Pessoa', pessoas, filtro.pessoa)}
+  ${sel('aud-acao', 'acao', 'Ação', [['', 'Todas'], ...Object.entries(GRUPOS_AUDITORIA).map(([k, [t]]) => [k, t]), ['risco', 'Só eventos de risco']], filtro.acao)}
+  ${sel('aud-periodo', 'periodo', 'Período', [['', 'Tudo'], ...Object.entries(PERIODOS_AUD).map(([k, [t]]) => [k, t])], filtro.periodo)}
+  <div class="filtros-auditoria-botoes"><button class="botao botao--secundario" type="submit">Filtrar</button>${temFiltro ? '<a class="botao botao--fantasma" href="/auditoria">Limpar</a>' : ''}</div>
+</form>`;
+
+  // Tabela separada por dia, 100 registros por página.
+  const paginas = Math.max(1, Math.ceil(mostrados.length / AUD_POR_PAGINA));
+  const pagina = Math.min(Math.max(1, parseInt(filtro.pagina, 10) || 1), paginas);
+  const inicio = (pagina - 1) * AUD_POR_PAGINA;
+  const trecho = mostrados.slice(inicio, inicio + AUD_POR_PAGINA);
+  const dia = iso => fmt(iso, { day: '2-digit', month: '2-digit', year: 'numeric' });
+  const hoje = dia(agora), ontem = dia(agora - DIA_MS);
+  const porDia = new Map(); for (const r of mostrados) { const d = dia(r.em); porDia.set(d, (porDia.get(d) || 0) + 1); }
+  const nomeDia = iso => { const d = dia(iso); if (d === hoje) return `Hoje, ${d}`; if (d === ontem) return `Ontem, ${d}`; const s = fmt(iso, { weekday: 'long' }); return `${s[0].toUpperCase()}${s.slice(1)}, ${d}`; };
+  let diaAtual = '';
+  const linhas = trecho.map(r => {
+    const d = dia(r.em); let cab = '';
+    if (d !== diaAtual) { diaAtual = d; cab = `<tr class="linha-dia"><th colspan="5" scope="colgroup">${nomeDia(r.em)} <span class="contagem">· ${plural(porDia.get(d), 'registro', 'registros')}</span></th></tr>`; }
     const risco = RISCO.includes(r.acao); const quem = nomePor[r.usuario];
-    return `<tr${risco ? ' class="linha-risco"' : ''}><td class="sem-quebra">${quando(r.em, ' data--linha')}</td><td class="sem-quebra">${quem ? esc(quem) : r.usuario ? `<span class="texto-3">${esc(r.usuario)}</span>` : '<span class="texto-3">sem usuário</span>'}</td><td class="sem-quebra">${risco ? `<span class="situacao situacao--falhou">${ic('aviso')} ${esc(ACOES[r.acao])}</span>` : `<span class="medio">${esc(ACOES[r.acao] || r.acao)}</span>`}</td><td class="quebra">${esc(r.detalhe)}</td><td class="mono sem-quebra">${esc(r.ip)}</td></tr>`;
-  }).join('')}</tbody>
+    const quemHtml = r.usuario ? `<a class="aud-link${quem ? '' : ' texto-3'}" href="${esc(link({ pessoa: r.usuario }))}" title="Ver só ${esc(quem || r.usuario)}">${esc(quem || r.usuario)}</a>` : '<span class="texto-3">sem usuário</span>';
+    const oque = risco ? `<span class="situacao situacao--falhou">${ic('aviso')} ${esc(ACOES[r.acao])}</span>` : `<span class="medio">${esc(ACOES[r.acao] || r.acao)}</span>`;
+    const ipHtml = r.ip ? `<a class="aud-link mono" href="${esc(link({ busca: r.ip }))}" title="Ver tudo deste IP">${esc(r.ip)}</a>` : '<span class="texto-3">—</span>';
+    return `${cab}<tr${risco ? ' class="linha-risco"' : ''}><td class="sem-quebra"><time datetime="${esc(r.em)}" title="${esc(dataCompleta(r.em))}">${fmt(r.em, { hour: '2-digit', minute: '2-digit', second: '2-digit' })}</time></td><td class="sem-quebra">${quemHtml}</td><td class="sem-quebra">${oque}</td><td class="quebra">${r.detalhe ? esc(r.detalhe) : '<span class="texto-3">—</span>'}</td><td class="sem-quebra">${ipHtml}</td></tr>`;
+  }).join('');
+  const navegar = `<nav class="paginacao" aria-label="Páginas da auditoria"><span>${mostrados.length > AUD_POR_PAGINA ? `Registros ${inicio + 1} a ${inicio + trecho.length} de ${mostrados.length}` : plural(mostrados.length, 'registro', 'registros')}${temFiltro ? ' com esses filtros' : ''}</span><span class="acoes">${pagina > 1 ? `<a class="botao botao--secundario botao--pequeno" href="${esc('/auditoria' + consulta({ pagina: pagina - 1 > 1 ? String(pagina - 1) : '' }))}">${ic('esquerda')}Mais recentes</a>` : ''}${pagina < paginas ? `<a class="botao botao--secundario botao--pequeno" href="${esc('/auditoria' + consulta({ pagina: String(pagina + 1) }))}">Mais antigos${ic('direita')}</a>` : ''}</span></nav>`;
+  const baixar = mostrados.length ? `<a class="botao botao--secundario" href="${esc('/auditoria/exportar' + consulta({ pagina: '' }))}">${ic('baixar')}Baixar planilha</a>` : '';
+
+  return layout('Auditoria', `${cabecalho('Auditoria', { sub: 'Tudo o que foi feito na Sonda, por quem e de onde. Os registros não podem ser apagados pela tela.', acoes: baixar })}${avisos(c)}
+<dl class="kpis">
+  ${kpi('Logins recusados', recusados.length, recusados.length ? `nas últimas 24 horas, de ${plural(ipsRecusa, 'IP', 'IPs')}` : 'nas últimas 24 horas', link({ busca: 'Login recusado', periodo: '24h', acao: '', pessoa: '' }))}
+  ${kpi('Eventos de risco', riscos7, 'nos últimos 7 dias', link({ acao: 'risco', periodo: '7d', busca: '', pessoa: '' }))}
+  ${kpi('Entradas de IP novo', novos.length, novos.length ? quemNovo : 'ninguém entrou de um IP diferente do costume nos últimos 7 dias', link({ acao: 'acessos', periodo: '7d', busca: '', pessoa: '' }), false)}
+</dl>
+${formulario}
+${trecho.length ? `<div class="tabela-envoltorio" tabindex="0" role="region" aria-label="Registros de auditoria (role para o lado no celular)">
+<table class="tabela tabela--densa tabela--rolagem tabela-auditoria">
+  <caption class="visualmente-oculto">Registros de auditoria, do mais recente para o mais antigo, separados por dia</caption>
+  <thead><tr><th scope="col">Hora</th><th scope="col">Quem</th><th scope="col">O quê</th><th scope="col">Detalhe</th><th scope="col">IP</th></tr></thead>
+  <tbody>${linhas}</tbody>
 </table></div>
-<div class="paginacao"><span>Mostrando ${Math.min(LIMITE, mostrados.length)} de ${mostrados.length} registros. O arquivo completo fica em <span class="mono">auditoria.jsonl</span>, na pasta de dados.</span><span></span></div>` : '<p class="pequeno texto-3">Nenhum registro com esse filtro.</p>'}`, c, { ativo: 'auditoria' });
+${navegar}` : `<div class="vazio-auditoria"><p>${registros.length ? 'Nenhum registro com esses filtros.' : 'Nenhum registro ainda.'}</p>${temFiltro ? '<a class="botao botao--secundario botao--pequeno" href="/auditoria">Limpar filtros</a>' : ''}</div>`}
+<p class="minimo texto-3">Clique em uma pessoa ou em um IP para ver só os registros dela. O arquivo completo fica em <span class="mono">auditoria.jsonl</span>, na pasta de dados.</p>`, c, { ativo: 'auditoria' });
 }
 
 // ---------- Configurações ----------
