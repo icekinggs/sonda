@@ -1,0 +1,42 @@
+{
+ "id": "v1b",
+ "sistema": "s1",
+ "sistemaId": "s1",
+ "alvo": "https://x",
+ "usuarioId": "u-admin",
+ "inicio": "2026-10-15T10:00:00.000Z",
+ "fim": "2026-10-15T11:30:00.000Z",
+ "situacao": "concluída",
+ "achados": [
+  {
+   "id": "sem_csp",
+   "url": "/",
+   "evidencia": "ev"
+  },
+  {
+   "id": "xss_refletido",
+   "url": "/busca",
+   "evidencia": "ev"
+  },
+  {
+   "id": "nuclei:abc",
+   "url": "/n",
+   "evidencia": "ev",
+   "info": {
+    "sev": "alta",
+    "titulo": "Nuclei <x>",
+    "risco": "r",
+    "correcao": "c",
+    "tags": [
+     "cve"
+    ]
+   }
+  },
+  {
+   "id": "versao_exposta",
+   "url": "/",
+   "evidencia": "ev"
+  }
+ ],
+ "logado": false
+}

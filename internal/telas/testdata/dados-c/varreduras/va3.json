@@ -1,0 +1,13 @@
+{
+ "id": "va3",
+ "sistema": "Loja",
+ "sistemaId": "s1",
+ "alvo": "https://alvo/s1",
+ "usuarioId": "u-admin",
+ "inicio": "2026-12-09T10:00:00.000Z",
+ "fim": "2026-12-09T10:01:00.000Z",
+ "situacao": "falhou",
+ "achados": [],
+ "logado": false,
+ "erro": "Erro"
+}

@@ -1,0 +1,54 @@
+[
+ {
+  "id": "u-admin",
+  "nome": "Ana Maria de Souza",
+  "login": "ana",
+  "papel": "admin",
+  "ativo": true,
+  "trocarSenha": false,
+  "notasVistas": "abcdef1234567890abcdef1234567890abcdef12",
+  "sal": "",
+  "hash": ""
+ },
+ {
+  "id": "u-analista",
+  "nome": "  bruno <script> ",
+  "login": "bruno",
+  "papel": "analista",
+  "ativo": true,
+  "trocarSenha": false,
+  "sal": "",
+  "hash": ""
+ },
+ {
+  "id": "u-troca",
+  "nome": "Caio",
+  "login": "caio",
+  "papel": "admin",
+  "ativo": true,
+  "trocarSenha": true,
+  "sal": "",
+  "hash": ""
+ },
+ {
+  "id": "u-duas",
+  "nome": "Duda Duas Etapas",
+  "login": "duda",
+  "papel": "analista",
+  "ativo": true,
+  "trocarSenha": false,
+  "notasVistas": "abcdef1234567890abcdef1234567890abcdef12",
+  "sal": "",
+  "hash": "",
+  "duasEtapas": {
+   "ativo": true,
+   "segredo": "x",
+   "desde": "2026-11-02T13:45:00.000Z",
+   "recuperacao": [
+    "a",
+    "b",
+    "c"
+   ]
+  }
+ }
+]

@@ -1,0 +1,23 @@
+{
+ "id": "v4a",
+ "sistema": "s4",
+ "sistemaId": "s4",
+ "alvo": "https://x",
+ "usuarioId": "u-admin",
+ "inicio": "2026-12-01T10:00:00.000Z",
+ "fim": "2026-12-01T10:10:00.000Z",
+ "situacao": "concluída",
+ "achados": [
+  {
+   "id": "tls_expirando",
+   "url": "/",
+   "evidencia": "ev"
+  },
+  {
+   "id": "sem_referrer",
+   "url": "/",
+   "evidencia": "ev"
+  }
+ ],
+ "logado": false
+}

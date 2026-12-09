@@ -1,0 +1,23 @@
+{
+ "id": "vb1",
+ "sistema": "Portal & cia",
+ "sistemaId": "s2",
+ "alvo": "https://alvo/s2",
+ "usuarioId": "u-admin",
+ "inicio": "2026-12-05T10:00:00.000Z",
+ "fim": "2026-12-05T10:10:00.000Z",
+ "situacao": "concluída",
+ "achados": [
+  {
+   "id": "sem_hsts",
+   "url": "/",
+   "evidencia": "ev"
+  },
+  {
+   "id": "cookie_sem_secure",
+   "url": "=x",
+   "evidencia": "ev"
+  }
+ ],
+ "logado": false
+}

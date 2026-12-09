@@ -1,0 +1,10 @@
+{
+ "empresa": "Empresa & Filhos <Ltda>",
+ "fuso": "America/Sao_Paulo",
+ "prazos": {
+  "crítica": 7,
+  "alta": 20,
+  "média": 90,
+  "baixa": 180
+ }
+}

@@ -1,0 +1,14 @@
+{
+ "id": "v1g",
+ "sistema": "s1",
+ "sistemaId": "s1",
+ "alvo": "https://x",
+ "usuarioId": "u-admin",
+ "inicio": "2026-12-09T09:40:00.000Z",
+ "fim": "2026-12-09T09:41:00.000Z",
+ "situacao": "falhou",
+ "achados": [],
+ "logado": false,
+ "paginas": 3,
+ "erro": "Erro bem comprido: ção ção ção ção ção ção ção ção ção ção ção ção ção ção ção ção ção ção ção ção "
+}

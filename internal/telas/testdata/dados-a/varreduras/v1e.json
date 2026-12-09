@@ -1,0 +1,12 @@
+{
+ "id": "v1e",
+ "sistema": "s1",
+ "sistemaId": "s1",
+ "alvo": "https://x",
+ "usuarioId": "u-admin",
+ "inicio": "2026-12-09T09:00:00.000Z",
+ "fim": "2026-12-09T09:01:00.000Z",
+ "situacao": "cancelada",
+ "achados": [],
+ "logado": false
+}

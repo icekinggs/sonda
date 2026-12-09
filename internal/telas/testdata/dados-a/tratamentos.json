@@ -1,0 +1,27 @@
+{
+ "s1": {
+  "cors_aberto": {
+   "estado": "falso_positivo",
+   "nota": "",
+   "por": "u-admin",
+   "nome": "Ana",
+   "em": "2026-12-01T00:00:00.000Z"
+  },
+  "sem_csp": {
+   "estado": "em_correcao",
+   "nota": "x",
+   "por": "u-admin",
+   "nome": "Ana",
+   "em": "2026-12-01T00:00:00.000Z"
+  }
+ },
+ "s2": {
+  "tls_antigo": {
+   "estado": "risco_aceito",
+   "nota": "",
+   "por": "u-admin",
+   "nome": "Ana",
+   "em": "2026-12-01T00:00:00.000Z"
+  }
+ }
+}

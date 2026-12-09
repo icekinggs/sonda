@@ -29,6 +29,7 @@ type Falha struct {
 type CategoriaOwasp struct {
 	Nome    string `json:"nome"`
 	Alcance string `json:"alcance"`
+	Nota    string `json:"nota,omitempty"` // o que a varredura cobre ou não da categoria (mapa de conformidade)
 }
 
 type Norma struct {
@@ -294,4 +295,51 @@ func (c *Conjunto) ReferenciasDe(id string, cves []CVE, cwes []int, evidencias [
 		}
 	}
 	return out, cw
+}
+
+// ---------- Serviços externos (servicos.json) ----------
+
+type Servicos struct {
+	Enderecos map[string]struct {
+		URL      string `json:"url"`
+		Variavel string `json:"variavel"`
+	} `json:"enderecos"`
+	EmissoresLogin map[string]string `json:"emissoresLogin"`
+	Cloudflare     struct {
+		IPv4 []string `json:"ipv4"`
+		IPv6 []string `json:"ipv6"`
+	} `json:"cloudflare"`
+}
+
+var (
+	servicosUma sync.Once
+	servicos    Servicos
+)
+
+// ServicosExternos: lido uma vez do arquivo embutido.
+func ServicosExternos() *Servicos {
+	servicosUma.Do(func() {
+		b, err := padrao.ReadFile("padrao/servicos.json")
+		if err == nil {
+			err = json.Unmarshal(b, &servicos)
+		}
+		if err != nil {
+			panic("servicos.json inválido: " + err.Error())
+		}
+	})
+	return &servicos
+}
+
+// Endereco: a variável de ambiente do serviço, se definida; senão, o endereço do arquivo.
+func Endereco(nome string) string {
+	e, ok := ServicosExternos().Enderecos[nome]
+	if !ok {
+		panic("serviço desconhecido: " + nome)
+	}
+	if e.Variavel != "" {
+		if v := os.Getenv(e.Variavel); v != "" {
+			return v
+		}
+	}
+	return e.URL
 }

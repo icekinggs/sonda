@@ -1,0 +1,13 @@
+{
+ "id": "v1f",
+ "sistema": "s1",
+ "sistemaId": "s1",
+ "alvo": "https://x",
+ "usuarioId": "u-admin",
+ "inicio": "2026-12-09T09:30:00.000Z",
+ "fim": "2026-12-09T09:31:00.000Z",
+ "situacao": "falhou",
+ "achados": [],
+ "logado": false,
+ "paginas": 0
+}

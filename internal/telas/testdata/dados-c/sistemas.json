@@ -1,0 +1,171 @@
+[
+ {
+  "obs": "Evitar <18h>",
+  "responsavel": {
+   "nome": "Carla",
+   "emails": [
+    "carla@x",
+    "c2@x"
+   ],
+   "ultimo": {
+    "em": "2026-12-09T12:00:00.000Z",
+    "ok": false,
+    "detalhe": "SMTP <recusou>"
+   }
+  },
+  "inseguro": true,
+  "login": {
+   "url": "https://loja/login",
+   "usuario": "teste\"1",
+   "senha": "cifrada",
+   "totp": "cifrado",
+   "navegador": true
+  },
+  "login2": {
+   "usuario": "comum",
+   "senha": "cifrada"
+  },
+  "agenda": {
+   "freq": "semanal",
+   "hora": "03:30",
+   "dia": 1,
+   "max": 50,
+   "post": true,
+   "desde": "2026-11-01T10:00:00.000Z",
+   "ultima": "2026-12-07T06:30:00.000Z"
+  },
+  "bloqueio": {
+   "de": "22:00",
+   "ate": "06:00"
+  },
+  "manutencao": {
+   "de": "2026-12-09T14:00:00.000Z",
+   "ate": "2026-12-09T18:00:00.000Z",
+   "motivo": "troca de \"servidor\""
+  },
+  "openapi": "https://loja/api.json",
+  "navegador": true,
+  "id": "s1",
+  "nome": "Loja",
+  "url": "https://loja.exemplo/portal",
+  "perfil": "rapida",
+  "criadoPor": "u-admin",
+  "criadoEm": "2026-01-15T12:00:00.000Z"
+ },
+ {
+  "obs": "",
+  "responsavel": {
+   "nome": "",
+   "emails": [
+    "dev@x",
+    "b@y"
+   ],
+   "ultimo": {
+    "em": "2026-12-07T15:00:00.000Z",
+    "ok": true
+   }
+  },
+  "inseguro": false,
+  "login": null,
+  "login2": null,
+  "agenda": {
+   "freq": "mensal",
+   "hora": "23:15",
+   "dia": 31,
+   "max": 0,
+   "post": false,
+   "desde": "2026-11-01T10:00:00.000Z"
+  },
+  "bloqueio": null,
+  "manutencao": {
+   "de": "2026-12-20T10:00:00.000Z",
+   "ate": "2026-12-21T10:00:00.000Z"
+  },
+  "openapi": null,
+  "navegador": false,
+  "id": "s2",
+  "nome": "Portal & cia",
+  "url": "http://portal",
+  "criadoPor": "u-sumiu"
+ },
+ {
+  "obs": "",
+  "responsavel": null,
+  "inseguro": false,
+  "login": null,
+  "login2": null,
+  "agenda": {
+   "freq": "diaria",
+   "hora": "00:00",
+   "max": 50,
+   "post": false,
+   "desde": "2026-12-09T02:59:00.000Z"
+  },
+  "bloqueio": null,
+  "manutencao": {
+   "de": "2026-12-01T10:00:00.000Z",
+   "ate": "2026-12-02T10:00:00.000Z",
+   "motivo": "velha"
+  },
+  "openapi": null,
+  "navegador": false,
+  "id": "s3",
+  "nome": "Intranet",
+  "url": "https://intra"
+ },
+ {
+  "obs": "",
+  "responsavel": {
+   "nome": "",
+   "emails": []
+  },
+  "inseguro": false,
+  "login": null,
+  "login2": null,
+  "agenda": null,
+  "bloqueio": null,
+  "manutencao": null,
+  "openapi": null,
+  "navegador": false,
+  "id": "s4",
+  "nome": "API",
+  "url": "https://api"
+ },
+ {
+  "obs": "",
+  "responsavel": null,
+  "inseguro": false,
+  "login": null,
+  "login2": null,
+  "agenda": {
+   "freq": "mensal",
+   "hora": "12:00",
+   "dia": 5,
+   "max": 10,
+   "post": false,
+   "desde": "2026-12-05T15:00:00.000Z"
+  },
+  "bloqueio": null,
+  "manutencao": null,
+  "openapi": null,
+  "navegador": false,
+  "id": "s5",
+  "nome": "Álvaro",
+  "url": "https://alv"
+ },
+ {
+  "obs": "",
+  "responsavel": null,
+  "inseguro": false,
+  "login": null,
+  "login2": null,
+  "agenda": null,
+  "bloqueio": null,
+  "manutencao": null,
+  "openapi": null,
+  "navegador": false,
+  "id": "s6",
+  "nome": "Vazio",
+  "url": "https://vazio"
+ }
+]

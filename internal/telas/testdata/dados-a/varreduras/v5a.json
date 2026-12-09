@@ -1,0 +1,23 @@
+{
+ "id": "v5a",
+ "sistema": "s5",
+ "sistemaId": "s5",
+ "alvo": "https://x",
+ "usuarioId": "u-admin",
+ "inicio": "2026-10-01T10:00:00.000Z",
+ "fim": null,
+ "situacao": "concluída",
+ "achados": [
+  {
+   "id": "segredo_exposto",
+   "url": "/.env",
+   "evidencia": "ev"
+  },
+  {
+   "id": "sem_csp",
+   "url": "/",
+   "evidencia": "ev"
+  }
+ ],
+ "logado": false
+}

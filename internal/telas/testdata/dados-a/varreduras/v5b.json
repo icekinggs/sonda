@@ -1,0 +1,12 @@
+{
+ "id": "v5b",
+ "sistema": "s5",
+ "sistemaId": "s5",
+ "alvo": "https://x",
+ "usuarioId": "u-admin",
+ "inicio": "2026-12-02T10:00:00.000Z",
+ "fim": "2026-12-02T10:10:00.000Z",
+ "situacao": "concluída",
+ "achados": [],
+ "logado": false
+}

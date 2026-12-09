@@ -1,0 +1,73 @@
+{
+ "id": "va2",
+ "sistema": "Loja",
+ "sistemaId": "s1",
+ "alvo": "https://alvo/s1",
+ "usuarioId": "u-admin",
+ "inicio": "2026-12-01T10:00:00.000Z",
+ "fim": "2026-12-01T11:00:00.000Z",
+ "situacao": "concluída",
+ "achados": [
+  {
+   "id": "sem_csp",
+   "url": "/",
+   "evidencia": "ev"
+  },
+  {
+   "id": "cors_aberto",
+   "url": "/api",
+   "evidencia": "ev"
+  },
+  {
+   "id": "sqli",
+   "url": "GET https://loja/busca  ·  parâmetro \"q\"",
+   "evidencia": "ev"
+  },
+  {
+   "id": "sqli",
+   "url": "/b",
+   "evidencia": "ev"
+  },
+  {
+   "id": "nuclei:abc",
+   "url": "/n",
+   "evidencia": "ev",
+   "info": {
+    "sev": "alta",
+    "titulo": "Nuclei \"x\" <y>",
+    "risco": "r",
+    "correcao": "c",
+    "tags": [
+     "cve",
+     "xss"
+    ],
+    "cwes": [
+     79
+    ]
+   }
+  },
+  {
+   "id": "componente:jquery",
+   "url": "/js/jquery.js",
+   "evidencia": "ev",
+   "info": {
+    "sev": "média",
+    "titulo": "jQuery 1.0",
+    "risco": "r",
+    "correcao": "c",
+    "cwes": []
+   }
+  },
+  {
+   "id": "tls_expirando",
+   "url": "/",
+   "evidencia": "ev"
+  },
+  {
+   "id": "desconhecida",
+   "url": "/z",
+   "evidencia": "ev"
+  }
+ ],
+ "logado": false
+}

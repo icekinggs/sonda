@@ -1,0 +1,12 @@
+{
+ "id": "v1h",
+ "sistema": "s1",
+ "sistemaId": "s1",
+ "alvo": "https://x",
+ "usuarioId": "u-admin",
+ "inicio": "2026-12-09T09:50:00.000Z",
+ "situacao": "rodando",
+ "achados": [],
+ "logado": false,
+ "fase": "Testando parâmetros (14 de 52)"
+}

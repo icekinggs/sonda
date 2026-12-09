@@ -68,11 +68,18 @@ type Manutencao struct {
 	Motivo string `json:"motivo,omitempty"`
 }
 
+// AvisoResponsavel: como foi o último aviso por e-mail ao responsável.
+type AvisoResponsavel struct {
+	Em      string `json:"em"`
+	OK      bool   `json:"ok"`
+	Detalhe string `json:"detalhe,omitempty"`
+}
+
 type Responsavel struct {
-	Nome   string   `json:"nome"`
-	Emails []string `json:"emails"`
-	Ultimo string   `json:"ultimo,omitempty"`
-	Resto  Resto    `json:"-"`
+	Nome   string            `json:"nome"`
+	Emails []string          `json:"emails"`
+	Ultimo *AvisoResponsavel `json:"ultimo,omitempty"`
+	Resto  Resto             `json:"-"`
 }
 
 type Sistema struct {
@@ -147,9 +154,10 @@ type Varredura struct {
 	Navegador  json.RawMessage            `json:"navegador,omitempty"`
 	API        json.RawMessage            `json:"api,omitempty"`
 	Sessao     json.RawMessage            `json:"sessao,omitempty"`
-	UsouNuclei bool                       `json:"usouNuclei,omitempty"`
+	Sessao2    json.RawMessage            `json:"sessao2,omitempty"`    // login do usuário comum (controle de acesso entre perfis)
+	UsouNuclei *bool                      `json:"usouNuclei,omitempty"` // nil = não se sabe (perfil sem Nuclei); false = não instalado
 	Retestes   map[string]json.RawMessage `json:"retestes,omitempty"`
-	Enxugada   bool                       `json:"enxugada,omitempty"`
+	Enxugada   string                     `json:"enxugada,omitempty"` // ISO de quando o prazo de guarda apagou os detalhes
 	Resto      Resto                      `json:"-"`
 }
 
@@ -180,7 +188,9 @@ type Tratamentos map[string]map[string]*Tratamento
 
 type HTTPSConfig struct {
 	Cert  string `json:"cert,omitempty"`
-	Chave string `json:"chave,omitempty"`
+	Key   string `json:"key,omitempty"`
+	Pfx   string `json:"pfx,omitempty"`
+	Senha string `json:"senha,omitempty"`
 	Resto Resto  `json:"-"`
 }
 
@@ -201,21 +211,176 @@ type Config struct {
 var PrazosPadrao = map[string]int{"crítica": 7, "alta": 30, "média": 90, "baixa": 180}
 
 type Retencao struct {
-	Meses int `json:"meses"`
+	Meses  int    `json:"meses"`
+	Ultima string `json:"ultima,omitempty"` // última conferência (ISO)
 }
+
+// UltimoBackup: como foi o último backup automático.
+type UltimoBackup struct {
+	Em      string `json:"em"`
+	OK      bool   `json:"ok"`
+	Nome    string `json:"nome,omitempty"`
+	Tamanho int64  `json:"tamanho,omitempty"`
+	Detalhe string `json:"detalhe,omitempty"`
+}
+
+// Backup: o backup automático (preferencias.backup). A senha fica cifrada com o Cofre.
+type Backup struct {
+	Ativo           bool          `json:"ativo"`
+	Hora            string        `json:"hora,omitempty"`
+	Manter          int           `json:"manter,omitempty"`
+	Senha           string        `json:"senha,omitempty"`
+	Desde           string        `json:"desde,omitempty"`
+	UltimaTentativa string        `json:"ultimaTentativa,omitempty"`
+	Ultimo          *UltimoBackup `json:"ultimo,omitempty"`
+	Resto           Resto         `json:"-"`
+}
+
+func (x *Backup) UnmarshalJSON(b []byte) error { type a Backup; return lerComRestoEm[a](b, (*a)(x)) }
+func (x Backup) MarshalJSON() ([]byte, error)  { type a Backup; return gravarComResto(a(x), x.Resto) }
 
 type BaseFalhas struct {
 	Desligada bool `json:"desligada,omitempty"`
 }
 
 type Preferencias struct {
-	Empresa          string         `json:"empresa"`
-	Prazos           map[string]int `json:"prazos"`
-	Fuso             string         `json:"fuso,omitempty"`
-	ExigirDuasEtapas bool           `json:"exigirDuasEtapas,omitempty"`
-	Retencao         *Retencao      `json:"retencao,omitempty"`
-	BaseFalhas       *BaseFalhas    `json:"baseFalhas,omitempty"`
-	Resto            Resto          `json:"-"`
+	Empresa          string          `json:"empresa"`
+	Prazos           map[string]int  `json:"prazos"`
+	Fuso             string          `json:"fuso,omitempty"`
+	ExigirDuasEtapas bool            `json:"exigirDuasEtapas,omitempty"`
+	Retencao         *Retencao       `json:"retencao,omitempty"`
+	BaseFalhas       *BaseFalhas     `json:"baseFalhas,omitempty"`
+	Avisos           *Avisos         `json:"avisos,omitempty"`
+	Chamados         *ConfigChamados `json:"chamados,omitempty"`
+	Integracoes      []Integracao    `json:"integracoes,omitempty"`
+	Compartilhados   []Compartilhado `json:"compartilhados,omitempty"`
+	Descoberta       *Descoberta     `json:"descoberta,omitempty"`
+	Backup           *Backup         `json:"backup,omitempty"`
+	Resto            Resto           `json:"-"`
+}
+
+// ---------- preferencias.json: avisos, chamados, integrações, links e descoberta ----------
+
+// CanalAviso: um canal de aviso (email, teams, telegram, slack, webhook). Cada canal usa só os seus campos.
+// Senha, URL, token e segredo ficam cifrados com o Cofre.
+type CanalAviso struct {
+	Ativo     bool   `json:"ativo"`
+	Servidor  string `json:"servidor,omitempty"`  // email
+	Porta     int    `json:"porta,omitempty"`     // email
+	Seguranca string `json:"seguranca,omitempty"` // email: starttls | tls | nenhuma
+	Usuario   string `json:"usuario,omitempty"`   // email
+	De        string `json:"de,omitempty"`        // email
+	Para      string `json:"para,omitempty"`      // email: "a@x, b@x"
+	Inseguro  bool   `json:"inseguro,omitempty"`  // email
+	Senha     string `json:"senha,omitempty"`     // email
+	URL       string `json:"url,omitempty"`       // teams, slack, webhook
+	Token     string `json:"token,omitempty"`     // telegram
+	Chat      string `json:"chat,omitempty"`      // telegram
+	Segredo   string `json:"segredo,omitempty"`   // webhook
+	Resto     Resto  `json:"-"`
+}
+
+// EstadoCanal: como foi o último envio do canal.
+type EstadoCanal struct {
+	Em      string `json:"em"`
+	Ok      bool   `json:"ok"`
+	Detalhe string `json:"detalhe,omitempty"`
+}
+
+type Avisos struct {
+	Minimo       string                  `json:"minimo,omitempty"`
+	Manuais      bool                    `json:"manuais"`
+	Atrasadas    *bool                   `json:"atrasadas,omitempty"` // ausente = ligado
+	Executivo    bool                    `json:"executivo"`
+	Certificados *bool                   `json:"certificados,omitempty"` // ausente = ligado
+	Endereco     string                  `json:"endereco"`
+	Email        *CanalAviso             `json:"email,omitempty"`
+	Teams        *CanalAviso             `json:"teams,omitempty"`
+	Telegram     *CanalAviso             `json:"telegram,omitempty"`
+	Slack        *CanalAviso             `json:"slack,omitempty"`
+	Webhook      *CanalAviso             `json:"webhook,omitempty"`
+	Desde        string                  `json:"desde,omitempty"`
+	Estado       map[string]*EstadoCanal `json:"estado,omitempty"`
+	Resto        Resto                   `json:"-"`
+}
+
+type AutoChamados struct {
+	Ativo    bool   `json:"ativo"`
+	Minimo   string `json:"minimo"`
+	Comentar bool   `json:"comentar"`
+}
+
+// ConfigChamados: o sistema de chamados (jira | glpi | azure). Token e appToken cifrados.
+type ConfigChamados struct {
+	Tipo     string        `json:"tipo"`
+	URL      string        `json:"url"`
+	Projeto  string        `json:"projeto"`
+	TipoItem string        `json:"tipoItem"`
+	Usuario  string        `json:"usuario"`
+	Token    string        `json:"token"`
+	AppToken string        `json:"appToken,omitempty"`
+	Inseguro bool          `json:"inseguro"`
+	Por      string        `json:"por,omitempty"`
+	Em       string        `json:"em,omitempty"`
+	Auto     *AutoChamados `json:"auto,omitempty"`
+	Resto    Resto         `json:"-"`
+}
+
+// Integracao: chave de pipeline (só o hash fica guardado).
+type Integracao struct {
+	ID        string `json:"id"`
+	Nome      string `json:"nome"`
+	SistemaID string `json:"sistemaId,omitempty"`
+	Hash      string `json:"hash"`
+	CriadoEm  string `json:"criadoEm"`
+	Por       string `json:"por"`
+	UltimoUso string `json:"ultimoUso,omitempty"`
+	Resto     Resto  `json:"-"`
+}
+
+// Compartilhado: link de relatório (só o hash do token fica guardado).
+type Compartilhado struct {
+	ID           string `json:"id"`
+	Hash         string `json:"hash"`
+	VarreduraID  string `json:"varreduraId"`
+	Expira       string `json:"expira"`
+	SemEvidencia bool   `json:"semEvidencia"`
+	Por          string `json:"por"`
+	CriadoEm     string `json:"criadoEm"`
+	Acessos      int    `json:"acessos,omitempty"`
+	UltimoAcesso string `json:"ultimoAcesso,omitempty"`
+	Resto        Resto  `json:"-"`
+}
+
+// Tomada: o nome aponta para um serviço de nuvem que não existe mais.
+type Tomada struct {
+	Alvo     string `json:"alvo"`
+	Provedor string `json:"provedor"`
+	Sev      string `json:"sev"`
+	Motivo   string `json:"motivo"`
+}
+
+// NomeDescoberto: um nome do domínio achado nos certificados públicos.
+type NomeDescoberto struct {
+	Nome     string  `json:"nome"`
+	Primeiro string  `json:"primeiro,omitempty"` // AAAA-MM-DD
+	Ultimo   string  `json:"ultimo,omitempty"`
+	IP       string  `json:"ip,omitempty"` // vazio = não responde no DNS
+	Atencao  bool    `json:"atencao,omitempty"`
+	Novo     bool    `json:"novo,omitempty"`
+	Tomada   *Tomada `json:"tomada,omitempty"`
+	Resto    Resto   `json:"-"`
+}
+
+// Descoberta: a última busca de nomes do domínio.
+type Descoberta struct {
+	Dominio string           `json:"dominio,omitempty"`
+	Avisar  bool             `json:"avisar,omitempty"`
+	Em      string           `json:"em,omitempty"`
+	Nomes   []NomeDescoberto `json:"nomes,omitempty"`
+	Erro    string           `json:"erro,omitempty"`
+	ErroEm  string           `json:"erroEm,omitempty"`
+	Resto   Resto            `json:"-"`
 }
 
 // ---------- (Un)Marshal com Resto ----------
@@ -293,3 +458,54 @@ func (x Preferencias) MarshalJSON() ([]byte, error) {
 }
 
 func lerComRestoEm[T any](b []byte, v *T) error { return lerComResto(b, v) }
+
+func (x *CanalAviso) UnmarshalJSON(b []byte) error {
+	type a CanalAviso
+	return lerComRestoEm[a](b, (*a)(x))
+}
+func (x CanalAviso) MarshalJSON() ([]byte, error) {
+	type a CanalAviso
+	return gravarComResto(a(x), x.Resto)
+}
+func (x *Avisos) UnmarshalJSON(b []byte) error { type a Avisos; return lerComRestoEm[a](b, (*a)(x)) }
+func (x Avisos) MarshalJSON() ([]byte, error)  { type a Avisos; return gravarComResto(a(x), x.Resto) }
+func (x *ConfigChamados) UnmarshalJSON(b []byte) error {
+	type a ConfigChamados
+	return lerComRestoEm[a](b, (*a)(x))
+}
+func (x ConfigChamados) MarshalJSON() ([]byte, error) {
+	type a ConfigChamados
+	return gravarComResto(a(x), x.Resto)
+}
+func (x *Integracao) UnmarshalJSON(b []byte) error {
+	type a Integracao
+	return lerComRestoEm[a](b, (*a)(x))
+}
+func (x Integracao) MarshalJSON() ([]byte, error) {
+	type a Integracao
+	return gravarComResto(a(x), x.Resto)
+}
+func (x *Compartilhado) UnmarshalJSON(b []byte) error {
+	type a Compartilhado
+	return lerComRestoEm[a](b, (*a)(x))
+}
+func (x Compartilhado) MarshalJSON() ([]byte, error) {
+	type a Compartilhado
+	return gravarComResto(a(x), x.Resto)
+}
+func (x *NomeDescoberto) UnmarshalJSON(b []byte) error {
+	type a NomeDescoberto
+	return lerComRestoEm[a](b, (*a)(x))
+}
+func (x NomeDescoberto) MarshalJSON() ([]byte, error) {
+	type a NomeDescoberto
+	return gravarComResto(a(x), x.Resto)
+}
+func (x *Descoberta) UnmarshalJSON(b []byte) error {
+	type a Descoberta
+	return lerComRestoEm[a](b, (*a)(x))
+}
+func (x Descoberta) MarshalJSON() ([]byte, error) {
+	type a Descoberta
+	return gravarComResto(a(x), x.Resto)
+}

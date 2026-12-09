@@ -1,0 +1,58 @@
+{
+ "id": "v6-02",
+ "sistema": "Muitas \"varreduras\"",
+ "sistemaId": "s6",
+ "alvo": "https://m.exemplo/app",
+ "usuarioId": "u-analista",
+ "inicio": "2026-09-01T13:00:00.000Z",
+ "fim": "2026-09-01T13:15:00.000Z",
+ "situacao": "concluída",
+ "achados": [
+  {
+   "id": "sem_csp",
+   "url": "/p1",
+   "evidencia": "ev"
+  },
+  {
+   "id": "xss_refletido",
+   "url": "/p1",
+   "evidencia": "ev"
+  },
+  {
+   "id": "tls_antigo",
+   "url": "/p1",
+   "evidencia": "ev"
+  },
+  {
+   "id": "sem_nosniff",
+   "url": "/p1",
+   "evidencia": "ev"
+  },
+  {
+   "id": "path_traversal",
+   "url": "/p1",
+   "evidencia": "ev"
+  },
+  {
+   "id": "sem_referrer",
+   "url": "/p1",
+   "evidencia": "ev"
+  },
+  {
+   "id": "ssti",
+   "url": "/p1",
+   "evidencia": "ev"
+  },
+  {
+   "id": "cookie_sem_secure",
+   "url": "/p1",
+   "evidencia": "ev"
+  },
+  {
+   "id": "erro_detalhado",
+   "url": "/p1",
+   "evidencia": "ev"
+  }
+ ],
+ "logado": false
+}

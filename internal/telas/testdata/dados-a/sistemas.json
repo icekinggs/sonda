@@ -1,0 +1,157 @@
+[
+ {
+  "id": "s1",
+  "nome": "Loja",
+  "url": "https://loja.exemplo",
+  "obs": "",
+  "responsavel": {
+   "nome": "Carla",
+   "emails": [
+    "carla@x"
+   ]
+  },
+  "inseguro": false,
+  "login": null,
+  "login2": null,
+  "agenda": {
+   "freq": "semanal",
+   "hora": "03:30",
+   "dia": 1,
+   "max": 50,
+   "post": false,
+   "desde": "2026-11-01T10:00:00.000Z",
+   "ultima": "2026-12-07T06:30:00.000Z"
+  },
+  "bloqueio": {
+   "de": "22:00",
+   "ate": "06:00"
+  },
+  "manutencao": {
+   "de": "2026-12-09T14:00:00.000Z",
+   "ate": "2026-12-09T18:00:00.000Z",
+   "motivo": "troca de servidor"
+  },
+  "openapi": null,
+  "navegador": false
+ },
+ {
+  "id": "s2",
+  "nome": "Portal & cia",
+  "url": "http://portal",
+  "obs": "",
+  "responsavel": {
+   "nome": "",
+   "emails": [
+    "dev@x"
+   ]
+  },
+  "inseguro": false,
+  "login": null,
+  "login2": null,
+  "agenda": {
+   "freq": "mensal",
+   "hora": "23:15",
+   "dia": 31,
+   "max": 50,
+   "post": false,
+   "desde": "2026-11-01T10:00:00.000Z"
+  },
+  "bloqueio": {
+   "de": "08:00",
+   "ate": "18:00"
+  },
+  "manutencao": {
+   "de": "2026-12-20T10:00:00.000Z",
+   "ate": "2026-12-21T10:00:00.000Z"
+  },
+  "openapi": null,
+  "navegador": false
+ },
+ {
+  "id": "s3",
+  "nome": "Intranet",
+  "url": "https://intra",
+  "obs": "",
+  "responsavel": null,
+  "inseguro": false,
+  "login": null,
+  "login2": null,
+  "agenda": {
+   "freq": "diaria",
+   "hora": "00:00",
+   "max": 50,
+   "post": false,
+   "desde": "2026-12-09T02:59:00.000Z"
+  },
+  "bloqueio": null,
+  "manutencao": null,
+  "openapi": null,
+  "navegador": false
+ },
+ {
+  "id": "s4",
+  "nome": "API",
+  "url": "https://api",
+  "obs": "",
+  "responsavel": {
+   "nome": "Carla",
+   "emails": []
+  },
+  "inseguro": false,
+  "login": null,
+  "login2": null,
+  "agenda": null,
+  "bloqueio": null,
+  "manutencao": null,
+  "openapi": null,
+  "navegador": false
+ },
+ {
+  "id": "s5",
+  "nome": "Álvaro",
+  "url": "https://alv",
+  "obs": "",
+  "responsavel": {
+   "nome": "Ábaco",
+   "emails": []
+  },
+  "inseguro": false,
+  "login": null,
+  "login2": null,
+  "agenda": {
+   "freq": "semanal",
+   "hora": "12:00",
+   "dia": 6,
+   "max": 50,
+   "post": false,
+   "desde": "2026-12-05T15:00:00.000Z"
+  },
+  "bloqueio": null,
+  "manutencao": null,
+  "openapi": null,
+  "navegador": false
+ },
+ {
+  "id": "s6",
+  "nome": "Muitas \"varreduras\"",
+  "url": "https://m.exemplo/app",
+  "obs": "",
+  "responsavel": {
+   "nome": "Davi",
+   "emails": [
+    "davi@x"
+   ]
+  },
+  "inseguro": false,
+  "login": {
+   "usuario": "teste",
+   "senha": "x"
+  },
+  "login2": null,
+  "agenda": null,
+  "bloqueio": null,
+  "manutencao": null,
+  "openapi": null,
+  "navegador": false
+ }
+]

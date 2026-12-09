@@ -1,0 +1,27 @@
+{
+ "id": "v2b",
+ "sistema": "s2",
+ "sistemaId": "s2",
+ "alvo": "https://x",
+ "usuarioId": "u-admin",
+ "inicio": "2026-12-05T10:00:00.000Z",
+ "fim": "2026-12-05T10:10:00.000Z",
+ "situacao": "concluída",
+ "achados": [
+  {
+   "id": "sem_hsts",
+   "url": "/",
+   "evidencia": "ev"
+  },
+  {
+   "id": "cookie_sem_secure",
+   "url": "/",
+   "evidencia": "ev"
+  }
+ ],
+ "logado": true,
+ "perfil": "rapida",
+ "sessao": {
+  "ok": false
+ }
+}

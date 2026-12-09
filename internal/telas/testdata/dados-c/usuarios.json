@@ -1,0 +1,141 @@
+[
+ {
+  "id": "u-admin",
+  "nome": "Ana Maria de Souza",
+  "login": "ana",
+  "papel": "admin",
+  "ativo": true,
+  "trocarSenha": false,
+  "sal": "",
+  "hash": "",
+  "notasVistas": "abcdef1234567890abcdef1234567890abcdef12",
+  "duasEtapas": {
+   "ativo": true,
+   "segredo": "x"
+  },
+  "email": "ana@x",
+  "ultimoAcesso": "2026-12-09T14:00:00.000Z",
+  "criadoEm": "2025-11-04T15:00:00.000Z"
+ },
+ {
+  "id": "u-b",
+  "nome": "  bruno <script> ",
+  "login": "bruno",
+  "papel": "analista",
+  "ativo": true,
+  "trocarSenha": false,
+  "sal": "",
+  "hash": "",
+  "ultimoAcesso": "2026-09-10T15:00:00.000Z",
+  "criadoEm": "2026-02-12T15:00:00.000Z"
+ },
+ {
+  "id": "u-c",
+  "nome": "Caio",
+  "login": "caio",
+  "papel": "admin",
+  "ativo": true,
+  "trocarSenha": true,
+  "sal": "",
+  "hash": "",
+  "senhaProvisoriaEm": "2026-11-29T15:00:00.000Z",
+  "criadoEm": "2026-11-09T15:00:00.000Z"
+ },
+ {
+  "id": "u-d",
+  "nome": "Débora",
+  "login": "debora",
+  "papel": "analista",
+  "ativo": true,
+  "trocarSenha": true,
+  "sal": "",
+  "hash": "",
+  "criadoEm": "2026-12-07T15:00:00.000Z"
+ },
+ {
+  "id": "u-e",
+  "nome": "Élio",
+  "login": "elio",
+  "papel": "analista",
+  "ativo": false,
+  "trocarSenha": false,
+  "sal": "",
+  "hash": "",
+  "ultimoAcesso": "2026-08-31T15:00:00.000Z",
+  "email": "elio@x"
+ },
+ {
+  "id": "u-f",
+  "nome": "Fábio",
+  "login": "fabio",
+  "papel": "admin",
+  "ativo": true,
+  "trocarSenha": false,
+  "sal": "",
+  "hash": "",
+  "duasEtapas": {
+   "ativo": true,
+   "segredo": "x"
+  },
+  "criadoEm": "2026-12-08T15:00:00.000Z"
+ },
+ {
+  "id": "u-g",
+  "nome": "zeca",
+  "login": "zeca",
+  "papel": "analista",
+  "ativo": true,
+  "trocarSenha": false,
+  "sal": "",
+  "hash": ""
+ },
+ {
+  "id": "u-h",
+  "nome": "Álvaro",
+  "login": "alvaro",
+  "papel": "analista",
+  "ativo": true,
+  "trocarSenha": false,
+  "sal": "",
+  "hash": "",
+  "ultimoAcesso": "2026-05-23T15:00:00.000Z",
+  "email": "al@x",
+  "duasEtapas": {
+   "ativo": false,
+   "segredo": ""
+  }
+ },
+ {
+  "id": "u-i",
+  "nome": "Ivo",
+  "login": "ivo",
+  "papel": "analista",
+  "ativo": true,
+  "trocarSenha": false,
+  "sal": "",
+  "hash": "",
+  "ultimoAcesso": "2026-10-09T15:00:00.000Z"
+ },
+ {
+  "id": "u-j",
+  "nome": "Jo",
+  "login": "jo",
+  "papel": "admin",
+  "ativo": true,
+  "trocarSenha": false,
+  "sal": "",
+  "hash": "",
+  "ultimoAcesso": "2026-09-30T15:00:00.000Z"
+ },
+ {
+  "id": "u-k",
+  "nome": "Kátia",
+  "login": "katia",
+  "papel": "analista",
+  "ativo": false,
+  "trocarSenha": true,
+  "sal": "",
+  "hash": "",
+  "criadoEm": "2026-10-20T15:00:00.000Z"
+ }
+]

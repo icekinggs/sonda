@@ -1,0 +1,3381 @@
+{
+ "agora": "2026-12-09T15:00:00.000Z",
+ "commit": "abcdef1234567890abcdef1234567890abcdef12",
+ "notas": [
+  {
+   "titulo": "Planilha <de> falhas",
+   "itens": [
+    "item 1",
+    "item & 2"
+   ]
+  },
+  {
+   "titulo": "Sem itens",
+   "itens": []
+  }
+ ],
+ "esc": [
+  [
+   "",
+   ""
+  ],
+  [
+   "simples",
+   "simples"
+  ],
+  [
+   "<a href=\"x\">'&'</a>",
+   "&#60;a href=&#34;x&#34;&#62;&#39;&#38;&#39;&#60;/a&#62;"
+  ],
+  [
+   "ção 🔒",
+   "ção 🔒"
+  ]
+ ],
+ "datas": [
+  {
+   "iso": "2026-12-09T14:59:30.000Z",
+   "dataCompleta": "09/12/2026 11:59",
+   "diaMes": "09/12",
+   "hora": "11:59",
+   "diaHora": "09/12 11:59",
+   "relativa": "há 30 s",
+   "quando": "<time class=\"data\" datetime=\"2026-12-09T14:59:30.000Z\"><span class=\"data-relativa\">há 30 s</span><span class=\"data-completa\">09/12/2026 11:59</span></time>",
+   "quandoExtra": "<time class=\"data data--x\" datetime=\"2026-12-09T14:59:30.000Z\"><span class=\"data-relativa\">há 30 s</span><span class=\"data-completa\">09/12/2026 11:59</span></time>",
+   "paraCampoData": "2026-12-09T11:59",
+   "dataCurta": "09/12/2026"
+  },
+  {
+   "iso": "2026-12-09T14:59:59.600Z",
+   "dataCompleta": "09/12/2026 11:59",
+   "diaMes": "09/12",
+   "hora": "11:59",
+   "diaHora": "09/12 11:59",
+   "relativa": "há 0 s",
+   "quando": "<time class=\"data\" datetime=\"2026-12-09T14:59:59.600Z\"><span class=\"data-relativa\">há 0 s</span><span class=\"data-completa\">09/12/2026 11:59</span></time>",
+   "quandoExtra": "<time class=\"data data--x\" datetime=\"2026-12-09T14:59:59.600Z\"><span class=\"data-relativa\">há 0 s</span><span class=\"data-completa\">09/12/2026 11:59</span></time>",
+   "paraCampoData": "2026-12-09T11:59",
+   "dataCurta": "09/12/2026"
+  },
+  {
+   "iso": "2026-12-09T14:10:00.000Z",
+   "dataCompleta": "09/12/2026 11:10",
+   "diaMes": "09/12",
+   "hora": "11:10",
+   "diaHora": "09/12 11:10",
+   "relativa": "há 50 min",
+   "quando": "<time class=\"data\" datetime=\"2026-12-09T14:10:00.000Z\"><span class=\"data-relativa\">há 50 min</span><span class=\"data-completa\">09/12/2026 11:10</span></time>",
+   "quandoExtra": "<time class=\"data data--x\" datetime=\"2026-12-09T14:10:00.000Z\"><span class=\"data-relativa\">há 50 min</span><span class=\"data-completa\">09/12/2026 11:10</span></time>",
+   "paraCampoData": "2026-12-09T11:10",
+   "dataCurta": "09/12/2026"
+  },
+  {
+   "iso": "2026-12-09T03:00:00.000Z",
+   "dataCompleta": "09/12/2026 00:00",
+   "diaMes": "09/12",
+   "hora": "00:00",
+   "diaHora": "09/12 00:00",
+   "relativa": "há 12 h",
+   "quando": "<time class=\"data\" datetime=\"2026-12-09T03:00:00.000Z\"><span class=\"data-relativa\">há 12 h</span><span class=\"data-completa\">09/12/2026 00:00</span></time>",
+   "quandoExtra": "<time class=\"data data--x\" datetime=\"2026-12-09T03:00:00.000Z\"><span class=\"data-relativa\">há 12 h</span><span class=\"data-completa\">09/12/2026 00:00</span></time>",
+   "paraCampoData": "2026-12-09T00:00",
+   "dataCurta": "09/12/2026"
+  },
+  {
+   "iso": "2026-12-01T02:59:00.000Z",
+   "dataCompleta": "30/11/2026 23:59",
+   "diaMes": "30/11",
+   "hora": "23:59",
+   "diaHora": "30/11 23:59",
+   "relativa": "há 9 dias",
+   "quando": "<time class=\"data\" datetime=\"2026-12-01T02:59:00.000Z\"><span class=\"data-relativa\">há 9 dias</span><span class=\"data-completa\">30/11/2026 23:59</span></time>",
+   "quandoExtra": "<time class=\"data data--x\" datetime=\"2026-12-01T02:59:00.000Z\"><span class=\"data-relativa\">há 9 dias</span><span class=\"data-completa\">30/11/2026 23:59</span></time>",
+   "paraCampoData": "2026-11-30T23:59",
+   "dataCurta": "30/11/2026"
+  },
+  {
+   "iso": "2018-01-15T12:34:56.789Z",
+   "dataCompleta": "15/01/2018 10:34",
+   "diaMes": "15/01",
+   "hora": "10:34",
+   "diaHora": "15/01 10:34",
+   "relativa": "há 3250 dias",
+   "quando": "<time class=\"data\" datetime=\"2018-01-15T12:34:56.789Z\"><span class=\"data-relativa\">há 3250 dias</span><span class=\"data-completa\">15/01/2018 10:34</span></time>",
+   "quandoExtra": "<time class=\"data data--x\" datetime=\"2018-01-15T12:34:56.789Z\"><span class=\"data-relativa\">há 3250 dias</span><span class=\"data-completa\">15/01/2018 10:34</span></time>",
+   "paraCampoData": "2018-01-15T10:34",
+   "dataCurta": "15/01/2018"
+  },
+  {
+   "iso": "2026-02-28T23:59:59.999Z",
+   "dataCompleta": "28/02/2026 20:59",
+   "diaMes": "28/02",
+   "hora": "20:59",
+   "diaHora": "28/02 20:59",
+   "relativa": "há 284 dias",
+   "quando": "<time class=\"data\" datetime=\"2026-02-28T23:59:59.999Z\"><span class=\"data-relativa\">há 284 dias</span><span class=\"data-completa\">28/02/2026 20:59</span></time>",
+   "quandoExtra": "<time class=\"data data--x\" datetime=\"2026-02-28T23:59:59.999Z\"><span class=\"data-relativa\">há 284 dias</span><span class=\"data-completa\">28/02/2026 20:59</span></time>",
+   "paraCampoData": "2026-02-28T20:59",
+   "dataCurta": "28/02/2026"
+  },
+  {
+   "iso": "2026-12-09T14:00:30Z",
+   "dataCompleta": "09/12/2026 11:00",
+   "diaMes": "09/12",
+   "hora": "11:00",
+   "diaHora": "09/12 11:00",
+   "relativa": "há 60 min",
+   "quando": "<time class=\"data\" datetime=\"2026-12-09T14:00:30Z\"><span class=\"data-relativa\">há 60 min</span><span class=\"data-completa\">09/12/2026 11:00</span></time>",
+   "quandoExtra": "<time class=\"data data--x\" datetime=\"2026-12-09T14:00:30Z\"><span class=\"data-relativa\">há 60 min</span><span class=\"data-completa\">09/12/2026 11:00</span></time>",
+   "paraCampoData": "2026-12-09T11:00",
+   "dataCurta": "09/12/2026"
+  },
+  {
+   "iso": "2026-12-08T15:00:00.000Z",
+   "dataCompleta": "08/12/2026 12:00",
+   "diaMes": "08/12",
+   "hora": "12:00",
+   "diaHora": "08/12 12:00",
+   "relativa": "há 1 dia",
+   "quando": "<time class=\"data\" datetime=\"2026-12-08T15:00:00.000Z\"><span class=\"data-relativa\">há 1 dia</span><span class=\"data-completa\">08/12/2026 12:00</span></time>",
+   "quandoExtra": "<time class=\"data data--x\" datetime=\"2026-12-08T15:00:00.000Z\"><span class=\"data-relativa\">há 1 dia</span><span class=\"data-completa\">08/12/2026 12:00</span></time>",
+   "paraCampoData": "2026-12-08T12:00",
+   "dataCurta": "08/12/2026"
+  },
+  {
+   "iso": "2026-11-24T03:00:00Z",
+   "dataCompleta": "24/11/2026 00:00",
+   "diaMes": "24/11",
+   "hora": "00:00",
+   "diaHora": "24/11 00:00",
+   "relativa": "há 16 dias",
+   "quando": "<time class=\"data\" datetime=\"2026-11-24T03:00:00Z\"><span class=\"data-relativa\">há 16 dias</span><span class=\"data-completa\">24/11/2026 00:00</span></time>",
+   "quandoExtra": "<time class=\"data data--x\" datetime=\"2026-11-24T03:00:00Z\"><span class=\"data-relativa\">há 16 dias</span><span class=\"data-completa\">24/11/2026 00:00</span></time>",
+   "paraCampoData": "2026-11-24T00:00",
+   "dataCurta": "24/11/2026"
+  },
+  {
+   "iso": "2027-01-01T00:00:00.000Z",
+   "dataCompleta": "31/12/2026 21:00",
+   "diaMes": "31/12",
+   "hora": "21:00",
+   "diaHora": "31/12 21:00",
+   "relativa": "há 0 s",
+   "quando": "<time class=\"data\" datetime=\"2027-01-01T00:00:00.000Z\"><span class=\"data-relativa\">há 0 s</span><span class=\"data-completa\">31/12/2026 21:00</span></time>",
+   "quandoExtra": "<time class=\"data data--x\" datetime=\"2027-01-01T00:00:00.000Z\"><span class=\"data-relativa\">há 0 s</span><span class=\"data-completa\">31/12/2026 21:00</span></time>",
+   "paraCampoData": "2026-12-31T21:00",
+   "dataCurta": "31/12/2026"
+  }
+ ],
+ "vazias": {
+  "dataCompleta": "",
+  "quando": "<span class=\"texto-3\">—</span>",
+  "paraCampoData": ""
+ },
+ "duracao": [
+  [
+   "2026-12-09T10:00:00Z",
+   "2026-12-09T10:00:29Z",
+   "menos de 1 min"
+  ],
+  [
+   "2026-12-09T10:00:00Z",
+   "2026-12-09T10:00:30Z",
+   "1 min"
+  ],
+  [
+   "2026-12-09T10:00:00Z",
+   "2026-12-09T10:59:31Z",
+   "1 h 0 min"
+  ],
+  [
+   "2026-12-09T10:00:00Z",
+   "2026-12-09T12:05:00Z",
+   "2 h 5 min"
+  ],
+  [
+   "2026-12-09T10:00:00Z",
+   "2026-12-09T09:00:00Z",
+   "menos de 1 min"
+  ]
+ ],
+ "pecas": {
+  "campoCsrf": "<input type=\"hidden\" name=\"csrf\" value=\"tok123\">",
+  "formBotao": "<form method=\"post\" action=\"/x\"><input type=\"hidden\" name=\"csrf\" value=\"tok123\"><button class=\"botao botao--secundario botao--pequeno\" type=\"submit\">Ir</button></form>",
+  "formBotaoClasse": "<form method=\"post\" action=\"/x\"><input type=\"hidden\" name=\"csrf\" value=\"tok123\"><button class=\"botao\" type=\"submit\">Ir</button></form>",
+  "confirmar": "<details class=\"confirmar\">\n  <summary class=\"botao botao--fantasma botao--pequeno\">Apagar</summary>\n  <div class=\"confirmar-caixa\" role=\"dialog\" aria-label=\"Confirmar\"><p>Tem certeza?</p><form method=\"post\" action=\"/apagar\"><input type=\"hidden\" name=\"csrf\" value=\"tok123\"><button class=\"botao botao--perigo-cheio botao--pequeno\" type=\"submit\">Sim</button></form></div>\n</details>",
+  "confirmarTudo": "<details class=\"confirmar\">\n  <summary class=\"cl\" aria-label=\"Apagar &#34;x&#34;\">Apagar</summary>\n  <div class=\"confirmar-caixa\" role=\"dialog\" aria-label=\"Confirmar\"><p>Tem certeza?</p><form method=\"post\" action=\"/apagar\"><input type=\"hidden\" name=\"csrf\" value=\"tok123\"><button class=\"botao botao--perigo-cheio botao--pequeno\" type=\"submit\">Sim</button></form></div>\n</details>",
+  "nivel": [
+   "<span class=\"nivel nivel--4\" aria-hidden=\"true\"><i></i><i></i><i></i><i></i></span>",
+   "<span class=\"nivel nivel--3\" aria-hidden=\"true\"><i></i><i></i><i></i><i></i></span>",
+   "<span class=\"nivel nivel--2\" aria-hidden=\"true\"><i></i><i></i><i></i><i></i></span>",
+   "<span class=\"nivel nivel--1\" aria-hidden=\"true\"><i></i><i></i><i></i><i></i></span>",
+   "<span class=\"nivel nivel--0\" aria-hidden=\"true\"><i></i><i></i><i></i><i></i></span>"
+  ],
+  "gravidade": [
+   "<span class=\"gravidade gravidade--critica\"><span class=\"nivel nivel--4\" aria-hidden=\"true\"><i></i><i></i><i></i><i></i></span>Crítica</span>",
+   "<span class=\"gravidade gravidade--alta\"><span class=\"nivel nivel--3\" aria-hidden=\"true\"><i></i><i></i><i></i><i></i></span>Alta</span>",
+   "<span class=\"gravidade gravidade--media\"><span class=\"nivel nivel--2\" aria-hidden=\"true\"><i></i><i></i><i></i><i></i></span>Média</span>",
+   "<span class=\"gravidade gravidade--baixa\"><span class=\"nivel nivel--1\" aria-hidden=\"true\"><i></i><i></i><i></i><i></i></span>Baixa</span>",
+   "<span class=\"gravidade gravidade--info\"><span class=\"nivel nivel--0\" aria-hidden=\"true\"><i></i><i></i><i></i><i></i></span>Info</span>"
+  ],
+  "alerta": [
+   "<div class=\"alerta alerta--erro\" role=\"alert\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"M12 8v4\"/><path d=\"M12 16h.01\"/></svg><div><b>oi</b></div></div>",
+   "<div class=\"alerta alerta--sucesso\" role=\"status\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"m9 12 2 2 4-4\"/></svg><div><b>oi</b></div></div>",
+   "<div class=\"alerta alerta--aviso\" role=\"status\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3\"/><path d=\"M12 9v4\"/><path d=\"M12 17h.01\"/></svg><div><b>oi</b></div></div>",
+   "<div class=\"alerta alerta--info\" role=\"status\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"M12 16v-4\"/><path d=\"M12 8h.01\"/></svg><div><b>oi</b></div></div>"
+  ],
+  "alertaExtra": "<div class=\"alerta alerta--info\" role=\"status\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"M12 16v-4\"/><path d=\"M12 8h.01\"/></svg><div>x</div><a>y</a></div>",
+  "avisos": "<div class=\"alerta alerta--sucesso\" role=\"status\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"m9 12 2 2 4-4\"/></svg><div>Salvo &#60;ok&#62;</div></div><div class=\"alerta alerta--erro\" role=\"alert\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"M12 8v4\"/><path d=\"M12 16h.01\"/></svg><div>Deu &#34;erro&#34;</div></div>",
+  "avisosVazio": "",
+  "campo": "<div class=\"campo\"><label class=\"campo-rotulo\" for=\"c1\"><span>Nome</span></label>\n<input id=\"c1\" class=\"entrada\" name=\"n\"></div>",
+  "campoDica": "<div class=\"campo\"><label class=\"campo-rotulo\" for=\"c2\"><span>Nome <span class=\"opcional\">opcional</span></span></label>\n<input id=\"c2\" aria-describedby=\"c2-dica\" class=\"entrada\" name=\"n\"><input name=\"m\"><p class=\"campo-dica\" id=\"c2-dica\">Dica <b></p></div>",
+  "campoTexto": "<div class=\"campo\"><label class=\"campo-rotulo\" for=\"c3\"><span>Obs <span class=\"opcional\">opcional</span></span></label>\n<textarea id=\"c3\" name=\"o\"></textarea></div>",
+  "cabecalho": "<header class=\"cabecalho-pagina\">\n  <div class=\"titulo-bloco\"><h1 class=\"titulo-pagina\">Título</h1></div>\n</header>",
+  "cabecalhoTudo": "<header class=\"cabecalho-pagina\">\n  <div class=\"titulo-bloco\"><p class=\"sobretitulo\">Sobre</p><h1 class=\"titulo-pagina\">Título</h1><p class=\"subtitulo\">Sub</p></div><div class=\"acoes\"><a>x</a></div>\n</header>",
+  "migalha": "<a href=\"/s\">Sistemas</a><svg class=\"icone icone--14\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"m9 18 6-6-6-6\"/></svg><span>Loja</span>",
+  "iniciais": [
+   [
+    "Ana Maria de Souza",
+    "AM"
+   ],
+   [
+    "  bruno  ",
+    "B"
+   ],
+   [
+    "",
+    "?"
+   ],
+   [
+    "élio",
+    "É"
+   ],
+   [
+    "X",
+    "X"
+   ]
+  ],
+  "cabecaHtml": "<!DOCTYPE html><html lang=\"pt-BR\" class=\"tema-auto\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<meta name=\"color-scheme\" content=\"light dark\"><title>Tela &#60;1&#62; · Sonda</title><link rel=\"stylesheet\" href=\"/estilo.css?v=abcdef123456\"></head>",
+  "cabecaHtmlRefresh": "<!DOCTYPE html><html lang=\"pt-BR\" class=\"tema-auto\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<meta name=\"color-scheme\" content=\"light dark\"><title>Tela · Sonda</title><link rel=\"stylesheet\" href=\"/estilo.css?v=abcdef123456\"><meta http-equiv=\"refresh\" content=\"0;url=/a&#38;b\"></head>",
+  "icones": [
+   [
+    "alerta",
+    "<svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"M12 8v4\"/><path d=\"M12 16h.01\"/></svg>",
+    "<svg class=\"icone icone--14\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"M12 8v4\"/><path d=\"M12 16h.01\"/></svg>"
+   ],
+   [
+    "ok",
+    "<svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"m9 12 2 2 4-4\"/></svg>",
+    "<svg class=\"icone icone--14\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"m9 12 2 2 4-4\"/></svg>"
+   ],
+   [
+    "baixar",
+    "<svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4\"/><path d=\"m7 10 5 5 5-5\"/><path d=\"M12 15V3\"/></svg>",
+    "<svg class=\"icone icone--14\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4\"/><path d=\"m7 10 5 5 5-5\"/><path d=\"M12 15V3\"/></svg>"
+   ],
+   [
+    "escudo",
+    "<svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z\"/><path d=\"m9 12 2 2 4-4\"/></svg>",
+    "<svg class=\"icone icone--14\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z\"/><path d=\"m9 12 2 2 4-4\"/></svg>"
+   ]
+  ],
+  "w5": [
+   [
+    -3,
+    "w-0"
+   ],
+   [
+    0,
+    "w-0"
+   ],
+   [
+    2.4,
+    "w-0"
+   ],
+   [
+    2.5,
+    "w-5"
+   ],
+   [
+    47,
+    "w-45"
+   ],
+   [
+    99,
+    "w-100"
+   ],
+   [
+    120,
+    "w-100"
+   ]
+  ],
+  "semProtocolo": [
+   [
+    "https://a.b/c",
+    "a.b/c"
+   ],
+   [
+    "http://x",
+    "x"
+   ],
+   [
+    "ftp://y",
+    "ftp://y"
+   ],
+   [
+    "",
+    ""
+   ]
+  ],
+  "ancora": [
+   [
+    "sqli",
+    "f-sqli"
+   ],
+   [
+    "nuclei:CVE-2020 x",
+    "f-nuclei-cve-2020-x"
+   ],
+   [
+    "componente:jquery/3",
+    "f-componente-jquery-3"
+   ]
+  ],
+  "lerFase": [
+   [
+    "Testando parâmetros (14 de 52)",
+    {
+     "nome": "Testando parâmetros",
+     "detalhe": "14 de 52",
+     "feito": 14,
+     "total": 52
+    }
+   ],
+   [
+    "Rodando Nuclei (se instalado)",
+    {
+     "nome": "Rodando Nuclei",
+     "detalhe": "",
+     "feito": null,
+     "total": null
+    }
+   ],
+   [
+    "Abrindo páginas",
+    {
+     "nome": "Abrindo páginas",
+     "detalhe": "",
+     "feito": null,
+     "total": null
+    }
+   ],
+   [
+    "Lendo (algo)",
+    {
+     "nome": "Lendo",
+     "detalhe": "algo",
+     "feito": null,
+     "total": null
+    }
+   ],
+   [
+    "",
+    {
+     "nome": "",
+     "detalhe": "",
+     "feito": null,
+     "total": null
+    }
+   ]
+  ],
+  "lerLocal": [
+   [
+    "GET https://x/busca  ·  parâmetro \"q\"",
+    {
+     "metodo": "GET",
+     "url": "https://x/busca",
+     "param": "q"
+    }
+   ],
+   [
+    "https://x/a",
+    {
+     "metodo": "",
+     "url": "https://x/a",
+     "param": ""
+    }
+   ]
+  ],
+  "selo": [
+   "<span class=\"situacao situacao--rodando\"><span class=\"pulso\" aria-hidden=\"true\"></span>Rodando</span>",
+   "<span class=\"situacao situacao--concluida\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"m9 12 2 2 4-4\"/></svg>Concluída</span>",
+   "<span class=\"situacao situacao--cancelada\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"m4.9 4.9 14.2 14.2\"/></svg>Parou</span>",
+   "<span class=\"situacao situacao--falhou situacao--x\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"m15 9-6 6\"/><path d=\"m9 9 6 6\"/></svg>Falhou</span>",
+   "<span class=\"situacao situacao--interrompida\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"M10 15V9\"/><path d=\"M14 15V9\"/></svg>Interrompida</span>"
+  ],
+  "textoPrazo": [
+   [
+    -3,
+    "atrasada há 3 dias"
+   ],
+   [
+    -1,
+    "atrasada há 1 dia"
+   ],
+   [
+    0,
+    "vence hoje"
+   ],
+   [
+    1,
+    "faltam 1 dia"
+   ],
+   [
+    9,
+    "faltam 9 dias"
+   ]
+  ],
+  "resumoContagem": [
+   [
+    {
+     "crítica": 1,
+     "alta": 2,
+     "média": 0,
+     "baixa": 3,
+     "info": 1
+    },
+    "1 crítica · 2 altas · 3 baixas",
+    "<td class=\"num coluna-g-movel\"><span class=\"contagem-g contagem-g--critica\">1</span></td><td class=\"num coluna-g-movel\"><span class=\"contagem-g contagem-g--alta\">2</span></td><td class=\"num coluna-g-movel\"><span class=\"contagem-g contagem-g--zero\">0</span></td><td class=\"num coluna-g-movel\"><span class=\"contagem-g contagem-g--baixa\">3</span></td><td class=\"coluna-g-resumo\" data-rotulo=\"Falhas\">1 crítica · 2 altas · 3 baixas</td>",
+    "<td class=\"num coluna-g-movel\"><span class=\"contagem-vazia\">—</span></td><td class=\"num coluna-g-movel\"><span class=\"contagem-vazia\">—</span></td><td class=\"num coluna-g-movel\"><span class=\"contagem-vazia\">—</span></td><td class=\"num coluna-g-movel\"><span class=\"contagem-vazia\">—</span></td><td class=\"coluna-g-resumo\" data-rotulo=\"Falhas\">—</td>"
+   ],
+   [
+    {
+     "crítica": 0,
+     "alta": 0,
+     "média": 0,
+     "baixa": 0
+    },
+    "nenhuma falha",
+    "<td class=\"num coluna-g-movel\"><span class=\"contagem-g contagem-g--zero\">0</span></td><td class=\"num coluna-g-movel\"><span class=\"contagem-g contagem-g--zero\">0</span></td><td class=\"num coluna-g-movel\"><span class=\"contagem-g contagem-g--zero\">0</span></td><td class=\"num coluna-g-movel\"><span class=\"contagem-g contagem-g--zero\">0</span></td><td class=\"coluna-g-resumo\" data-rotulo=\"Falhas\">nenhuma falha</td>",
+    "<td class=\"num coluna-g-movel\"><span class=\"contagem-vazia\">—</span></td><td class=\"num coluna-g-movel\"><span class=\"contagem-vazia\">—</span></td><td class=\"num coluna-g-movel\"><span class=\"contagem-vazia\">—</span></td><td class=\"num coluna-g-movel\"><span class=\"contagem-vazia\">—</span></td><td class=\"coluna-g-resumo\" data-rotulo=\"Falhas\">—</td>"
+   ]
+  ],
+  "thContagem": "<th scope=\"col\" class=\"num\"><span class=\"marcador-g marcador-g--critica\"></span>Crít.</th><th scope=\"col\" class=\"num\"><span class=\"marcador-g marcador-g--alta\"></span>Alta</th><th scope=\"col\" class=\"num\"><span class=\"marcador-g marcador-g--media\"></span>Méd.</th><th scope=\"col\" class=\"num\"><span class=\"marcador-g marcador-g--baixa\"></span>Baixa</th>",
+  "seloLogado": "<span class=\"selo selo--marca\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2\"/><circle cx=\"9\" cy=\"7\" r=\"4\"/><path d=\"m16 11 2 2 4-4\"/></svg>logado</span>",
+  "marcaAcesso": "<div class=\"acesso-marca\"><svg class=\"marca-simbolo\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><rect class=\"simbolo-fundo\" width=\"24\" height=\"24\" rx=\"6\"/><path class=\"simbolo-traco\" d=\"M12 4.2v8.4\"/><path class=\"simbolo-traco\" d=\"M12 6.6h2.4M12 9.4h1.4\"/><path class=\"simbolo-prumo\" d=\"M8.4 12.3h7.2a.5.5 0 0 1 .42.77l-3.6 5.7a.5.5 0 0 1-.84 0l-3.6-5.7a.5.5 0 0 1 .42-.77z\"/></svg><span class=\"marca-nome\">sonda</span></div>",
+  "seloEstado": [
+   "<span class=\"selo selo--marca\">Em correção</span>",
+   "<span class=\"selo selo--contorno\">Risco aceito</span>",
+   "<span class=\"selo selo--contorno\">Falso positivo</span>"
+  ],
+  "seloNota": [
+   "<span class=\"nota nota--e\" title=\"Nota E: Pior &#60;x&#62;\"><span class=\"visualmente-oculto\">Nota </span>E</span>",
+   "<span class=\"nota nota--a nota--grande\" title=\"Nota A: ok\"><span class=\"visualmente-oculto\">Nota </span>A</span>",
+   ""
+  ],
+  "plural": [
+   "1 dia",
+   "0 dias",
+   "2 dias"
+  ],
+  "curto": [
+   "abcdef1",
+   "desenvolvimento"
+  ],
+  "acesso": "<!DOCTYPE html><html lang=\"pt-BR\" class=\"tema-auto\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<meta name=\"color-scheme\" content=\"light dark\"><title>Entrar · Sonda</title><link rel=\"stylesheet\" href=\"/estilo.css?v=abcdef123456\"></head>\n<body>\n<div class=\"acesso\">\n  <main class=\"acesso-centro\" id=\"conteudo\">\n    <span class=\"acesso-fio\" aria-hidden=\"true\"></span>\n    <p>corpo</p>\n  </main>\n  <footer class=\"acesso-rodape\"><span>Empresa &#38; Filhos &#60;Ltda&#62;</span><span>Sonda · versão 1.45.0 · <span class=\"mono\">abcdef1</span></span></footer>\n</div>\n</body>\n</html>",
+  "acessoRefresh": "<!DOCTYPE html><html lang=\"pt-BR\" class=\"tema-auto\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<meta name=\"color-scheme\" content=\"light dark\"><title>Entrar · Sonda</title><link rel=\"stylesheet\" href=\"/estilo.css?v=abcdef123456\"><meta http-equiv=\"refresh\" content=\"4\"></head>\n<body class=\"estatica\">\n<div class=\"acesso\">\n  <main class=\"acesso-centro\" id=\"conteudo\">\n    <span class=\"acesso-fio\" aria-hidden=\"true\"></span>\n    <p>corpo</p>\n  </main>\n  <footer class=\"acesso-rodape\"><span>Empresa &#38; Filhos &#60;Ltda&#62;</span><span>Sonda · versão 1.45.0 · <span class=\"mono\">abcdef1</span></span></footer>\n</div>\n</body>\n</html>"
+ },
+ "situacoes": [
+  {
+   "id": "v1a",
+   "detalhe": "20 min",
+   "comSituacao": "<span><span class=\"situacao situacao--concluida\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"m9 12 2 2 4-4\"/></svg>Concluída</span><span class=\"situacao-detalhe\">20 min</span></span>",
+   "loginOk": false
+  },
+  {
+   "id": "v1b",
+   "detalhe": "1 h 30 min",
+   "comSituacao": "<span><span class=\"situacao situacao--concluida\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"m9 12 2 2 4-4\"/></svg>Concluída</span><span class=\"situacao-detalhe\">1 h 30 min</span></span>",
+   "loginOk": false
+  },
+  {
+   "id": "v1c",
+   "detalhe": "menos de 1 min",
+   "comSituacao": "<span><span class=\"situacao situacao--concluida\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"m9 12 2 2 4-4\"/></svg>Concluída</span><span class=\"situacao-detalhe\">menos de 1 min</span></span>",
+   "loginOk": false
+  },
+  {
+   "id": "v1d",
+   "detalhe": "2 h 5 min",
+   "comSituacao": "<span><span class=\"situacao situacao--concluida\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"m9 12 2 2 4-4\"/></svg>Concluída</span><span class=\"situacao-detalhe\">2 h 5 min</span></span>",
+   "loginOk": true
+  },
+  {
+   "id": "v1e",
+   "detalhe": "às 06:01",
+   "comSituacao": "<span><span class=\"situacao situacao--cancelada\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"m4.9 4.9 14.2 14.2\"/></svg>Cancelada</span><span class=\"situacao-detalhe\">às 06:01</span></span>",
+   "loginOk": false
+  },
+  {
+   "id": "v1f",
+   "detalhe": "Nenhuma página respondeu",
+   "comSituacao": "<span><span class=\"situacao situacao--falhou\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"m15 9-6 6\"/><path d=\"m9 9 6 6\"/></svg>Falhou</span><span class=\"situacao-detalhe\">Nenhuma página respondeu</span></span>",
+   "loginOk": false
+  },
+  {
+   "id": "v1g",
+   "detalhe": "Erro bem comprido: ção ção ção ção ção ção ção ção ção ção ç",
+   "comSituacao": "<span><span class=\"situacao situacao--falhou\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"m15 9-6 6\"/><path d=\"m9 9 6 6\"/></svg>Falhou</span><span class=\"situacao-detalhe\">Erro bem comprido: ção ção ção ção ção ção ção ção ção ção ç</span></span>",
+   "loginOk": false
+  },
+  {
+   "id": "v1h",
+   "detalhe": "Testando parâmetros · 14 de 52",
+   "comSituacao": "<span><span class=\"situacao situacao--rodando\"><span class=\"pulso\" aria-hidden=\"true\"></span>Rodando</span><span class=\"situacao-detalhe\">Testando parâmetros · 14 de 52</span></span>",
+   "loginOk": false
+  },
+  {
+   "id": "v2a",
+   "detalhe": "10 min",
+   "comSituacao": "<span><span class=\"situacao situacao--concluida\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"m9 12 2 2 4-4\"/></svg>Concluída</span><span class=\"situacao-detalhe\">10 min</span></span>",
+   "loginOk": false
+  },
+  {
+   "id": "v2b",
+   "detalhe": "10 min",
+   "comSituacao": "<span><span class=\"situacao situacao--concluida\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"m9 12 2 2 4-4\"/></svg>Concluída</span><span class=\"situacao-detalhe\">10 min</span></span>",
+   "loginOk": false
+  },
+  {
+   "id": "v4a",
+   "detalhe": "10 min",
+   "comSituacao": "<span><span class=\"situacao situacao--concluida\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"m9 12 2 2 4-4\"/></svg>Concluída</span><span class=\"situacao-detalhe\">10 min</span></span>",
+   "loginOk": false
+  },
+  {
+   "id": "v5a",
+   "detalhe": "",
+   "comSituacao": "<span><span class=\"situacao situacao--concluida\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"m9 12 2 2 4-4\"/></svg>Concluída</span><span class=\"situacao-detalhe\"></span></span>",
+   "loginOk": false
+  },
+  {
+   "id": "v5b",
+   "detalhe": "10 min",
+   "comSituacao": "<span><span class=\"situacao situacao--concluida\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"m9 12 2 2 4-4\"/></svg>Concluída</span><span class=\"situacao-detalhe\">10 min</span></span>",
+   "loginOk": false
+  }
+ ],
+ "falhas": [
+  {
+   "id": "v1a",
+   "agrupar": [
+    {
+     "id": "sqli",
+     "sev": "crítica",
+     "titulo": "Possível SQL Injection",
+     "itens": [
+      "/a",
+      "/b"
+     ]
+    },
+    {
+     "id": "sem_csp",
+     "sev": "média",
+     "titulo": "Falta Content-Security-Policy",
+     "itens": [
+      "/"
+     ]
+    },
+    {
+     "id": "versao_exposta",
+     "sev": "baixa",
+     "titulo": "Versão do servidor exposta",
+     "itens": [
+      "/"
+     ]
+    },
+    {
+     "id": "desconhecida",
+     "sev": "info",
+     "titulo": "desconhecida",
+     "itens": [
+      "/z"
+     ]
+    }
+   ],
+   "contagem": {
+    "crítica": 1,
+    "alta": 0,
+    "média": 1,
+    "baixa": 1,
+    "info": 1
+   },
+   "nota": {
+    "letra": "F",
+    "motivo": "Pior falha aberta: crítica; 2 falhas fora do prazo"
+   },
+   "foraDoPrazo": 2,
+   "novas": [
+    {
+     "sev": "Crítica",
+     "titulo": "Possível SQL Injection",
+     "paginas": 2,
+     "id": "sqli"
+    },
+    {
+     "sev": "Média",
+     "titulo": "Falta Content-Security-Policy",
+     "paginas": 1,
+     "id": "sem_csp"
+    },
+    {
+     "sev": "Baixa",
+     "titulo": "Versão do servidor exposta",
+     "paginas": 1,
+     "id": "versao_exposta"
+    }
+   ],
+   "novasAlta": [
+    "sqli"
+   ],
+   "sumiram": [],
+   "prazos": [
+    [
+     "sqli",
+     {
+      "vence": "2026-09-08T10:00:00.000Z",
+      "dias": -92
+     },
+     "atrasada há 92 dias"
+    ],
+    [
+     "sem_csp",
+     {
+      "vence": "2026-11-30T10:00:00.000Z",
+      "dias": -9
+     },
+     "atrasada há 9 dias"
+    ],
+    [
+     "versao_exposta",
+     {
+      "vence": "2027-02-28T10:00:00.000Z",
+      "dias": 81
+     },
+     "faltam 81 dias"
+    ],
+    [
+     "desconhecida",
+     null,
+     null
+    ]
+   ]
+  },
+  {
+   "id": "v1b",
+   "agrupar": [
+    {
+     "id": "xss_refletido",
+     "sev": "alta",
+     "titulo": "XSS refletido",
+     "itens": [
+      "/busca"
+     ]
+    },
+    {
+     "id": "nuclei:abc",
+     "sev": "alta",
+     "titulo": "Nuclei <x>",
+     "itens": [
+      "/n"
+     ]
+    },
+    {
+     "id": "sem_csp",
+     "sev": "média",
+     "titulo": "Falta Content-Security-Policy",
+     "itens": [
+      "/"
+     ]
+    },
+    {
+     "id": "versao_exposta",
+     "sev": "baixa",
+     "titulo": "Versão do servidor exposta",
+     "itens": [
+      "/"
+     ]
+    }
+   ],
+   "contagem": {
+    "crítica": 0,
+    "alta": 2,
+    "média": 1,
+    "baixa": 1,
+    "info": 0
+   },
+   "nota": {
+    "letra": "E",
+    "motivo": "Pior falha aberta: alta; 3 falhas fora do prazo"
+   },
+   "foraDoPrazo": 3,
+   "novas": [
+    {
+     "sev": "Alta",
+     "titulo": "XSS refletido",
+     "paginas": 1,
+     "id": "xss_refletido"
+    },
+    {
+     "sev": "Alta",
+     "titulo": "Nuclei <x>",
+     "paginas": 1,
+     "id": "nuclei:abc"
+    }
+   ],
+   "novasAlta": [
+    "xss_refletido",
+    "nuclei:abc"
+   ],
+   "sumiram": [
+    "sqli",
+    "desconhecida"
+   ],
+   "prazos": [
+    [
+     "xss_refletido",
+     {
+      "vence": "2026-11-04T10:00:00.000Z",
+      "dias": -35
+     },
+     "atrasada há 35 dias"
+    ],
+    [
+     "nuclei:abc",
+     {
+      "vence": "2026-11-04T10:00:00.000Z",
+      "dias": -35
+     },
+     "atrasada há 35 dias"
+    ],
+    [
+     "sem_csp",
+     {
+      "vence": "2026-11-30T10:00:00.000Z",
+      "dias": -9
+     },
+     "atrasada há 9 dias"
+    ],
+    [
+     "versao_exposta",
+     {
+      "vence": "2027-02-28T10:00:00.000Z",
+      "dias": 81
+     },
+     "faltam 81 dias"
+    ]
+   ]
+  },
+  {
+   "id": "v1c",
+   "agrupar": [
+    {
+     "id": "xss_refletido",
+     "sev": "alta",
+     "titulo": "XSS refletido",
+     "itens": [
+      "/busca",
+      "/busca2"
+     ]
+    },
+    {
+     "id": "cors_aberto",
+     "sev": "alta",
+     "titulo": "CORS aceita qualquer site com credenciais",
+     "itens": [
+      "/api"
+     ]
+    },
+    {
+     "id": "sem_csp",
+     "sev": "média",
+     "titulo": "Falta Content-Security-Policy",
+     "itens": [
+      "/"
+     ]
+    },
+    {
+     "id": "api_doc_exposta",
+     "sev": "info",
+     "titulo": "Documentação da API publicada",
+     "itens": [
+      "/docs"
+     ]
+    }
+   ],
+   "contagem": {
+    "crítica": 0,
+    "alta": 1,
+    "média": 1,
+    "baixa": 0,
+    "info": 1
+   },
+   "nota": {
+    "letra": "E",
+    "motivo": "Pior falha aberta: alta; 2 falhas fora do prazo"
+   },
+   "foraDoPrazo": 2,
+   "novas": [],
+   "novasAlta": [],
+   "sumiram": [
+    "nuclei:abc",
+    "versao_exposta"
+   ],
+   "prazos": [
+    [
+     "xss_refletido",
+     {
+      "vence": "2026-11-04T10:00:00.000Z",
+      "dias": -35
+     },
+     "atrasada há 35 dias"
+    ],
+    [
+     "sem_csp",
+     {
+      "vence": "2026-11-30T10:00:00.000Z",
+      "dias": -9
+     },
+     "atrasada há 9 dias"
+    ],
+    [
+     "api_doc_exposta",
+     null,
+     null
+    ]
+   ]
+  },
+  {
+   "id": "v1d",
+   "agrupar": [
+    {
+     "id": "sqli",
+     "sev": "crítica",
+     "titulo": "Possível SQL Injection",
+     "itens": [
+      "/c"
+     ]
+    },
+    {
+     "id": "cors_aberto",
+     "sev": "alta",
+     "titulo": "CORS aceita qualquer site com credenciais",
+     "itens": [
+      "/api"
+     ]
+    },
+    {
+     "id": "sem_csp",
+     "sev": "média",
+     "titulo": "Falta Content-Security-Policy",
+     "itens": [
+      "/"
+     ]
+    },
+    {
+     "id": "sem_nosniff",
+     "sev": "baixa",
+     "titulo": "Falta X-Content-Type-Options",
+     "itens": [
+      "/"
+     ]
+    }
+   ],
+   "contagem": {
+    "crítica": 1,
+    "alta": 0,
+    "média": 1,
+    "baixa": 1,
+    "info": 0
+   },
+   "nota": {
+    "letra": "F",
+    "motivo": "Pior falha aberta: crítica; 1 falha fora do prazo"
+   },
+   "foraDoPrazo": 1,
+   "novas": [
+    {
+     "sev": "Crítica",
+     "titulo": "Possível SQL Injection",
+     "paginas": 1,
+     "id": "sqli"
+    },
+    {
+     "sev": "Baixa",
+     "titulo": "Falta X-Content-Type-Options",
+     "paginas": 1,
+     "id": "sem_nosniff"
+    }
+   ],
+   "novasAlta": [
+    "sqli"
+   ],
+   "sumiram": [
+    "xss_refletido",
+    "api_doc_exposta"
+   ],
+   "prazos": [
+    [
+     "sqli",
+     {
+      "vence": "2026-12-15T10:00:00.000Z",
+      "dias": 6
+     },
+     "faltam 6 dias"
+    ],
+    [
+     "sem_csp",
+     {
+      "vence": "2026-11-30T10:00:00.000Z",
+      "dias": -9
+     },
+     "atrasada há 9 dias"
+    ],
+    [
+     "sem_nosniff",
+     {
+      "vence": "2027-06-06T10:00:00.000Z",
+      "dias": 179
+     },
+     "faltam 179 dias"
+    ]
+   ]
+  },
+  {
+   "id": "v1e",
+   "agrupar": [],
+   "contagem": {
+    "crítica": 0,
+    "alta": 0,
+    "média": 0,
+    "baixa": 0,
+    "info": 0
+   },
+   "nota": {
+    "letra": "A",
+    "motivo": "Nenhuma falha aberta"
+   },
+   "foraDoPrazo": 0,
+   "novas": [],
+   "novasAlta": [],
+   "sumiram": [
+    "sem_csp",
+    "cors_aberto",
+    "sem_nosniff",
+    "sqli"
+   ],
+   "prazos": []
+  },
+  {
+   "id": "v1f",
+   "agrupar": [],
+   "contagem": {
+    "crítica": 0,
+    "alta": 0,
+    "média": 0,
+    "baixa": 0,
+    "info": 0
+   },
+   "nota": {
+    "letra": "A",
+    "motivo": "Nenhuma falha aberta"
+   },
+   "foraDoPrazo": 0,
+   "novas": [],
+   "novasAlta": [],
+   "sumiram": [
+    "sem_csp",
+    "cors_aberto",
+    "sem_nosniff",
+    "sqli"
+   ],
+   "prazos": []
+  },
+  {
+   "id": "v1g",
+   "agrupar": [],
+   "contagem": {
+    "crítica": 0,
+    "alta": 0,
+    "média": 0,
+    "baixa": 0,
+    "info": 0
+   },
+   "nota": {
+    "letra": "A",
+    "motivo": "Nenhuma falha aberta"
+   },
+   "foraDoPrazo": 0,
+   "novas": [],
+   "novasAlta": [],
+   "sumiram": [
+    "sem_csp",
+    "cors_aberto",
+    "sem_nosniff",
+    "sqli"
+   ],
+   "prazos": []
+  },
+  {
+   "id": "v1h",
+   "agrupar": [],
+   "contagem": {
+    "crítica": 0,
+    "alta": 0,
+    "média": 0,
+    "baixa": 0,
+    "info": 0
+   },
+   "nota": {
+    "letra": "A",
+    "motivo": "Nenhuma falha aberta"
+   },
+   "foraDoPrazo": 0,
+   "novas": [],
+   "novasAlta": [],
+   "sumiram": [
+    "sem_csp",
+    "cors_aberto",
+    "sem_nosniff",
+    "sqli"
+   ],
+   "prazos": []
+  },
+  {
+   "id": "v2a",
+   "agrupar": [
+    {
+     "id": "ssti",
+     "sev": "crítica",
+     "titulo": "Injeção em template (SSTI)",
+     "itens": [
+      "/t"
+     ]
+    },
+    {
+     "id": "sem_hsts",
+     "sev": "média",
+     "titulo": "Falta HSTS",
+     "itens": [
+      "/"
+     ]
+    },
+    {
+     "id": "tls_antigo",
+     "sev": "média",
+     "titulo": "Aceita TLS 1.0/1.1",
+     "itens": [
+      "/"
+     ]
+    }
+   ],
+   "contagem": {
+    "crítica": 1,
+    "alta": 0,
+    "média": 1,
+    "baixa": 0,
+    "info": 0
+   },
+   "nota": {
+    "letra": "F",
+    "motivo": "Pior falha aberta: crítica; 1 falha fora do prazo"
+   },
+   "foraDoPrazo": 1,
+   "novas": [
+    {
+     "sev": "Crítica",
+     "titulo": "Injeção em template (SSTI)",
+     "paginas": 1,
+     "id": "ssti"
+    },
+    {
+     "sev": "Média",
+     "titulo": "Falta HSTS",
+     "paginas": 1,
+     "id": "sem_hsts"
+    }
+   ],
+   "novasAlta": [
+    "ssti"
+   ],
+   "sumiram": [],
+   "prazos": [
+    [
+     "ssti",
+     {
+      "vence": "2026-12-02T10:00:00.000Z",
+      "dias": -7
+     },
+     "atrasada há 7 dias"
+    ],
+    [
+     "sem_hsts",
+     {
+      "vence": "2027-02-23T10:00:00.000Z",
+      "dias": 76
+     },
+     "faltam 76 dias"
+    ]
+   ]
+  },
+  {
+   "id": "v2b",
+   "agrupar": [
+    {
+     "id": "sem_hsts",
+     "sev": "média",
+     "titulo": "Falta HSTS",
+     "itens": [
+      "/"
+     ]
+    },
+    {
+     "id": "cookie_sem_secure",
+     "sev": "média",
+     "titulo": "Cookie sem a flag Secure",
+     "itens": [
+      "/"
+     ]
+    }
+   ],
+   "contagem": {
+    "crítica": 0,
+    "alta": 0,
+    "média": 2,
+    "baixa": 0,
+    "info": 0
+   },
+   "nota": {
+    "letra": "C",
+    "motivo": "Pior falha aberta: média"
+   },
+   "foraDoPrazo": 0,
+   "novas": [
+    {
+     "sev": "Média",
+     "titulo": "Cookie sem a flag Secure",
+     "paginas": 1,
+     "id": "cookie_sem_secure"
+    }
+   ],
+   "novasAlta": [],
+   "sumiram": [],
+   "prazos": [
+    [
+     "sem_hsts",
+     {
+      "vence": "2027-02-23T10:00:00.000Z",
+      "dias": 76
+     },
+     "faltam 76 dias"
+    ],
+    [
+     "cookie_sem_secure",
+     {
+      "vence": "2027-03-05T10:00:00.000Z",
+      "dias": 86
+     },
+     "faltam 86 dias"
+    ]
+   ]
+  },
+  {
+   "id": "v4a",
+   "agrupar": [
+    {
+     "id": "tls_expirando",
+     "sev": "baixa",
+     "titulo": "Certificado HTTPS perto de vencer",
+     "itens": [
+      "/"
+     ]
+    },
+    {
+     "id": "sem_referrer",
+     "sev": "baixa",
+     "titulo": "Falta Referrer-Policy",
+     "itens": [
+      "/"
+     ]
+    }
+   ],
+   "contagem": {
+    "crítica": 0,
+    "alta": 0,
+    "média": 0,
+    "baixa": 2,
+    "info": 0
+   },
+   "nota": {
+    "letra": "B",
+    "motivo": "Pior falha aberta: baixa"
+   },
+   "foraDoPrazo": 0,
+   "novas": [
+    {
+     "sev": "Baixa",
+     "titulo": "Certificado HTTPS perto de vencer",
+     "paginas": 1,
+     "id": "tls_expirando"
+    },
+    {
+     "sev": "Baixa",
+     "titulo": "Falta Referrer-Policy",
+     "paginas": 1,
+     "id": "sem_referrer"
+    }
+   ],
+   "novasAlta": [],
+   "sumiram": [],
+   "prazos": [
+    [
+     "tls_expirando",
+     {
+      "vence": "2027-05-30T10:00:00.000Z",
+      "dias": 172
+     },
+     "faltam 172 dias"
+    ],
+    [
+     "sem_referrer",
+     {
+      "vence": "2027-05-30T10:00:00.000Z",
+      "dias": 172
+     },
+     "faltam 172 dias"
+    ]
+   ]
+  },
+  {
+   "id": "v5a",
+   "agrupar": [
+    {
+     "id": "segredo_exposto",
+     "sev": "crítica",
+     "titulo": "Segredo exposto no código da página",
+     "itens": [
+      "/.env"
+     ]
+    },
+    {
+     "id": "sem_csp",
+     "sev": "média",
+     "titulo": "Falta Content-Security-Policy",
+     "itens": [
+      "/"
+     ]
+    }
+   ],
+   "contagem": {
+    "crítica": 1,
+    "alta": 0,
+    "média": 1,
+    "baixa": 0,
+    "info": 0
+   },
+   "nota": {
+    "letra": "F",
+    "motivo": "Pior falha aberta: crítica; 1 falha fora do prazo"
+   },
+   "foraDoPrazo": 1,
+   "novas": [
+    {
+     "sev": "Crítica",
+     "titulo": "Segredo exposto no código da página",
+     "paginas": 1,
+     "id": "segredo_exposto"
+    },
+    {
+     "sev": "Média",
+     "titulo": "Falta Content-Security-Policy",
+     "paginas": 1,
+     "id": "sem_csp"
+    }
+   ],
+   "novasAlta": [
+    "segredo_exposto"
+   ],
+   "sumiram": [],
+   "prazos": [
+    [
+     "segredo_exposto",
+     {
+      "vence": "2026-10-08T10:00:00.000Z",
+      "dias": -62
+     },
+     "atrasada há 62 dias"
+    ],
+    [
+     "sem_csp",
+     {
+      "vence": "2026-12-30T10:00:00.000Z",
+      "dias": 21
+     },
+     "faltam 21 dias"
+    ]
+   ]
+  },
+  {
+   "id": "v5b",
+   "agrupar": [],
+   "contagem": {
+    "crítica": 0,
+    "alta": 0,
+    "média": 0,
+    "baixa": 0,
+    "info": 0
+   },
+   "nota": {
+    "letra": "A",
+    "motivo": "Nenhuma falha aberta"
+   },
+   "foraDoPrazo": 0,
+   "novas": [],
+   "novasAlta": [],
+   "sumiram": [
+    "segredo_exposto",
+    "sem_csp"
+   ],
+   "prazos": []
+  }
+ ],
+ "notaNula": null,
+ "agenda": [
+  {
+   "agenda": {
+    "freq": "diaria",
+    "hora": "03:00"
+   },
+   "descricao": "todo dia, 03:00",
+   "proximas": [
+    [
+     "2026-12-09T15:00:00.000Z",
+     "2026-12-10T06:00:00.000Z"
+    ],
+    [
+     "2026-12-09T11:00:00.000Z",
+     "2026-12-10T06:00:00.000Z"
+    ],
+    [
+     "2026-01-31T12:00:00.000Z",
+     "2026-02-01T06:00:00.000Z"
+    ],
+    [
+     "2026-12-31T23:00:00.000Z",
+     "2027-01-01T06:00:00.000Z"
+    ],
+    [
+     "2018-11-03T12:00:00.000Z",
+     "2018-11-04T05:00:00.000Z"
+    ]
+   ]
+  },
+  {
+   "agenda": {
+    "freq": "diaria",
+    "hora": "23:59"
+   },
+   "descricao": "todo dia, 23:59",
+   "proximas": [
+    [
+     "2026-12-09T15:00:00.000Z",
+     "2026-12-10T02:59:00.000Z"
+    ],
+    [
+     "2026-12-09T11:00:00.000Z",
+     "2026-12-10T02:59:00.000Z"
+    ],
+    [
+     "2026-01-31T12:00:00.000Z",
+     "2026-02-01T02:59:00.000Z"
+    ],
+    [
+     "2026-12-31T23:00:00.000Z",
+     "2027-01-01T02:59:00.000Z"
+    ],
+    [
+     "2018-11-03T12:00:00.000Z",
+     "2018-11-04T02:59:00.000Z"
+    ]
+   ]
+  },
+  {
+   "agenda": {
+    "freq": "semanal",
+    "hora": "03:30",
+    "dia": 1
+   },
+   "descricao": "toda segunda, 03:30",
+   "proximas": [
+    [
+     "2026-12-09T15:00:00.000Z",
+     "2026-12-14T06:30:00.000Z"
+    ],
+    [
+     "2026-12-09T11:00:00.000Z",
+     "2026-12-14T06:30:00.000Z"
+    ],
+    [
+     "2026-01-31T12:00:00.000Z",
+     "2026-02-02T06:30:00.000Z"
+    ],
+    [
+     "2026-12-31T23:00:00.000Z",
+     "2027-01-04T06:30:00.000Z"
+    ],
+    [
+     "2018-11-03T12:00:00.000Z",
+     "2018-11-05T05:30:00.000Z"
+    ]
+   ]
+  },
+  {
+   "agenda": {
+    "freq": "semanal",
+    "hora": "12:00",
+    "dia": 3
+   },
+   "descricao": "toda quarta, 12:00",
+   "proximas": [
+    [
+     "2026-12-09T15:00:00.000Z",
+     "2026-12-16T15:00:00.000Z"
+    ],
+    [
+     "2026-12-09T11:00:00.000Z",
+     "2026-12-09T15:00:00.000Z"
+    ],
+    [
+     "2026-01-31T12:00:00.000Z",
+     "2026-02-04T15:00:00.000Z"
+    ],
+    [
+     "2026-12-31T23:00:00.000Z",
+     "2027-01-06T15:00:00.000Z"
+    ],
+    [
+     "2018-11-03T12:00:00.000Z",
+     "2018-11-07T14:00:00.000Z"
+    ]
+   ]
+  },
+  {
+   "agenda": {
+    "freq": "semanal",
+    "hora": "13:00",
+    "dia": 0
+   },
+   "descricao": "todo domingo, 13:00",
+   "proximas": [
+    [
+     "2026-12-09T15:00:00.000Z",
+     "2026-12-13T16:00:00.000Z"
+    ],
+    [
+     "2026-12-09T11:00:00.000Z",
+     "2026-12-13T16:00:00.000Z"
+    ],
+    [
+     "2026-01-31T12:00:00.000Z",
+     "2026-02-01T16:00:00.000Z"
+    ],
+    [
+     "2026-12-31T23:00:00.000Z",
+     "2027-01-03T16:00:00.000Z"
+    ],
+    [
+     "2018-11-03T12:00:00.000Z",
+     "2018-11-04T15:00:00.000Z"
+    ]
+   ]
+  },
+  {
+   "agenda": {
+    "freq": "semanal",
+    "hora": "13:00",
+    "dia": 6
+   },
+   "descricao": "todo sábado, 13:00",
+   "proximas": [
+    [
+     "2026-12-09T15:00:00.000Z",
+     "2026-12-12T16:00:00.000Z"
+    ],
+    [
+     "2026-12-09T11:00:00.000Z",
+     "2026-12-12T16:00:00.000Z"
+    ],
+    [
+     "2026-01-31T12:00:00.000Z",
+     "2026-01-31T16:00:00.000Z"
+    ],
+    [
+     "2026-12-31T23:00:00.000Z",
+     "2027-01-02T16:00:00.000Z"
+    ],
+    [
+     "2018-11-03T12:00:00.000Z",
+     "2018-11-03T16:00:00.000Z"
+    ]
+   ]
+  },
+  {
+   "agenda": {
+    "freq": "mensal",
+    "hora": "08:00",
+    "dia": 9
+   },
+   "descricao": "todo dia 9, 08:00",
+   "proximas": [
+    [
+     "2026-12-09T15:00:00.000Z",
+     "2027-01-09T11:00:00.000Z"
+    ],
+    [
+     "2026-12-09T11:00:00.000Z",
+     "2027-01-09T11:00:00.000Z"
+    ],
+    [
+     "2026-01-31T12:00:00.000Z",
+     "2026-02-09T11:00:00.000Z"
+    ],
+    [
+     "2026-12-31T23:00:00.000Z",
+     "2027-01-09T11:00:00.000Z"
+    ],
+    [
+     "2018-11-03T12:00:00.000Z",
+     "2018-11-09T10:00:00.000Z"
+    ]
+   ]
+  },
+  {
+   "agenda": {
+    "freq": "mensal",
+    "hora": "08:00",
+    "dia": 31
+   },
+   "descricao": "todo dia 31, 08:00",
+   "proximas": [
+    [
+     "2026-12-09T15:00:00.000Z",
+     "2026-12-31T11:00:00.000Z"
+    ],
+    [
+     "2026-12-09T11:00:00.000Z",
+     "2026-12-31T11:00:00.000Z"
+    ],
+    [
+     "2026-01-31T12:00:00.000Z",
+     "2026-03-03T11:00:00.000Z"
+    ],
+    [
+     "2026-12-31T23:00:00.000Z",
+     "2027-01-31T11:00:00.000Z"
+    ],
+    [
+     "2018-11-03T12:00:00.000Z",
+     "2018-12-01T10:00:00.000Z"
+    ]
+   ]
+  },
+  {
+   "agenda": {
+    "freq": "mensal",
+    "hora": "12:00",
+    "dia": 1
+   },
+   "descricao": "todo dia 1, 12:00",
+   "proximas": [
+    [
+     "2026-12-09T15:00:00.000Z",
+     "2027-01-01T15:00:00.000Z"
+    ],
+    [
+     "2026-12-09T11:00:00.000Z",
+     "2027-01-01T15:00:00.000Z"
+    ],
+    [
+     "2026-01-31T12:00:00.000Z",
+     "2026-02-01T15:00:00.000Z"
+    ],
+    [
+     "2026-12-31T23:00:00.000Z",
+     "2027-01-01T15:00:00.000Z"
+    ],
+    [
+     "2018-11-03T12:00:00.000Z",
+     "2018-12-01T14:00:00.000Z"
+    ]
+   ]
+  }
+ ],
+ "sistemas": [
+  {
+   "id": "s1",
+   "proxima": "2026-12-14T06:30:00.000Z",
+   "textoBloqueio": "não testa das 22:00 às 06:00",
+   "fimManutencao": "09/12 15:00",
+   "momentos": [
+    {
+     "m": "2026-12-09T15:00:00.000Z",
+     "bloqueado": false,
+     "manutencao": true,
+     "futura": false,
+     "impedimento": "Loja está em manutenção até 09/12 15:00 (troca de servidor). Nada é testado nesse período."
+    },
+    {
+     "m": "2026-12-10T00:30:00.000Z",
+     "bloqueado": false,
+     "manutencao": false,
+     "futura": false,
+     "impedimento": ""
+    },
+    {
+     "m": "2026-12-09T09:00:00.000Z",
+     "bloqueado": false,
+     "manutencao": false,
+     "futura": true,
+     "impedimento": ""
+    },
+    {
+     "m": "2026-12-09T21:00:00.000Z",
+     "bloqueado": false,
+     "manutencao": false,
+     "futura": false,
+     "impedimento": ""
+    },
+    {
+     "m": "2026-12-20T12:00:00.000Z",
+     "bloqueado": false,
+     "manutencao": false,
+     "futura": false,
+     "impedimento": ""
+    }
+   ]
+  },
+  {
+   "id": "s2",
+   "proxima": "2026-12-02T02:15:00.000Z",
+   "textoBloqueio": "não testa das 08:00 às 18:00",
+   "fimManutencao": "21/12 07:00",
+   "momentos": [
+    {
+     "m": "2026-12-09T15:00:00.000Z",
+     "bloqueado": true,
+     "manutencao": false,
+     "futura": true,
+     "impedimento": "Portal & cia não pode ser testado agora: o cadastro proíbe varreduras das 08:00 às 18:00."
+    },
+    {
+     "m": "2026-12-10T00:30:00.000Z",
+     "bloqueado": false,
+     "manutencao": false,
+     "futura": true,
+     "impedimento": ""
+    },
+    {
+     "m": "2026-12-09T09:00:00.000Z",
+     "bloqueado": false,
+     "manutencao": false,
+     "futura": true,
+     "impedimento": ""
+    },
+    {
+     "m": "2026-12-09T21:00:00.000Z",
+     "bloqueado": false,
+     "manutencao": false,
+     "futura": true,
+     "impedimento": ""
+    },
+    {
+     "m": "2026-12-20T12:00:00.000Z",
+     "bloqueado": true,
+     "manutencao": true,
+     "futura": false,
+     "impedimento": "Portal & cia está em manutenção até 21/12 07:00. Nada é testado nesse período."
+    }
+   ]
+  },
+  {
+   "id": "s3",
+   "proxima": "2026-12-09T03:00:00.000Z",
+   "textoBloqueio": null,
+   "fimManutencao": null,
+   "momentos": [
+    {
+     "m": "2026-12-09T15:00:00.000Z",
+     "bloqueado": false,
+     "manutencao": false,
+     "futura": false,
+     "impedimento": ""
+    },
+    {
+     "m": "2026-12-10T00:30:00.000Z",
+     "bloqueado": false,
+     "manutencao": false,
+     "futura": false,
+     "impedimento": ""
+    },
+    {
+     "m": "2026-12-09T09:00:00.000Z",
+     "bloqueado": false,
+     "manutencao": false,
+     "futura": false,
+     "impedimento": ""
+    },
+    {
+     "m": "2026-12-09T21:00:00.000Z",
+     "bloqueado": false,
+     "manutencao": false,
+     "futura": false,
+     "impedimento": ""
+    },
+    {
+     "m": "2026-12-20T12:00:00.000Z",
+     "bloqueado": false,
+     "manutencao": false,
+     "futura": false,
+     "impedimento": ""
+    }
+   ]
+  },
+  {
+   "id": "s4",
+   "proxima": null,
+   "textoBloqueio": null,
+   "fimManutencao": null,
+   "momentos": [
+    {
+     "m": "2026-12-09T15:00:00.000Z",
+     "bloqueado": false,
+     "manutencao": false,
+     "futura": false,
+     "impedimento": ""
+    },
+    {
+     "m": "2026-12-10T00:30:00.000Z",
+     "bloqueado": false,
+     "manutencao": false,
+     "futura": false,
+     "impedimento": ""
+    },
+    {
+     "m": "2026-12-09T09:00:00.000Z",
+     "bloqueado": false,
+     "manutencao": false,
+     "futura": false,
+     "impedimento": ""
+    },
+    {
+     "m": "2026-12-09T21:00:00.000Z",
+     "bloqueado": false,
+     "manutencao": false,
+     "futura": false,
+     "impedimento": ""
+    },
+    {
+     "m": "2026-12-20T12:00:00.000Z",
+     "bloqueado": false,
+     "manutencao": false,
+     "futura": false,
+     "impedimento": ""
+    }
+   ]
+  },
+  {
+   "id": "s5",
+   "proxima": "2026-12-12T15:00:00.000Z",
+   "textoBloqueio": null,
+   "fimManutencao": null,
+   "momentos": [
+    {
+     "m": "2026-12-09T15:00:00.000Z",
+     "bloqueado": false,
+     "manutencao": false,
+     "futura": false,
+     "impedimento": ""
+    },
+    {
+     "m": "2026-12-10T00:30:00.000Z",
+     "bloqueado": false,
+     "manutencao": false,
+     "futura": false,
+     "impedimento": ""
+    },
+    {
+     "m": "2026-12-09T09:00:00.000Z",
+     "bloqueado": false,
+     "manutencao": false,
+     "futura": false,
+     "impedimento": ""
+    },
+    {
+     "m": "2026-12-09T21:00:00.000Z",
+     "bloqueado": false,
+     "manutencao": false,
+     "futura": false,
+     "impedimento": ""
+    },
+    {
+     "m": "2026-12-20T12:00:00.000Z",
+     "bloqueado": false,
+     "manutencao": false,
+     "futura": false,
+     "impedimento": ""
+    }
+   ]
+  }
+ ],
+ "atrasadas": [
+  {
+   "sistema": "Loja",
+   "sistemaId": "s1",
+   "varredura": "v1d",
+   "itens": [
+    {
+     "sev": "Média",
+     "titulo": "Falta Content-Security-Policy",
+     "dias": 9
+    }
+   ]
+  }
+ ],
+ "evolucao": [
+  {
+   "id": "s1",
+   "pontos": [
+    {
+     "v": "v1a",
+     "n": {
+      "crítica": 1,
+      "alta": 0,
+      "média": 1,
+      "baixa": 1,
+      "info": 1
+     },
+     "corrigidas": [],
+     "novas": 0,
+     "atrasadas": 0
+    },
+    {
+     "v": "v1b",
+     "n": {
+      "crítica": 0,
+      "alta": 2,
+      "média": 1,
+      "baixa": 1,
+      "info": 0
+     },
+     "corrigidas": [
+      {
+       "sev": "crítica",
+       "titulo": "Possível SQL Injection",
+       "desde": "2026-09-01T10:00:00.000Z",
+       "em": "2026-10-15T10:00:00.000Z",
+       "dias": 44
+      },
+      {
+       "sev": "info",
+       "titulo": "desconhecida",
+       "desde": "2026-09-01T10:00:00.000Z",
+       "em": "2026-10-15T10:00:00.000Z",
+       "dias": 44
+      }
+     ],
+     "novas": 2,
+     "atrasadas": 0
+    },
+    {
+     "v": "v1c",
+     "n": {
+      "crítica": 0,
+      "alta": 1,
+      "média": 1,
+      "baixa": 0,
+      "info": 1
+     },
+     "corrigidas": [
+      {
+       "sev": "alta",
+       "titulo": "Nuclei <x>",
+       "desde": "2026-10-15T10:00:00.000Z",
+       "em": "2026-11-20T10:00:00.000Z",
+       "dias": 36
+      },
+      {
+       "sev": "baixa",
+       "titulo": "Versão do servidor exposta",
+       "desde": "2026-09-01T10:00:00.000Z",
+       "em": "2026-11-20T10:00:00.000Z",
+       "dias": 80
+      }
+     ],
+     "novas": 1,
+     "atrasadas": 1
+    },
+    {
+     "v": "v1d",
+     "n": {
+      "crítica": 1,
+      "alta": 0,
+      "média": 1,
+      "baixa": 1,
+      "info": 0
+     },
+     "corrigidas": [
+      {
+       "sev": "alta",
+       "titulo": "XSS refletido",
+       "desde": "2026-10-15T10:00:00.000Z",
+       "em": "2026-12-08T10:00:00.000Z",
+       "dias": 54
+      },
+      {
+       "sev": "info",
+       "titulo": "Documentação da API publicada",
+       "desde": "2026-11-20T10:00:00.000Z",
+       "em": "2026-12-08T10:00:00.000Z",
+       "dias": 18
+      }
+     ],
+     "novas": 2,
+     "atrasadas": 1
+    }
+   ]
+  },
+  {
+   "id": "s2",
+   "pontos": [
+    {
+     "v": "v2a",
+     "n": {
+      "crítica": 1,
+      "alta": 0,
+      "média": 1,
+      "baixa": 0,
+      "info": 0
+     },
+     "corrigidas": [],
+     "novas": 0,
+     "atrasadas": 0
+    },
+    {
+     "v": "v2b",
+     "n": {
+      "crítica": 0,
+      "alta": 0,
+      "média": 2,
+      "baixa": 0,
+      "info": 0
+     },
+     "corrigidas": [
+      {
+       "sev": "crítica",
+       "titulo": "Injeção em template (SSTI)",
+       "desde": "2026-11-25T10:00:00.000Z",
+       "em": "2026-12-05T10:00:00.000Z",
+       "dias": 10
+      }
+     ],
+     "novas": 1,
+     "atrasadas": 0
+    }
+   ]
+  },
+  {
+   "id": "s3",
+   "pontos": []
+  },
+  {
+   "id": "s4",
+   "pontos": [
+    {
+     "v": "v4a",
+     "n": {
+      "crítica": 0,
+      "alta": 0,
+      "média": 0,
+      "baixa": 2,
+      "info": 0
+     },
+     "corrigidas": [],
+     "novas": 0,
+     "atrasadas": 0
+    }
+   ]
+  },
+  {
+   "id": "s5",
+   "pontos": [
+    {
+     "v": "v5a",
+     "n": {
+      "crítica": 1,
+      "alta": 0,
+      "média": 1,
+      "baixa": 0,
+      "info": 0
+     },
+     "corrigidas": [],
+     "novas": 0,
+     "atrasadas": 0
+    },
+    {
+     "v": "v5b",
+     "n": {
+      "crítica": 0,
+      "alta": 0,
+      "média": 0,
+      "baixa": 0,
+      "info": 0
+     },
+     "corrigidas": [
+      {
+       "sev": "crítica",
+       "titulo": "Segredo exposto no código da página",
+       "desde": "2026-10-01T10:00:00.000Z",
+       "em": "2026-12-02T10:00:00.000Z",
+       "dias": 62
+      },
+      {
+       "sev": "média",
+       "titulo": "Falta Content-Security-Policy",
+       "desde": "2026-10-01T10:00:00.000Z",
+       "em": "2026-12-02T10:00:00.000Z",
+       "dias": 62
+      }
+     ],
+     "novas": 0,
+     "atrasadas": 0
+    }
+   ]
+  }
+ ],
+ "executivo": [
+  {
+   "dias": 30,
+   "resumo": {
+    "dias": 30,
+    "inicio": "2026-11-09T15:00:00.000Z",
+    "itens": [
+     {
+      "s": "s1",
+      "ult": "v1d",
+      "n": {
+       "crítica": 1,
+       "alta": 0,
+       "média": 1,
+       "baixa": 1,
+       "info": 0
+      },
+      "nBase": {
+       "crítica": 0,
+       "alta": 2,
+       "média": 1,
+       "baixa": 1,
+       "info": 0
+      },
+      "varreduras": 2,
+      "novas": 3,
+      "corrigidas": [
+       {
+        "sev": "alta",
+        "titulo": "Nuclei <x>",
+        "desde": "2026-10-15T10:00:00.000Z",
+        "em": "2026-11-20T10:00:00.000Z",
+        "dias": 36
+       },
+       {
+        "sev": "baixa",
+        "titulo": "Versão do servidor exposta",
+        "desde": "2026-09-01T10:00:00.000Z",
+        "em": "2026-11-20T10:00:00.000Z",
+        "dias": 80
+       },
+       {
+        "sev": "alta",
+        "titulo": "XSS refletido",
+        "desde": "2026-10-15T10:00:00.000Z",
+        "em": "2026-12-08T10:00:00.000Z",
+        "dias": 54
+       }
+      ],
+      "t": {
+       "n": 3,
+       "media": 57,
+       "mediana": 54,
+       "maior": 80,
+       "noPrazo": 1,
+       "porSev": {
+        "crítica": null,
+        "alta": 45,
+        "média": null,
+        "baixa": 80
+       }
+      },
+      "atrasadas": 1,
+      "diasSemTeste": 1
+     },
+     {
+      "s": "s2",
+      "ult": "v2b",
+      "n": {
+       "crítica": 0,
+       "alta": 0,
+       "média": 2,
+       "baixa": 0,
+       "info": 0
+      },
+      "nBase": null,
+      "varreduras": 2,
+      "novas": 1,
+      "corrigidas": [
+       {
+        "sev": "crítica",
+        "titulo": "Injeção em template (SSTI)",
+        "desde": "2026-11-25T10:00:00.000Z",
+        "em": "2026-12-05T10:00:00.000Z",
+        "dias": 10
+       }
+      ],
+      "t": {
+       "n": 1,
+       "media": 10,
+       "mediana": 10,
+       "maior": 10,
+       "noPrazo": 0,
+       "porSev": {
+        "crítica": 10,
+        "alta": null,
+        "média": null,
+        "baixa": null
+       }
+      },
+      "atrasadas": 0,
+      "diasSemTeste": 4
+     },
+     {
+      "s": "s3",
+      "semDados": true
+     },
+     {
+      "s": "s4",
+      "ult": "v4a",
+      "n": {
+       "crítica": 0,
+       "alta": 0,
+       "média": 0,
+       "baixa": 2,
+       "info": 0
+      },
+      "nBase": null,
+      "varreduras": 1,
+      "novas": 0,
+      "corrigidas": [],
+      "t": {
+       "n": 0,
+       "media": null,
+       "mediana": null,
+       "maior": null,
+       "noPrazo": 0,
+       "porSev": {
+        "crítica": null,
+        "alta": null,
+        "média": null,
+        "baixa": null
+       }
+      },
+      "atrasadas": 0,
+      "diasSemTeste": 8
+     },
+     {
+      "s": "s5",
+      "ult": "v5b",
+      "n": {
+       "crítica": 0,
+       "alta": 0,
+       "média": 0,
+       "baixa": 0,
+       "info": 0
+      },
+      "nBase": {
+       "crítica": 1,
+       "alta": 0,
+       "média": 1,
+       "baixa": 0,
+       "info": 0
+      },
+      "varreduras": 1,
+      "novas": 0,
+      "corrigidas": [
+       {
+        "sev": "crítica",
+        "titulo": "Segredo exposto no código da página",
+        "desde": "2026-10-01T10:00:00.000Z",
+        "em": "2026-12-02T10:00:00.000Z",
+        "dias": 62
+       },
+       {
+        "sev": "média",
+        "titulo": "Falta Content-Security-Policy",
+        "desde": "2026-10-01T10:00:00.000Z",
+        "em": "2026-12-02T10:00:00.000Z",
+        "dias": 62
+       }
+      ],
+      "t": {
+       "n": 2,
+       "media": 62,
+       "mediana": 62,
+       "maior": 62,
+       "noPrazo": 1,
+       "porSev": {
+        "crítica": 62,
+        "alta": null,
+        "média": 62,
+        "baixa": null
+       }
+      },
+      "atrasadas": 0,
+      "diasSemTeste": 7
+     }
+    ],
+    "com": [
+     "s1",
+     "s2",
+     "s4",
+     "s5"
+    ],
+    "n": {
+     "crítica": 1,
+     "alta": 0,
+     "média": 3,
+     "baixa": 3
+    },
+    "nBase": {
+     "crítica": 1,
+     "alta": 2,
+     "média": 2,
+     "baixa": 1
+    },
+    "varreduras": 6,
+    "novas": 4,
+    "corrigidas": 6,
+    "tempoMedio": 51,
+    "t": {
+     "n": 6,
+     "media": 51,
+     "mediana": 54,
+     "maior": 80,
+     "noPrazo": 2,
+     "porSev": {
+      "crítica": 36,
+      "alta": 45,
+      "média": 62,
+      "baixa": 80
+     }
+    },
+    "responsaveis": [
+     {
+      "nome": "Ábaco",
+      "sistemas": [
+       "Álvaro"
+      ],
+      "corrigidas": [
+       {
+        "sev": "crítica",
+        "titulo": "Segredo exposto no código da página",
+        "desde": "2026-10-01T10:00:00.000Z",
+        "em": "2026-12-02T10:00:00.000Z",
+        "dias": 62
+       },
+       {
+        "sev": "média",
+        "titulo": "Falta Content-Security-Policy",
+        "desde": "2026-10-01T10:00:00.000Z",
+        "em": "2026-12-02T10:00:00.000Z",
+        "dias": 62
+       }
+      ],
+      "atrasadas": 0,
+      "t": {
+       "n": 2,
+       "media": 62,
+       "mediana": 62,
+       "maior": 62,
+       "noPrazo": 1,
+       "porSev": {
+        "crítica": 62,
+        "alta": null,
+        "média": 62,
+        "baixa": null
+       }
+      }
+     },
+     {
+      "nome": "Carla",
+      "sistemas": [
+       "Loja",
+       "API"
+      ],
+      "corrigidas": [
+       {
+        "sev": "alta",
+        "titulo": "Nuclei <x>",
+        "desde": "2026-10-15T10:00:00.000Z",
+        "em": "2026-11-20T10:00:00.000Z",
+        "dias": 36
+       },
+       {
+        "sev": "baixa",
+        "titulo": "Versão do servidor exposta",
+        "desde": "2026-09-01T10:00:00.000Z",
+        "em": "2026-11-20T10:00:00.000Z",
+        "dias": 80
+       },
+       {
+        "sev": "alta",
+        "titulo": "XSS refletido",
+        "desde": "2026-10-15T10:00:00.000Z",
+        "em": "2026-12-08T10:00:00.000Z",
+        "dias": 54
+       }
+      ],
+      "atrasadas": 1,
+      "t": {
+       "n": 3,
+       "media": 57,
+       "mediana": 54,
+       "maior": 80,
+       "noPrazo": 1,
+       "porSev": {
+        "crítica": null,
+        "alta": 45,
+        "média": null,
+        "baixa": 80
+       }
+      }
+     },
+     {
+      "nome": "dev@x",
+      "sistemas": [
+       "Portal & cia"
+      ],
+      "corrigidas": [
+       {
+        "sev": "crítica",
+        "titulo": "Injeção em template (SSTI)",
+        "desde": "2026-11-25T10:00:00.000Z",
+        "em": "2026-12-05T10:00:00.000Z",
+        "dias": 10
+       }
+      ],
+      "atrasadas": 0,
+      "t": {
+       "n": 1,
+       "media": 10,
+       "mediana": 10,
+       "maior": 10,
+       "noPrazo": 0,
+       "porSev": {
+        "crítica": 10,
+        "alta": null,
+        "média": null,
+        "baixa": null
+       }
+      }
+     }
+    ],
+    "atrasadas": 1,
+    "pontos": [
+     {
+      "sistema": "Loja",
+      "sistemaId": "s1",
+      "varredura": "v1d",
+      "itens": [
+       {
+        "sev": "Média",
+        "titulo": "Falta Content-Security-Policy",
+        "dias": 9
+       }
+      ]
+     }
+    ]
+   },
+   "texto": {
+    "titulo": "Resumo dos últimos 30 dias: 7 falhas abertas em 4 sistemas",
+    "linhas": [
+     "6 falhas corrigidas (em média 51 dias para corrigir), 4 novas, 1 atrasada.",
+     "• Loja: 1 crítica · 1 média · 1 baixa (eram 4), 1 atrasada",
+     "• Portal & cia: 2 médias",
+     "• API: 2 baixas",
+     "• Álvaro: nenhuma falha (eram 2)"
+    ]
+   }
+  },
+  {
+   "dias": 90,
+   "resumo": {
+    "dias": 90,
+    "inicio": "2026-09-10T15:00:00.000Z",
+    "itens": [
+     {
+      "s": "s1",
+      "ult": "v1d",
+      "n": {
+       "crítica": 1,
+       "alta": 0,
+       "média": 1,
+       "baixa": 1,
+       "info": 0
+      },
+      "nBase": {
+       "crítica": 1,
+       "alta": 0,
+       "média": 1,
+       "baixa": 1,
+       "info": 1
+      },
+      "varreduras": 3,
+      "novas": 5,
+      "corrigidas": [
+       {
+        "sev": "crítica",
+        "titulo": "Possível SQL Injection",
+        "desde": "2026-09-01T10:00:00.000Z",
+        "em": "2026-10-15T10:00:00.000Z",
+        "dias": 44
+       },
+       {
+        "sev": "alta",
+        "titulo": "Nuclei <x>",
+        "desde": "2026-10-15T10:00:00.000Z",
+        "em": "2026-11-20T10:00:00.000Z",
+        "dias": 36
+       },
+       {
+        "sev": "baixa",
+        "titulo": "Versão do servidor exposta",
+        "desde": "2026-09-01T10:00:00.000Z",
+        "em": "2026-11-20T10:00:00.000Z",
+        "dias": 80
+       },
+       {
+        "sev": "alta",
+        "titulo": "XSS refletido",
+        "desde": "2026-10-15T10:00:00.000Z",
+        "em": "2026-12-08T10:00:00.000Z",
+        "dias": 54
+       }
+      ],
+      "t": {
+       "n": 4,
+       "media": 54,
+       "mediana": 44,
+       "maior": 80,
+       "noPrazo": 1,
+       "porSev": {
+        "crítica": 44,
+        "alta": 45,
+        "média": null,
+        "baixa": 80
+       }
+      },
+      "atrasadas": 1,
+      "diasSemTeste": 1
+     },
+     {
+      "s": "s2",
+      "ult": "v2b",
+      "n": {
+       "crítica": 0,
+       "alta": 0,
+       "média": 2,
+       "baixa": 0,
+       "info": 0
+      },
+      "nBase": null,
+      "varreduras": 2,
+      "novas": 1,
+      "corrigidas": [
+       {
+        "sev": "crítica",
+        "titulo": "Injeção em template (SSTI)",
+        "desde": "2026-11-25T10:00:00.000Z",
+        "em": "2026-12-05T10:00:00.000Z",
+        "dias": 10
+       }
+      ],
+      "t": {
+       "n": 1,
+       "media": 10,
+       "mediana": 10,
+       "maior": 10,
+       "noPrazo": 0,
+       "porSev": {
+        "crítica": 10,
+        "alta": null,
+        "média": null,
+        "baixa": null
+       }
+      },
+      "atrasadas": 0,
+      "diasSemTeste": 4
+     },
+     {
+      "s": "s3",
+      "semDados": true
+     },
+     {
+      "s": "s4",
+      "ult": "v4a",
+      "n": {
+       "crítica": 0,
+       "alta": 0,
+       "média": 0,
+       "baixa": 2,
+       "info": 0
+      },
+      "nBase": null,
+      "varreduras": 1,
+      "novas": 0,
+      "corrigidas": [],
+      "t": {
+       "n": 0,
+       "media": null,
+       "mediana": null,
+       "maior": null,
+       "noPrazo": 0,
+       "porSev": {
+        "crítica": null,
+        "alta": null,
+        "média": null,
+        "baixa": null
+       }
+      },
+      "atrasadas": 0,
+      "diasSemTeste": 8
+     },
+     {
+      "s": "s5",
+      "ult": "v5b",
+      "n": {
+       "crítica": 0,
+       "alta": 0,
+       "média": 0,
+       "baixa": 0,
+       "info": 0
+      },
+      "nBase": null,
+      "varreduras": 2,
+      "novas": 0,
+      "corrigidas": [
+       {
+        "sev": "crítica",
+        "titulo": "Segredo exposto no código da página",
+        "desde": "2026-10-01T10:00:00.000Z",
+        "em": "2026-12-02T10:00:00.000Z",
+        "dias": 62
+       },
+       {
+        "sev": "média",
+        "titulo": "Falta Content-Security-Policy",
+        "desde": "2026-10-01T10:00:00.000Z",
+        "em": "2026-12-02T10:00:00.000Z",
+        "dias": 62
+       }
+      ],
+      "t": {
+       "n": 2,
+       "media": 62,
+       "mediana": 62,
+       "maior": 62,
+       "noPrazo": 1,
+       "porSev": {
+        "crítica": 62,
+        "alta": null,
+        "média": 62,
+        "baixa": null
+       }
+      },
+      "atrasadas": 0,
+      "diasSemTeste": 7
+     }
+    ],
+    "com": [
+     "s1",
+     "s2",
+     "s4",
+     "s5"
+    ],
+    "n": {
+     "crítica": 1,
+     "alta": 0,
+     "média": 3,
+     "baixa": 3
+    },
+    "nBase": {
+     "crítica": 1,
+     "alta": 0,
+     "média": 1,
+     "baixa": 1
+    },
+    "varreduras": 8,
+    "novas": 6,
+    "corrigidas": 7,
+    "tempoMedio": 50,
+    "t": {
+     "n": 7,
+     "media": 50,
+     "mediana": 54,
+     "maior": 80,
+     "noPrazo": 2,
+     "porSev": {
+      "crítica": 39,
+      "alta": 45,
+      "média": 62,
+      "baixa": 80
+     }
+    },
+    "responsaveis": [
+     {
+      "nome": "Ábaco",
+      "sistemas": [
+       "Álvaro"
+      ],
+      "corrigidas": [
+       {
+        "sev": "crítica",
+        "titulo": "Segredo exposto no código da página",
+        "desde": "2026-10-01T10:00:00.000Z",
+        "em": "2026-12-02T10:00:00.000Z",
+        "dias": 62
+       },
+       {
+        "sev": "média",
+        "titulo": "Falta Content-Security-Policy",
+        "desde": "2026-10-01T10:00:00.000Z",
+        "em": "2026-12-02T10:00:00.000Z",
+        "dias": 62
+       }
+      ],
+      "atrasadas": 0,
+      "t": {
+       "n": 2,
+       "media": 62,
+       "mediana": 62,
+       "maior": 62,
+       "noPrazo": 1,
+       "porSev": {
+        "crítica": 62,
+        "alta": null,
+        "média": 62,
+        "baixa": null
+       }
+      }
+     },
+     {
+      "nome": "Carla",
+      "sistemas": [
+       "Loja",
+       "API"
+      ],
+      "corrigidas": [
+       {
+        "sev": "crítica",
+        "titulo": "Possível SQL Injection",
+        "desde": "2026-09-01T10:00:00.000Z",
+        "em": "2026-10-15T10:00:00.000Z",
+        "dias": 44
+       },
+       {
+        "sev": "alta",
+        "titulo": "Nuclei <x>",
+        "desde": "2026-10-15T10:00:00.000Z",
+        "em": "2026-11-20T10:00:00.000Z",
+        "dias": 36
+       },
+       {
+        "sev": "baixa",
+        "titulo": "Versão do servidor exposta",
+        "desde": "2026-09-01T10:00:00.000Z",
+        "em": "2026-11-20T10:00:00.000Z",
+        "dias": 80
+       },
+       {
+        "sev": "alta",
+        "titulo": "XSS refletido",
+        "desde": "2026-10-15T10:00:00.000Z",
+        "em": "2026-12-08T10:00:00.000Z",
+        "dias": 54
+       }
+      ],
+      "atrasadas": 1,
+      "t": {
+       "n": 4,
+       "media": 54,
+       "mediana": 44,
+       "maior": 80,
+       "noPrazo": 1,
+       "porSev": {
+        "crítica": 44,
+        "alta": 45,
+        "média": null,
+        "baixa": 80
+       }
+      }
+     },
+     {
+      "nome": "dev@x",
+      "sistemas": [
+       "Portal & cia"
+      ],
+      "corrigidas": [
+       {
+        "sev": "crítica",
+        "titulo": "Injeção em template (SSTI)",
+        "desde": "2026-11-25T10:00:00.000Z",
+        "em": "2026-12-05T10:00:00.000Z",
+        "dias": 10
+       }
+      ],
+      "atrasadas": 0,
+      "t": {
+       "n": 1,
+       "media": 10,
+       "mediana": 10,
+       "maior": 10,
+       "noPrazo": 0,
+       "porSev": {
+        "crítica": 10,
+        "alta": null,
+        "média": null,
+        "baixa": null
+       }
+      }
+     }
+    ],
+    "atrasadas": 1,
+    "pontos": [
+     {
+      "sistema": "Loja",
+      "sistemaId": "s1",
+      "varredura": "v1d",
+      "itens": [
+       {
+        "sev": "Média",
+        "titulo": "Falta Content-Security-Policy",
+        "dias": 9
+       }
+      ]
+     }
+    ]
+   },
+   "texto": {
+    "titulo": "Resumo dos últimos 90 dias: 7 falhas abertas em 4 sistemas",
+    "linhas": [
+     "7 falhas corrigidas (em média 50 dias para corrigir), 6 novas, 1 atrasada.",
+     "• Loja: 1 crítica · 1 média · 1 baixa (eram 3), 1 atrasada",
+     "• Portal & cia: 2 médias",
+     "• API: 2 baixas",
+     "• Álvaro: nenhuma falha"
+    ]
+   }
+  },
+  {
+   "dias": 7,
+   "resumo": {
+    "dias": 7,
+    "inicio": "2026-12-02T15:00:00.000Z",
+    "itens": [
+     {
+      "s": "s1",
+      "ult": "v1d",
+      "n": {
+       "crítica": 1,
+       "alta": 0,
+       "média": 1,
+       "baixa": 1,
+       "info": 0
+      },
+      "nBase": {
+       "crítica": 0,
+       "alta": 1,
+       "média": 1,
+       "baixa": 0,
+       "info": 1
+      },
+      "varreduras": 1,
+      "novas": 2,
+      "corrigidas": [
+       {
+        "sev": "alta",
+        "titulo": "XSS refletido",
+        "desde": "2026-10-15T10:00:00.000Z",
+        "em": "2026-12-08T10:00:00.000Z",
+        "dias": 54
+       }
+      ],
+      "t": {
+       "n": 1,
+       "media": 54,
+       "mediana": 54,
+       "maior": 54,
+       "noPrazo": 0,
+       "porSev": {
+        "crítica": null,
+        "alta": 54,
+        "média": null,
+        "baixa": null
+       }
+      },
+      "atrasadas": 1,
+      "diasSemTeste": 1
+     },
+     {
+      "s": "s2",
+      "ult": "v2b",
+      "n": {
+       "crítica": 0,
+       "alta": 0,
+       "média": 2,
+       "baixa": 0,
+       "info": 0
+      },
+      "nBase": {
+       "crítica": 1,
+       "alta": 0,
+       "média": 1,
+       "baixa": 0,
+       "info": 0
+      },
+      "varreduras": 1,
+      "novas": 1,
+      "corrigidas": [
+       {
+        "sev": "crítica",
+        "titulo": "Injeção em template (SSTI)",
+        "desde": "2026-11-25T10:00:00.000Z",
+        "em": "2026-12-05T10:00:00.000Z",
+        "dias": 10
+       }
+      ],
+      "t": {
+       "n": 1,
+       "media": 10,
+       "mediana": 10,
+       "maior": 10,
+       "noPrazo": 0,
+       "porSev": {
+        "crítica": 10,
+        "alta": null,
+        "média": null,
+        "baixa": null
+       }
+      },
+      "atrasadas": 0,
+      "diasSemTeste": 4
+     },
+     {
+      "s": "s3",
+      "semDados": true
+     },
+     {
+      "s": "s4",
+      "ult": "v4a",
+      "n": {
+       "crítica": 0,
+       "alta": 0,
+       "média": 0,
+       "baixa": 2,
+       "info": 0
+      },
+      "nBase": {
+       "crítica": 0,
+       "alta": 0,
+       "média": 0,
+       "baixa": 2,
+       "info": 0
+      },
+      "varreduras": 0,
+      "novas": 0,
+      "corrigidas": [],
+      "t": {
+       "n": 0,
+       "media": null,
+       "mediana": null,
+       "maior": null,
+       "noPrazo": 0,
+       "porSev": {
+        "crítica": null,
+        "alta": null,
+        "média": null,
+        "baixa": null
+       }
+      },
+      "atrasadas": 0,
+      "diasSemTeste": 8
+     },
+     {
+      "s": "s5",
+      "ult": "v5b",
+      "n": {
+       "crítica": 0,
+       "alta": 0,
+       "média": 0,
+       "baixa": 0,
+       "info": 0
+      },
+      "nBase": {
+       "crítica": 0,
+       "alta": 0,
+       "média": 0,
+       "baixa": 0,
+       "info": 0
+      },
+      "varreduras": 0,
+      "novas": 0,
+      "corrigidas": [],
+      "t": {
+       "n": 0,
+       "media": null,
+       "mediana": null,
+       "maior": null,
+       "noPrazo": 0,
+       "porSev": {
+        "crítica": null,
+        "alta": null,
+        "média": null,
+        "baixa": null
+       }
+      },
+      "atrasadas": 0,
+      "diasSemTeste": 7
+     }
+    ],
+    "com": [
+     "s1",
+     "s2",
+     "s4",
+     "s5"
+    ],
+    "n": {
+     "crítica": 1,
+     "alta": 0,
+     "média": 3,
+     "baixa": 3
+    },
+    "nBase": {
+     "crítica": 1,
+     "alta": 1,
+     "média": 2,
+     "baixa": 2
+    },
+    "varreduras": 2,
+    "novas": 3,
+    "corrigidas": 2,
+    "tempoMedio": 32,
+    "t": {
+     "n": 2,
+     "media": 32,
+     "mediana": 10,
+     "maior": 54,
+     "noPrazo": 0,
+     "porSev": {
+      "crítica": 10,
+      "alta": 54,
+      "média": null,
+      "baixa": null
+     }
+    },
+    "responsaveis": [
+     {
+      "nome": "Carla",
+      "sistemas": [
+       "Loja",
+       "API"
+      ],
+      "corrigidas": [
+       {
+        "sev": "alta",
+        "titulo": "XSS refletido",
+        "desde": "2026-10-15T10:00:00.000Z",
+        "em": "2026-12-08T10:00:00.000Z",
+        "dias": 54
+       }
+      ],
+      "atrasadas": 1,
+      "t": {
+       "n": 1,
+       "media": 54,
+       "mediana": 54,
+       "maior": 54,
+       "noPrazo": 0,
+       "porSev": {
+        "crítica": null,
+        "alta": 54,
+        "média": null,
+        "baixa": null
+       }
+      }
+     },
+     {
+      "nome": "dev@x",
+      "sistemas": [
+       "Portal & cia"
+      ],
+      "corrigidas": [
+       {
+        "sev": "crítica",
+        "titulo": "Injeção em template (SSTI)",
+        "desde": "2026-11-25T10:00:00.000Z",
+        "em": "2026-12-05T10:00:00.000Z",
+        "dias": 10
+       }
+      ],
+      "atrasadas": 0,
+      "t": {
+       "n": 1,
+       "media": 10,
+       "mediana": 10,
+       "maior": 10,
+       "noPrazo": 0,
+       "porSev": {
+        "crítica": 10,
+        "alta": null,
+        "média": null,
+        "baixa": null
+       }
+      }
+     },
+     {
+      "nome": "Ábaco",
+      "sistemas": [
+       "Álvaro"
+      ],
+      "corrigidas": [],
+      "atrasadas": 0,
+      "t": {
+       "n": 0,
+       "media": null,
+       "mediana": null,
+       "maior": null,
+       "noPrazo": 0,
+       "porSev": {
+        "crítica": null,
+        "alta": null,
+        "média": null,
+        "baixa": null
+       }
+      }
+     }
+    ],
+    "atrasadas": 1,
+    "pontos": [
+     {
+      "sistema": "Loja",
+      "sistemaId": "s1",
+      "varredura": "v1d",
+      "itens": [
+       {
+        "sev": "Média",
+        "titulo": "Falta Content-Security-Policy",
+        "dias": 9
+       }
+      ]
+     }
+    ]
+   },
+   "texto": {
+    "titulo": "Resumo dos últimos 7 dias: 7 falhas abertas em 4 sistemas",
+    "linhas": [
+     "2 falhas corrigidas (em média 32 dias para corrigir), 3 novas, 1 atrasada.",
+     "• Loja: 1 crítica · 1 média · 1 baixa (eram 2), 1 atrasada",
+     "• Portal & cia: 2 médias (eram 2)",
+     "• API: 2 baixas (eram 2)",
+     "• Álvaro: nenhuma falha (eram 0)"
+    ]
+   }
+  }
+ ],
+ "executivoSistema": [
+  {
+   "id": "s1",
+   "resumo": {
+    "dias": 30,
+    "inicio": "2026-11-09T15:00:00.000Z",
+    "itens": [
+     {
+      "s": "s1",
+      "ult": "v1d",
+      "n": {
+       "crítica": 1,
+       "alta": 0,
+       "média": 1,
+       "baixa": 1,
+       "info": 0
+      },
+      "nBase": {
+       "crítica": 0,
+       "alta": 2,
+       "média": 1,
+       "baixa": 1,
+       "info": 0
+      },
+      "varreduras": 2,
+      "novas": 3,
+      "corrigidas": [
+       {
+        "sev": "alta",
+        "titulo": "Nuclei <x>",
+        "desde": "2026-10-15T10:00:00.000Z",
+        "em": "2026-11-20T10:00:00.000Z",
+        "dias": 36
+       },
+       {
+        "sev": "baixa",
+        "titulo": "Versão do servidor exposta",
+        "desde": "2026-09-01T10:00:00.000Z",
+        "em": "2026-11-20T10:00:00.000Z",
+        "dias": 80
+       },
+       {
+        "sev": "alta",
+        "titulo": "XSS refletido",
+        "desde": "2026-10-15T10:00:00.000Z",
+        "em": "2026-12-08T10:00:00.000Z",
+        "dias": 54
+       }
+      ],
+      "t": {
+       "n": 3,
+       "media": 57,
+       "mediana": 54,
+       "maior": 80,
+       "noPrazo": 1,
+       "porSev": {
+        "crítica": null,
+        "alta": 45,
+        "média": null,
+        "baixa": 80
+       }
+      },
+      "atrasadas": 1,
+      "diasSemTeste": 1
+     }
+    ],
+    "com": [
+     "s1"
+    ],
+    "n": {
+     "crítica": 1,
+     "alta": 0,
+     "média": 1,
+     "baixa": 1
+    },
+    "nBase": {
+     "crítica": 0,
+     "alta": 2,
+     "média": 1,
+     "baixa": 1
+    },
+    "varreduras": 2,
+    "novas": 3,
+    "corrigidas": 3,
+    "tempoMedio": 57,
+    "t": {
+     "n": 3,
+     "media": 57,
+     "mediana": 54,
+     "maior": 80,
+     "noPrazo": 1,
+     "porSev": {
+      "crítica": null,
+      "alta": 45,
+      "média": null,
+      "baixa": 80
+     }
+    },
+    "responsaveis": [
+     {
+      "nome": "Carla",
+      "sistemas": [
+       "Loja"
+      ],
+      "corrigidas": [
+       {
+        "sev": "alta",
+        "titulo": "Nuclei <x>",
+        "desde": "2026-10-15T10:00:00.000Z",
+        "em": "2026-11-20T10:00:00.000Z",
+        "dias": 36
+       },
+       {
+        "sev": "baixa",
+        "titulo": "Versão do servidor exposta",
+        "desde": "2026-09-01T10:00:00.000Z",
+        "em": "2026-11-20T10:00:00.000Z",
+        "dias": 80
+       },
+       {
+        "sev": "alta",
+        "titulo": "XSS refletido",
+        "desde": "2026-10-15T10:00:00.000Z",
+        "em": "2026-12-08T10:00:00.000Z",
+        "dias": 54
+       }
+      ],
+      "atrasadas": 1,
+      "t": {
+       "n": 3,
+       "media": 57,
+       "mediana": 54,
+       "maior": 80,
+       "noPrazo": 1,
+       "porSev": {
+        "crítica": null,
+        "alta": 45,
+        "média": null,
+        "baixa": 80
+       }
+      }
+     }
+    ],
+    "atrasadas": 1,
+    "pontos": [
+     {
+      "sistema": "Loja",
+      "sistemaId": "s1",
+      "varredura": "v1d",
+      "itens": [
+       {
+        "sev": "Média",
+        "titulo": "Falta Content-Security-Policy",
+        "dias": 9
+       }
+      ]
+     }
+    ]
+   },
+   "texto": {
+    "titulo": "Loja: resumo dos últimos 30 dias, 3 falhas abertas",
+    "linhas": [
+     "3 falhas corrigidas (em média 57 dias para corrigir), 3 novas, 1 atrasada.",
+     "• Loja: 1 crítica · 1 média · 1 baixa (eram 4), 1 atrasada"
+    ]
+   }
+  },
+  {
+   "id": "s3",
+   "resumo": {
+    "dias": 30,
+    "inicio": "2026-11-09T15:00:00.000Z",
+    "itens": [
+     {
+      "s": "s3",
+      "semDados": true
+     }
+    ],
+    "com": [],
+    "n": {
+     "crítica": 0,
+     "alta": 0,
+     "média": 0,
+     "baixa": 0
+    },
+    "nBase": null,
+    "varreduras": 0,
+    "novas": 0,
+    "corrigidas": 0,
+    "tempoMedio": null,
+    "t": {
+     "n": 0,
+     "media": null,
+     "mediana": null,
+     "maior": null,
+     "noPrazo": 0,
+     "porSev": {
+      "crítica": null,
+      "alta": null,
+      "média": null,
+      "baixa": null
+     }
+    },
+    "responsaveis": [],
+    "atrasadas": 0,
+    "pontos": []
+   },
+   "texto": {
+    "titulo": "Intranet: resumo dos últimos 30 dias, 0 falhas abertas",
+    "linhas": [
+     "0 falhas corrigidas, 0 novas, 0 atrasadas."
+    ]
+   }
+  }
+ ],
+ "layout": [
+  {
+   "u": "u-admin",
+   "ativo": "visao",
+   "html": "<!DOCTYPE html><html lang=\"pt-BR\" class=\"tema-auto\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<meta name=\"color-scheme\" content=\"light dark\"><title>Tela &#60;x&#62; · Sonda</title><link rel=\"stylesheet\" href=\"/estilo.css?v=abcdef123456\"></head>\n<body>\n<a class=\"pular-link\" href=\"#conteudo\">Pular para o conteúdo</a>\n<div class=\"app\">\n<aside class=\"barra-lateral\" aria-label=\"Navegação\">\n  <a class=\"marca\" href=\"/\" aria-label=\"Sonda, ir para a visão geral\"><svg class=\"marca-simbolo\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><rect class=\"simbolo-fundo\" width=\"24\" height=\"24\" rx=\"6\"/><path class=\"simbolo-traco\" d=\"M12 4.2v8.4\"/><path class=\"simbolo-traco\" d=\"M12 6.6h2.4M12 9.4h1.4\"/><path class=\"simbolo-prumo\" d=\"M8.4 12.3h7.2a.5.5 0 0 1 .42.77l-3.6 5.7a.5.5 0 0 1-.84 0l-3.6-5.7a.5.5 0 0 1 .42-.77z\"/></svg><span><span class=\"marca-nome\">sonda</span><span class=\"marca-empresa\">Empresa &#38; Filhos &#60;Ltda&#62;</span></span></a>\n  <nav class=\"nav-principal\" aria-label=\"Principal\"><div class=\"nav-grupo\"><ul class=\"nav-grupo\"><li><a class=\"nav-item\" href=\"/\" aria-current=\"page\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><rect x=\"3\" y=\"3\" width=\"7\" height=\"9\" rx=\"1\"/><rect x=\"14\" y=\"3\" width=\"7\" height=\"5\" rx=\"1\"/><rect x=\"14\" y=\"12\" width=\"7\" height=\"9\" rx=\"1\"/><rect x=\"3\" y=\"16\" width=\"7\" height=\"5\" rx=\"1\"/></svg><span>Visão geral</span></a></li><li><a class=\"nav-item\" href=\"/varreduras\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M3 7V5a2 2 0 0 1 2-2h2\"/><path d=\"M17 3h2a2 2 0 0 1 2 2v2\"/><path d=\"M21 17v2a2 2 0 0 1-2 2h-2\"/><path d=\"M7 21H5a2 2 0 0 1-2-2v-2\"/><circle cx=\"12\" cy=\"12\" r=\"3\"/><path d=\"m16 16-1.9-1.9\"/></svg><span>Varreduras</span><span class=\"nav-contador\" title=\"Varreduras rodando agora\"><span class=\"pulso\" aria-hidden=\"true\"></span>1<span class=\"visualmente-oculto\"> rodando</span></span></a></li></ul></div><div class=\"nav-grupo\"><p class=\"nav-grupo-titulo\" id=\"nav-admin\">Administração</p><ul class=\"nav-grupo\" aria-labelledby=\"nav-admin\"><li><a class=\"nav-item\" href=\"/sistemas\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><rect x=\"2\" y=\"3\" width=\"20\" height=\"7\" rx=\"2\"/><rect x=\"2\" y=\"14\" width=\"20\" height=\"7\" rx=\"2\"/><path d=\"M6 6.5h.01\"/><path d=\"M6 17.5h.01\"/></svg><span>Sistemas</span></a></li><li><a class=\"nav-item\" href=\"/usuarios\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2\"/><circle cx=\"9\" cy=\"7\" r=\"4\"/><path d=\"M22 21v-2a4 4 0 0 0-3-3.87\"/><path d=\"M16 3.13a4 4 0 0 1 0 7.75\"/></svg><span>Usuários</span></a></li><li><a class=\"nav-item\" href=\"/auditoria\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8\"/><path d=\"M3 3v5h5\"/><path d=\"M12 7v5l4 2\"/></svg><span>Auditoria</span></a></li><li><a class=\"nav-item\" href=\"/atualizacoes\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8\"/><path d=\"M21 3v5h-5\"/><path d=\"M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16\"/><path d=\"M8 16H3v5\"/></svg><span>Atualizações</span></a></li><li><a class=\"nav-item\" href=\"/avisos\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M10.268 21a2 2 0 0 0 3.464 0\"/><path d=\"M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326\"/></svg><span>Avisos</span></a></li><li><a class=\"nav-item\" href=\"/chamados\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z\"/><path d=\"M13 5v2\"/><path d=\"M13 17v2\"/><path d=\"M13 11v2\"/></svg><span>Chamados</span></a></li><li><a class=\"nav-item\" href=\"/integracoes\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"m4 17 6-6-6-6\"/><path d=\"M12 19h8\"/></svg><span>Integrações</span></a></li><li><a class=\"nav-item\" href=\"/endereco\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20\"/><path d=\"M2 12h20\"/></svg><span>Endereço e HTTPS</span></a></li><li><a class=\"nav-item\" href=\"/backup\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><rect width=\"20\" height=\"5\" x=\"2\" y=\"3\" rx=\"1\"/><path d=\"M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8\"/><path d=\"M10 12h4\"/></svg><span>Backup</span></a></li><li><a class=\"nav-item\" href=\"/configuracoes\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M20 7h-9\"/><path d=\"M14 17H5\"/><circle cx=\"17\" cy=\"17\" r=\"3\"/><circle cx=\"7\" cy=\"7\" r=\"3\"/></svg><span>Configurações</span></a></li></ul></div></nav>\n  <div class=\"lateral-rodape\"><details class=\"menu-usuario\">\n    <summary aria-label=\"Menu de Ana Maria de Souza\"><span class=\"avatar\" aria-hidden=\"true\">AM</span><span><span class=\"usuario-nome\">Ana Maria de Souza</span><span class=\"usuario-papel\">Administrador</span></span><svg class=\"icone chevron icone--14\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"m18 15-6-6-6 6\"/></svg></summary>\n    <div class=\"menu-flutuante\"><a href=\"/conta\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><rect x=\"3\" y=\"11\" width=\"18\" height=\"11\" rx=\"2\"/><path d=\"M7 11V7a5 5 0 0 1 10 0v4\"/></svg>Minha senha</a><hr><form method=\"post\" action=\"/sair\"><input type=\"hidden\" name=\"csrf\" value=\"tok\"><button type=\"submit\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4\"/><path d=\"m16 17 5-5-5-5\"/><path d=\"M21 12H9\"/></svg>Sair</button></form></div>\n  </details></div>\n</aside>\n<div class=\"principal\">\n<header class=\"topo-movel\">\n  <a class=\"marca\" href=\"/\" aria-label=\"Sonda, ir para a visão geral\"><svg class=\"marca-simbolo\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><rect class=\"simbolo-fundo\" width=\"24\" height=\"24\" rx=\"6\"/><path class=\"simbolo-traco\" d=\"M12 4.2v8.4\"/><path class=\"simbolo-traco\" d=\"M12 6.6h2.4M12 9.4h1.4\"/><path class=\"simbolo-prumo\" d=\"M8.4 12.3h7.2a.5.5 0 0 1 .42.77l-3.6 5.7a.5.5 0 0 1-.84 0l-3.6-5.7a.5.5 0 0 1 .42-.77z\"/></svg><span><span class=\"marca-nome\">sonda</span></span></a>\n  <details class=\"menu-movel\"><summary><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M4 6h16\"/><path d=\"M4 12h16\"/><path d=\"M4 18h16\"/></svg><span class=\"abrir\">Menu</span><span class=\"fechar\">Fechar</span></summary>\n    <div class=\"menu-movel-painel\"><nav class=\"nav-principal\" aria-label=\"Principal (celular)\"><div class=\"nav-grupo\"><ul class=\"nav-grupo\"><li><a class=\"nav-item\" href=\"/\" aria-current=\"page\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><rect x=\"3\" y=\"3\" width=\"7\" height=\"9\" rx=\"1\"/><rect x=\"14\" y=\"3\" width=\"7\" height=\"5\" rx=\"1\"/><rect x=\"14\" y=\"12\" width=\"7\" height=\"9\" rx=\"1\"/><rect x=\"3\" y=\"16\" width=\"7\" height=\"5\" rx=\"1\"/></svg><span>Visão geral</span></a></li><li><a class=\"nav-item\" href=\"/varreduras\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M3 7V5a2 2 0 0 1 2-2h2\"/><path d=\"M17 3h2a2 2 0 0 1 2 2v2\"/><path d=\"M21 17v2a2 2 0 0 1-2 2h-2\"/><path d=\"M7 21H5a2 2 0 0 1-2-2v-2\"/><circle cx=\"12\" cy=\"12\" r=\"3\"/><path d=\"m16 16-1.9-1.9\"/></svg><span>Varreduras</span><span class=\"nav-contador\" title=\"Varreduras rodando agora\"><span class=\"pulso\" aria-hidden=\"true\"></span>1<span class=\"visualmente-oculto\"> rodando</span></span></a></li></ul></div><div class=\"nav-grupo\"><p class=\"nav-grupo-titulo\" id=\"nav-admin-m\">Administração</p><ul class=\"nav-grupo\" aria-labelledby=\"nav-admin-m\"><li><a class=\"nav-item\" href=\"/sistemas\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><rect x=\"2\" y=\"3\" width=\"20\" height=\"7\" rx=\"2\"/><rect x=\"2\" y=\"14\" width=\"20\" height=\"7\" rx=\"2\"/><path d=\"M6 6.5h.01\"/><path d=\"M6 17.5h.01\"/></svg><span>Sistemas</span></a></li><li><a class=\"nav-item\" href=\"/usuarios\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2\"/><circle cx=\"9\" cy=\"7\" r=\"4\"/><path d=\"M22 21v-2a4 4 0 0 0-3-3.87\"/><path d=\"M16 3.13a4 4 0 0 1 0 7.75\"/></svg><span>Usuários</span></a></li><li><a class=\"nav-item\" href=\"/auditoria\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8\"/><path d=\"M3 3v5h5\"/><path d=\"M12 7v5l4 2\"/></svg><span>Auditoria</span></a></li><li><a class=\"nav-item\" href=\"/atualizacoes\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8\"/><path d=\"M21 3v5h-5\"/><path d=\"M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16\"/><path d=\"M8 16H3v5\"/></svg><span>Atualizações</span></a></li><li><a class=\"nav-item\" href=\"/avisos\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M10.268 21a2 2 0 0 0 3.464 0\"/><path d=\"M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326\"/></svg><span>Avisos</span></a></li><li><a class=\"nav-item\" href=\"/chamados\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z\"/><path d=\"M13 5v2\"/><path d=\"M13 17v2\"/><path d=\"M13 11v2\"/></svg><span>Chamados</span></a></li><li><a class=\"nav-item\" href=\"/integracoes\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"m4 17 6-6-6-6\"/><path d=\"M12 19h8\"/></svg><span>Integrações</span></a></li><li><a class=\"nav-item\" href=\"/endereco\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20\"/><path d=\"M2 12h20\"/></svg><span>Endereço e HTTPS</span></a></li><li><a class=\"nav-item\" href=\"/backup\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><rect width=\"20\" height=\"5\" x=\"2\" y=\"3\" rx=\"1\"/><path d=\"M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8\"/><path d=\"M10 12h4\"/></svg><span>Backup</span></a></li><li><a class=\"nav-item\" href=\"/configuracoes\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M20 7h-9\"/><path d=\"M14 17H5\"/><circle cx=\"17\" cy=\"17\" r=\"3\"/><circle cx=\"7\" cy=\"7\" r=\"3\"/></svg><span>Configurações</span></a></li></ul></div></nav>\n      <div><div class=\"menu-movel-usuario\"><span class=\"avatar\" aria-hidden=\"true\">AM</span><span><span class=\"usuario-nome\">Ana Maria de Souza</span><span class=\"usuario-papel\">Administrador</span></span></div><div class=\"menu-movel-acoes\"><a href=\"/conta\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><rect x=\"3\" y=\"11\" width=\"18\" height=\"11\" rx=\"2\"/><path d=\"M7 11V7a5 5 0 0 1 10 0v4\"/></svg>Minha senha</a><form method=\"post\" action=\"/sair\"><input type=\"hidden\" name=\"csrf\" value=\"tok\"><button type=\"submit\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4\"/><path d=\"m16 17 5-5-5-5\"/><path d=\"M21 12H9\"/></svg>Sair</button></form></div></div>\n    </div></details>\n</header>\n<div class=\"faixa-versao\" role=\"region\" aria-label=\"Atualização disponível\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><circle cx=\"12\" cy=\"12\" r=\"3\"/><path d=\"M3 12h6\"/><path d=\"M15 12h6\"/></svg><span class=\"faixa-versao-msg\"><strong>Nova versão disponível (1.46.0):</strong> Versão &#60;nova&#62; &#38; melhor</span><a href=\"/atualizacoes\">Ver e atualizar</a></div>\n<main id=\"conteudo\" class=\"conteudo\" tabindex=\"-1\">\n<p>Corpo</p>\n</main>\n<footer class=\"rodape\">Sonda · versão 1.45.0 · <span class=\"mono\">abcdef1</span></footer>\n</div>\n</div>\n\n</body>\n</html>"
+  },
+  {
+   "u": "u-admin",
+   "ativo": "atualizacoes",
+   "html": "<!DOCTYPE html><html lang=\"pt-BR\" class=\"tema-auto\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<meta name=\"color-scheme\" content=\"light dark\"><title>Tela &#60;x&#62; · Sonda</title><link rel=\"stylesheet\" href=\"/estilo.css?v=abcdef123456\"></head>\n<body>\n<a class=\"pular-link\" href=\"#conteudo\">Pular para o conteúdo</a>\n<div class=\"app\">\n<aside class=\"barra-lateral\" aria-label=\"Navegação\">\n  <a class=\"marca\" href=\"/\" aria-label=\"Sonda, ir para a visão geral\"><svg class=\"marca-simbolo\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><rect class=\"simbolo-fundo\" width=\"24\" height=\"24\" rx=\"6\"/><path class=\"simbolo-traco\" d=\"M12 4.2v8.4\"/><path class=\"simbolo-traco\" d=\"M12 6.6h2.4M12 9.4h1.4\"/><path class=\"simbolo-prumo\" d=\"M8.4 12.3h7.2a.5.5 0 0 1 .42.77l-3.6 5.7a.5.5 0 0 1-.84 0l-3.6-5.7a.5.5 0 0 1 .42-.77z\"/></svg><span><span class=\"marca-nome\">sonda</span><span class=\"marca-empresa\">Empresa &#38; Filhos &#60;Ltda&#62;</span></span></a>\n  <nav class=\"nav-principal\" aria-label=\"Principal\"><div class=\"nav-grupo\"><ul class=\"nav-grupo\"><li><a class=\"nav-item\" href=\"/\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><rect x=\"3\" y=\"3\" width=\"7\" height=\"9\" rx=\"1\"/><rect x=\"14\" y=\"3\" width=\"7\" height=\"5\" rx=\"1\"/><rect x=\"14\" y=\"12\" width=\"7\" height=\"9\" rx=\"1\"/><rect x=\"3\" y=\"16\" width=\"7\" height=\"5\" rx=\"1\"/></svg><span>Visão geral</span></a></li><li><a class=\"nav-item\" href=\"/varreduras\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M3 7V5a2 2 0 0 1 2-2h2\"/><path d=\"M17 3h2a2 2 0 0 1 2 2v2\"/><path d=\"M21 17v2a2 2 0 0 1-2 2h-2\"/><path d=\"M7 21H5a2 2 0 0 1-2-2v-2\"/><circle cx=\"12\" cy=\"12\" r=\"3\"/><path d=\"m16 16-1.9-1.9\"/></svg><span>Varreduras</span><span class=\"nav-contador\" title=\"Varreduras rodando agora\"><span class=\"pulso\" aria-hidden=\"true\"></span>1<span class=\"visualmente-oculto\"> rodando</span></span></a></li></ul></div><div class=\"nav-grupo\"><p class=\"nav-grupo-titulo\" id=\"nav-admin\">Administração</p><ul class=\"nav-grupo\" aria-labelledby=\"nav-admin\"><li><a class=\"nav-item\" href=\"/sistemas\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><rect x=\"2\" y=\"3\" width=\"20\" height=\"7\" rx=\"2\"/><rect x=\"2\" y=\"14\" width=\"20\" height=\"7\" rx=\"2\"/><path d=\"M6 6.5h.01\"/><path d=\"M6 17.5h.01\"/></svg><span>Sistemas</span></a></li><li><a class=\"nav-item\" href=\"/usuarios\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2\"/><circle cx=\"9\" cy=\"7\" r=\"4\"/><path d=\"M22 21v-2a4 4 0 0 0-3-3.87\"/><path d=\"M16 3.13a4 4 0 0 1 0 7.75\"/></svg><span>Usuários</span></a></li><li><a class=\"nav-item\" href=\"/auditoria\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8\"/><path d=\"M3 3v5h5\"/><path d=\"M12 7v5l4 2\"/></svg><span>Auditoria</span></a></li><li><a class=\"nav-item\" href=\"/atualizacoes\" aria-current=\"page\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8\"/><path d=\"M21 3v5h-5\"/><path d=\"M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16\"/><path d=\"M8 16H3v5\"/></svg><span>Atualizações</span></a></li><li><a class=\"nav-item\" href=\"/avisos\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M10.268 21a2 2 0 0 0 3.464 0\"/><path d=\"M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326\"/></svg><span>Avisos</span></a></li><li><a class=\"nav-item\" href=\"/chamados\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z\"/><path d=\"M13 5v2\"/><path d=\"M13 17v2\"/><path d=\"M13 11v2\"/></svg><span>Chamados</span></a></li><li><a class=\"nav-item\" href=\"/integracoes\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"m4 17 6-6-6-6\"/><path d=\"M12 19h8\"/></svg><span>Integrações</span></a></li><li><a class=\"nav-item\" href=\"/endereco\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20\"/><path d=\"M2 12h20\"/></svg><span>Endereço e HTTPS</span></a></li><li><a class=\"nav-item\" href=\"/backup\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><rect width=\"20\" height=\"5\" x=\"2\" y=\"3\" rx=\"1\"/><path d=\"M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8\"/><path d=\"M10 12h4\"/></svg><span>Backup</span></a></li><li><a class=\"nav-item\" href=\"/configuracoes\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M20 7h-9\"/><path d=\"M14 17H5\"/><circle cx=\"17\" cy=\"17\" r=\"3\"/><circle cx=\"7\" cy=\"7\" r=\"3\"/></svg><span>Configurações</span></a></li></ul></div></nav>\n  <div class=\"lateral-rodape\"><details class=\"menu-usuario\">\n    <summary aria-label=\"Menu de Ana Maria de Souza\"><span class=\"avatar\" aria-hidden=\"true\">AM</span><span><span class=\"usuario-nome\">Ana Maria de Souza</span><span class=\"usuario-papel\">Administrador</span></span><svg class=\"icone chevron icone--14\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"m18 15-6-6-6 6\"/></svg></summary>\n    <div class=\"menu-flutuante\"><a href=\"/conta\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><rect x=\"3\" y=\"11\" width=\"18\" height=\"11\" rx=\"2\"/><path d=\"M7 11V7a5 5 0 0 1 10 0v4\"/></svg>Minha senha</a><hr><form method=\"post\" action=\"/sair\"><input type=\"hidden\" name=\"csrf\" value=\"tok\"><button type=\"submit\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4\"/><path d=\"m16 17 5-5-5-5\"/><path d=\"M21 12H9\"/></svg>Sair</button></form></div>\n  </details></div>\n</aside>\n<div class=\"principal\">\n<header class=\"topo-movel\">\n  <a class=\"marca\" href=\"/\" aria-label=\"Sonda, ir para a visão geral\"><svg class=\"marca-simbolo\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><rect class=\"simbolo-fundo\" width=\"24\" height=\"24\" rx=\"6\"/><path class=\"simbolo-traco\" d=\"M12 4.2v8.4\"/><path class=\"simbolo-traco\" d=\"M12 6.6h2.4M12 9.4h1.4\"/><path class=\"simbolo-prumo\" d=\"M8.4 12.3h7.2a.5.5 0 0 1 .42.77l-3.6 5.7a.5.5 0 0 1-.84 0l-3.6-5.7a.5.5 0 0 1 .42-.77z\"/></svg><span><span class=\"marca-nome\">sonda</span></span></a>\n  <details class=\"menu-movel\"><summary><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M4 6h16\"/><path d=\"M4 12h16\"/><path d=\"M4 18h16\"/></svg><span class=\"abrir\">Menu</span><span class=\"fechar\">Fechar</span></summary>\n    <div class=\"menu-movel-painel\"><nav class=\"nav-principal\" aria-label=\"Principal (celular)\"><div class=\"nav-grupo\"><ul class=\"nav-grupo\"><li><a class=\"nav-item\" href=\"/\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><rect x=\"3\" y=\"3\" width=\"7\" height=\"9\" rx=\"1\"/><rect x=\"14\" y=\"3\" width=\"7\" height=\"5\" rx=\"1\"/><rect x=\"14\" y=\"12\" width=\"7\" height=\"9\" rx=\"1\"/><rect x=\"3\" y=\"16\" width=\"7\" height=\"5\" rx=\"1\"/></svg><span>Visão geral</span></a></li><li><a class=\"nav-item\" href=\"/varreduras\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M3 7V5a2 2 0 0 1 2-2h2\"/><path d=\"M17 3h2a2 2 0 0 1 2 2v2\"/><path d=\"M21 17v2a2 2 0 0 1-2 2h-2\"/><path d=\"M7 21H5a2 2 0 0 1-2-2v-2\"/><circle cx=\"12\" cy=\"12\" r=\"3\"/><path d=\"m16 16-1.9-1.9\"/></svg><span>Varreduras</span><span class=\"nav-contador\" title=\"Varreduras rodando agora\"><span class=\"pulso\" aria-hidden=\"true\"></span>1<span class=\"visualmente-oculto\"> rodando</span></span></a></li></ul></div><div class=\"nav-grupo\"><p class=\"nav-grupo-titulo\" id=\"nav-admin-m\">Administração</p><ul class=\"nav-grupo\" aria-labelledby=\"nav-admin-m\"><li><a class=\"nav-item\" href=\"/sistemas\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><rect x=\"2\" y=\"3\" width=\"20\" height=\"7\" rx=\"2\"/><rect x=\"2\" y=\"14\" width=\"20\" height=\"7\" rx=\"2\"/><path d=\"M6 6.5h.01\"/><path d=\"M6 17.5h.01\"/></svg><span>Sistemas</span></a></li><li><a class=\"nav-item\" href=\"/usuarios\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2\"/><circle cx=\"9\" cy=\"7\" r=\"4\"/><path d=\"M22 21v-2a4 4 0 0 0-3-3.87\"/><path d=\"M16 3.13a4 4 0 0 1 0 7.75\"/></svg><span>Usuários</span></a></li><li><a class=\"nav-item\" href=\"/auditoria\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8\"/><path d=\"M3 3v5h5\"/><path d=\"M12 7v5l4 2\"/></svg><span>Auditoria</span></a></li><li><a class=\"nav-item\" href=\"/atualizacoes\" aria-current=\"page\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8\"/><path d=\"M21 3v5h-5\"/><path d=\"M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16\"/><path d=\"M8 16H3v5\"/></svg><span>Atualizações</span></a></li><li><a class=\"nav-item\" href=\"/avisos\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M10.268 21a2 2 0 0 0 3.464 0\"/><path d=\"M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326\"/></svg><span>Avisos</span></a></li><li><a class=\"nav-item\" href=\"/chamados\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z\"/><path d=\"M13 5v2\"/><path d=\"M13 17v2\"/><path d=\"M13 11v2\"/></svg><span>Chamados</span></a></li><li><a class=\"nav-item\" href=\"/integracoes\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"m4 17 6-6-6-6\"/><path d=\"M12 19h8\"/></svg><span>Integrações</span></a></li><li><a class=\"nav-item\" href=\"/endereco\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20\"/><path d=\"M2 12h20\"/></svg><span>Endereço e HTTPS</span></a></li><li><a class=\"nav-item\" href=\"/backup\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><rect width=\"20\" height=\"5\" x=\"2\" y=\"3\" rx=\"1\"/><path d=\"M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8\"/><path d=\"M10 12h4\"/></svg><span>Backup</span></a></li><li><a class=\"nav-item\" href=\"/configuracoes\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M20 7h-9\"/><path d=\"M14 17H5\"/><circle cx=\"17\" cy=\"17\" r=\"3\"/><circle cx=\"7\" cy=\"7\" r=\"3\"/></svg><span>Configurações</span></a></li></ul></div></nav>\n      <div><div class=\"menu-movel-usuario\"><span class=\"avatar\" aria-hidden=\"true\">AM</span><span><span class=\"usuario-nome\">Ana Maria de Souza</span><span class=\"usuario-papel\">Administrador</span></span></div><div class=\"menu-movel-acoes\"><a href=\"/conta\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><rect x=\"3\" y=\"11\" width=\"18\" height=\"11\" rx=\"2\"/><path d=\"M7 11V7a5 5 0 0 1 10 0v4\"/></svg>Minha senha</a><form method=\"post\" action=\"/sair\"><input type=\"hidden\" name=\"csrf\" value=\"tok\"><button type=\"submit\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4\"/><path d=\"m16 17 5-5-5-5\"/><path d=\"M21 12H9\"/></svg>Sair</button></form></div></div>\n    </div></details>\n</header>\n\n<main id=\"conteudo\" class=\"conteudo\" tabindex=\"-1\">\n<p>Corpo</p>\n</main>\n<footer class=\"rodape\">Sonda · versão 1.45.0 · <span class=\"mono\">abcdef1</span></footer>\n</div>\n</div>\n\n</body>\n</html>"
+  },
+  {
+   "u": "u-admin",
+   "ativo": "sistemas",
+   "alertaCertificado": "2026-12-20T02:00:00.000Z",
+   "html": "<!DOCTYPE html><html lang=\"pt-BR\" class=\"tema-auto\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<meta name=\"color-scheme\" content=\"light dark\"><title>Tela &#60;x&#62; · Sonda</title><link rel=\"stylesheet\" href=\"/estilo.css?v=abcdef123456\"></head>\n<body>\n<a class=\"pular-link\" href=\"#conteudo\">Pular para o conteúdo</a>\n<div class=\"app\">\n<aside class=\"barra-lateral\" aria-label=\"Navegação\">\n  <a class=\"marca\" href=\"/\" aria-label=\"Sonda, ir para a visão geral\"><svg class=\"marca-simbolo\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><rect class=\"simbolo-fundo\" width=\"24\" height=\"24\" rx=\"6\"/><path class=\"simbolo-traco\" d=\"M12 4.2v8.4\"/><path class=\"simbolo-traco\" d=\"M12 6.6h2.4M12 9.4h1.4\"/><path class=\"simbolo-prumo\" d=\"M8.4 12.3h7.2a.5.5 0 0 1 .42.77l-3.6 5.7a.5.5 0 0 1-.84 0l-3.6-5.7a.5.5 0 0 1 .42-.77z\"/></svg><span><span class=\"marca-nome\">sonda</span><span class=\"marca-empresa\">Empresa &#38; Filhos &#60;Ltda&#62;</span></span></a>\n  <nav class=\"nav-principal\" aria-label=\"Principal\"><div class=\"nav-grupo\"><ul class=\"nav-grupo\"><li><a class=\"nav-item\" href=\"/\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><rect x=\"3\" y=\"3\" width=\"7\" height=\"9\" rx=\"1\"/><rect x=\"14\" y=\"3\" width=\"7\" height=\"5\" rx=\"1\"/><rect x=\"14\" y=\"12\" width=\"7\" height=\"9\" rx=\"1\"/><rect x=\"3\" y=\"16\" width=\"7\" height=\"5\" rx=\"1\"/></svg><span>Visão geral</span></a></li><li><a class=\"nav-item\" href=\"/varreduras\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M3 7V5a2 2 0 0 1 2-2h2\"/><path d=\"M17 3h2a2 2 0 0 1 2 2v2\"/><path d=\"M21 17v2a2 2 0 0 1-2 2h-2\"/><path d=\"M7 21H5a2 2 0 0 1-2-2v-2\"/><circle cx=\"12\" cy=\"12\" r=\"3\"/><path d=\"m16 16-1.9-1.9\"/></svg><span>Varreduras</span><span class=\"nav-contador\" title=\"Varreduras rodando agora\"><span class=\"pulso\" aria-hidden=\"true\"></span>1<span class=\"visualmente-oculto\"> rodando</span></span></a></li></ul></div><div class=\"nav-grupo\"><p class=\"nav-grupo-titulo\" id=\"nav-admin\">Administração</p><ul class=\"nav-grupo\" aria-labelledby=\"nav-admin\"><li><a class=\"nav-item\" href=\"/sistemas\" aria-current=\"page\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><rect x=\"2\" y=\"3\" width=\"20\" height=\"7\" rx=\"2\"/><rect x=\"2\" y=\"14\" width=\"20\" height=\"7\" rx=\"2\"/><path d=\"M6 6.5h.01\"/><path d=\"M6 17.5h.01\"/></svg><span>Sistemas</span></a></li><li><a class=\"nav-item\" href=\"/usuarios\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2\"/><circle cx=\"9\" cy=\"7\" r=\"4\"/><path d=\"M22 21v-2a4 4 0 0 0-3-3.87\"/><path d=\"M16 3.13a4 4 0 0 1 0 7.75\"/></svg><span>Usuários</span></a></li><li><a class=\"nav-item\" href=\"/auditoria\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8\"/><path d=\"M3 3v5h5\"/><path d=\"M12 7v5l4 2\"/></svg><span>Auditoria</span></a></li><li><a class=\"nav-item\" href=\"/atualizacoes\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8\"/><path d=\"M21 3v5h-5\"/><path d=\"M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16\"/><path d=\"M8 16H3v5\"/></svg><span>Atualizações</span></a></li><li><a class=\"nav-item\" href=\"/avisos\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M10.268 21a2 2 0 0 0 3.464 0\"/><path d=\"M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326\"/></svg><span>Avisos</span></a></li><li><a class=\"nav-item\" href=\"/chamados\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z\"/><path d=\"M13 5v2\"/><path d=\"M13 17v2\"/><path d=\"M13 11v2\"/></svg><span>Chamados</span></a></li><li><a class=\"nav-item\" href=\"/integracoes\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"m4 17 6-6-6-6\"/><path d=\"M12 19h8\"/></svg><span>Integrações</span></a></li><li><a class=\"nav-item\" href=\"/endereco\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20\"/><path d=\"M2 12h20\"/></svg><span>Endereço e HTTPS</span></a></li><li><a class=\"nav-item\" href=\"/backup\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><rect width=\"20\" height=\"5\" x=\"2\" y=\"3\" rx=\"1\"/><path d=\"M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8\"/><path d=\"M10 12h4\"/></svg><span>Backup</span></a></li><li><a class=\"nav-item\" href=\"/configuracoes\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M20 7h-9\"/><path d=\"M14 17H5\"/><circle cx=\"17\" cy=\"17\" r=\"3\"/><circle cx=\"7\" cy=\"7\" r=\"3\"/></svg><span>Configurações</span></a></li></ul></div></nav>\n  <div class=\"lateral-rodape\"><details class=\"menu-usuario\">\n    <summary aria-label=\"Menu de Ana Maria de Souza\"><span class=\"avatar\" aria-hidden=\"true\">AM</span><span><span class=\"usuario-nome\">Ana Maria de Souza</span><span class=\"usuario-papel\">Administrador</span></span><svg class=\"icone chevron icone--14\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"m18 15-6-6-6 6\"/></svg></summary>\n    <div class=\"menu-flutuante\"><a href=\"/conta\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><rect x=\"3\" y=\"11\" width=\"18\" height=\"11\" rx=\"2\"/><path d=\"M7 11V7a5 5 0 0 1 10 0v4\"/></svg>Minha senha</a><hr><form method=\"post\" action=\"/sair\"><input type=\"hidden\" name=\"csrf\" value=\"tok\"><button type=\"submit\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4\"/><path d=\"m16 17 5-5-5-5\"/><path d=\"M21 12H9\"/></svg>Sair</button></form></div>\n  </details></div>\n</aside>\n<div class=\"principal\">\n<header class=\"topo-movel\">\n  <a class=\"marca\" href=\"/\" aria-label=\"Sonda, ir para a visão geral\"><svg class=\"marca-simbolo\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><rect class=\"simbolo-fundo\" width=\"24\" height=\"24\" rx=\"6\"/><path class=\"simbolo-traco\" d=\"M12 4.2v8.4\"/><path class=\"simbolo-traco\" d=\"M12 6.6h2.4M12 9.4h1.4\"/><path class=\"simbolo-prumo\" d=\"M8.4 12.3h7.2a.5.5 0 0 1 .42.77l-3.6 5.7a.5.5 0 0 1-.84 0l-3.6-5.7a.5.5 0 0 1 .42-.77z\"/></svg><span><span class=\"marca-nome\">sonda</span></span></a>\n  <details class=\"menu-movel\"><summary><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M4 6h16\"/><path d=\"M4 12h16\"/><path d=\"M4 18h16\"/></svg><span class=\"abrir\">Menu</span><span class=\"fechar\">Fechar</span></summary>\n    <div class=\"menu-movel-painel\"><nav class=\"nav-principal\" aria-label=\"Principal (celular)\"><div class=\"nav-grupo\"><ul class=\"nav-grupo\"><li><a class=\"nav-item\" href=\"/\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><rect x=\"3\" y=\"3\" width=\"7\" height=\"9\" rx=\"1\"/><rect x=\"14\" y=\"3\" width=\"7\" height=\"5\" rx=\"1\"/><rect x=\"14\" y=\"12\" width=\"7\" height=\"9\" rx=\"1\"/><rect x=\"3\" y=\"16\" width=\"7\" height=\"5\" rx=\"1\"/></svg><span>Visão geral</span></a></li><li><a class=\"nav-item\" href=\"/varreduras\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M3 7V5a2 2 0 0 1 2-2h2\"/><path d=\"M17 3h2a2 2 0 0 1 2 2v2\"/><path d=\"M21 17v2a2 2 0 0 1-2 2h-2\"/><path d=\"M7 21H5a2 2 0 0 1-2-2v-2\"/><circle cx=\"12\" cy=\"12\" r=\"3\"/><path d=\"m16 16-1.9-1.9\"/></svg><span>Varreduras</span><span class=\"nav-contador\" title=\"Varreduras rodando agora\"><span class=\"pulso\" aria-hidden=\"true\"></span>1<span class=\"visualmente-oculto\"> rodando</span></span></a></li></ul></div><div class=\"nav-grupo\"><p class=\"nav-grupo-titulo\" id=\"nav-admin-m\">Administração</p><ul class=\"nav-grupo\" aria-labelledby=\"nav-admin-m\"><li><a class=\"nav-item\" href=\"/sistemas\" aria-current=\"page\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><rect x=\"2\" y=\"3\" width=\"20\" height=\"7\" rx=\"2\"/><rect x=\"2\" y=\"14\" width=\"20\" height=\"7\" rx=\"2\"/><path d=\"M6 6.5h.01\"/><path d=\"M6 17.5h.01\"/></svg><span>Sistemas</span></a></li><li><a class=\"nav-item\" href=\"/usuarios\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2\"/><circle cx=\"9\" cy=\"7\" r=\"4\"/><path d=\"M22 21v-2a4 4 0 0 0-3-3.87\"/><path d=\"M16 3.13a4 4 0 0 1 0 7.75\"/></svg><span>Usuários</span></a></li><li><a class=\"nav-item\" href=\"/auditoria\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8\"/><path d=\"M3 3v5h5\"/><path d=\"M12 7v5l4 2\"/></svg><span>Auditoria</span></a></li><li><a class=\"nav-item\" href=\"/atualizacoes\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8\"/><path d=\"M21 3v5h-5\"/><path d=\"M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16\"/><path d=\"M8 16H3v5\"/></svg><span>Atualizações</span></a></li><li><a class=\"nav-item\" href=\"/avisos\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M10.268 21a2 2 0 0 0 3.464 0\"/><path d=\"M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326\"/></svg><span>Avisos</span></a></li><li><a class=\"nav-item\" href=\"/chamados\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z\"/><path d=\"M13 5v2\"/><path d=\"M13 17v2\"/><path d=\"M13 11v2\"/></svg><span>Chamados</span></a></li><li><a class=\"nav-item\" href=\"/integracoes\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"m4 17 6-6-6-6\"/><path d=\"M12 19h8\"/></svg><span>Integrações</span></a></li><li><a class=\"nav-item\" href=\"/endereco\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20\"/><path d=\"M2 12h20\"/></svg><span>Endereço e HTTPS</span></a></li><li><a class=\"nav-item\" href=\"/backup\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><rect width=\"20\" height=\"5\" x=\"2\" y=\"3\" rx=\"1\"/><path d=\"M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8\"/><path d=\"M10 12h4\"/></svg><span>Backup</span></a></li><li><a class=\"nav-item\" href=\"/configuracoes\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M20 7h-9\"/><path d=\"M14 17H5\"/><circle cx=\"17\" cy=\"17\" r=\"3\"/><circle cx=\"7\" cy=\"7\" r=\"3\"/></svg><span>Configurações</span></a></li></ul></div></nav>\n      <div><div class=\"menu-movel-usuario\"><span class=\"avatar\" aria-hidden=\"true\">AM</span><span><span class=\"usuario-nome\">Ana Maria de Souza</span><span class=\"usuario-papel\">Administrador</span></span></div><div class=\"menu-movel-acoes\"><a href=\"/conta\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><rect x=\"3\" y=\"11\" width=\"18\" height=\"11\" rx=\"2\"/><path d=\"M7 11V7a5 5 0 0 1 10 0v4\"/></svg>Minha senha</a><form method=\"post\" action=\"/sair\"><input type=\"hidden\" name=\"csrf\" value=\"tok\"><button type=\"submit\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4\"/><path d=\"m16 17 5-5-5-5\"/><path d=\"M21 12H9\"/></svg>Sair</button></form></div></div>\n    </div></details>\n</header>\n<div class=\"faixa-versao\" role=\"region\" aria-label=\"Atualização disponível\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><circle cx=\"12\" cy=\"12\" r=\"3\"/><path d=\"M3 12h6\"/><path d=\"M15 12h6\"/></svg><span class=\"faixa-versao-msg\"><strong>Nova versão disponível (1.46.0):</strong> Versão &#60;nova&#62; &#38; melhor</span><a href=\"/atualizacoes\">Ver e atualizar</a></div><div class=\"faixa-versao faixa-versao--aviso\" role=\"region\" aria-label=\"Certificado vencendo\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><rect x=\"3\" y=\"11\" width=\"18\" height=\"11\" rx=\"2\"/><path d=\"M7 11V7a5 5 0 0 1 10 0v4\"/></svg><span class=\"faixa-versao-msg\"><strong>O certificado HTTPS vence em 19/12.</strong> A validação é à mão: renove para não aparecer aviso no navegador.</span><a href=\"/endereco\">Renovar</a></div>\n<main id=\"conteudo\" class=\"conteudo\" tabindex=\"-1\">\n<p>Corpo</p>\n</main>\n<footer class=\"rodape\">Sonda · versão 1.45.0 · <span class=\"mono\">abcdef1</span></footer>\n</div>\n</div>\n\n</body>\n</html>"
+  },
+  {
+   "u": "u-admin",
+   "ativo": "endereco",
+   "alertaCertificado": "2026-12-20T02:00:00.000Z",
+   "html": "<!DOCTYPE html><html lang=\"pt-BR\" class=\"tema-auto\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<meta name=\"color-scheme\" content=\"light dark\"><title>Tela &#60;x&#62; · Sonda</title><link rel=\"stylesheet\" href=\"/estilo.css?v=abcdef123456\"></head>\n<body>\n<a class=\"pular-link\" href=\"#conteudo\">Pular para o conteúdo</a>\n<div class=\"app\">\n<aside class=\"barra-lateral\" aria-label=\"Navegação\">\n  <a class=\"marca\" href=\"/\" aria-label=\"Sonda, ir para a visão geral\"><svg class=\"marca-simbolo\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><rect class=\"simbolo-fundo\" width=\"24\" height=\"24\" rx=\"6\"/><path class=\"simbolo-traco\" d=\"M12 4.2v8.4\"/><path class=\"simbolo-traco\" d=\"M12 6.6h2.4M12 9.4h1.4\"/><path class=\"simbolo-prumo\" d=\"M8.4 12.3h7.2a.5.5 0 0 1 .42.77l-3.6 5.7a.5.5 0 0 1-.84 0l-3.6-5.7a.5.5 0 0 1 .42-.77z\"/></svg><span><span class=\"marca-nome\">sonda</span><span class=\"marca-empresa\">Empresa &#38; Filhos &#60;Ltda&#62;</span></span></a>\n  <nav class=\"nav-principal\" aria-label=\"Principal\"><div class=\"nav-grupo\"><ul class=\"nav-grupo\"><li><a class=\"nav-item\" href=\"/\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><rect x=\"3\" y=\"3\" width=\"7\" height=\"9\" rx=\"1\"/><rect x=\"14\" y=\"3\" width=\"7\" height=\"5\" rx=\"1\"/><rect x=\"14\" y=\"12\" width=\"7\" height=\"9\" rx=\"1\"/><rect x=\"3\" y=\"16\" width=\"7\" height=\"5\" rx=\"1\"/></svg><span>Visão geral</span></a></li><li><a class=\"nav-item\" href=\"/varreduras\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M3 7V5a2 2 0 0 1 2-2h2\"/><path d=\"M17 3h2a2 2 0 0 1 2 2v2\"/><path d=\"M21 17v2a2 2 0 0 1-2 2h-2\"/><path d=\"M7 21H5a2 2 0 0 1-2-2v-2\"/><circle cx=\"12\" cy=\"12\" r=\"3\"/><path d=\"m16 16-1.9-1.9\"/></svg><span>Varreduras</span><span class=\"nav-contador\" title=\"Varreduras rodando agora\"><span class=\"pulso\" aria-hidden=\"true\"></span>1<span class=\"visualmente-oculto\"> rodando</span></span></a></li></ul></div><div class=\"nav-grupo\"><p class=\"nav-grupo-titulo\" id=\"nav-admin\">Administração</p><ul class=\"nav-grupo\" aria-labelledby=\"nav-admin\"><li><a class=\"nav-item\" href=\"/sistemas\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><rect x=\"2\" y=\"3\" width=\"20\" height=\"7\" rx=\"2\"/><rect x=\"2\" y=\"14\" width=\"20\" height=\"7\" rx=\"2\"/><path d=\"M6 6.5h.01\"/><path d=\"M6 17.5h.01\"/></svg><span>Sistemas</span></a></li><li><a class=\"nav-item\" href=\"/usuarios\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2\"/><circle cx=\"9\" cy=\"7\" r=\"4\"/><path d=\"M22 21v-2a4 4 0 0 0-3-3.87\"/><path d=\"M16 3.13a4 4 0 0 1 0 7.75\"/></svg><span>Usuários</span></a></li><li><a class=\"nav-item\" href=\"/auditoria\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8\"/><path d=\"M3 3v5h5\"/><path d=\"M12 7v5l4 2\"/></svg><span>Auditoria</span></a></li><li><a class=\"nav-item\" href=\"/atualizacoes\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8\"/><path d=\"M21 3v5h-5\"/><path d=\"M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16\"/><path d=\"M8 16H3v5\"/></svg><span>Atualizações</span></a></li><li><a class=\"nav-item\" href=\"/avisos\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M10.268 21a2 2 0 0 0 3.464 0\"/><path d=\"M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326\"/></svg><span>Avisos</span></a></li><li><a class=\"nav-item\" href=\"/chamados\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z\"/><path d=\"M13 5v2\"/><path d=\"M13 17v2\"/><path d=\"M13 11v2\"/></svg><span>Chamados</span></a></li><li><a class=\"nav-item\" href=\"/integracoes\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"m4 17 6-6-6-6\"/><path d=\"M12 19h8\"/></svg><span>Integrações</span></a></li><li><a class=\"nav-item\" href=\"/endereco\" aria-current=\"page\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20\"/><path d=\"M2 12h20\"/></svg><span>Endereço e HTTPS</span></a></li><li><a class=\"nav-item\" href=\"/backup\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><rect width=\"20\" height=\"5\" x=\"2\" y=\"3\" rx=\"1\"/><path d=\"M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8\"/><path d=\"M10 12h4\"/></svg><span>Backup</span></a></li><li><a class=\"nav-item\" href=\"/configuracoes\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M20 7h-9\"/><path d=\"M14 17H5\"/><circle cx=\"17\" cy=\"17\" r=\"3\"/><circle cx=\"7\" cy=\"7\" r=\"3\"/></svg><span>Configurações</span></a></li></ul></div></nav>\n  <div class=\"lateral-rodape\"><details class=\"menu-usuario\">\n    <summary aria-label=\"Menu de Ana Maria de Souza\"><span class=\"avatar\" aria-hidden=\"true\">AM</span><span><span class=\"usuario-nome\">Ana Maria de Souza</span><span class=\"usuario-papel\">Administrador</span></span><svg class=\"icone chevron icone--14\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"m18 15-6-6-6 6\"/></svg></summary>\n    <div class=\"menu-flutuante\"><a href=\"/conta\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><rect x=\"3\" y=\"11\" width=\"18\" height=\"11\" rx=\"2\"/><path d=\"M7 11V7a5 5 0 0 1 10 0v4\"/></svg>Minha senha</a><hr><form method=\"post\" action=\"/sair\"><input type=\"hidden\" name=\"csrf\" value=\"tok\"><button type=\"submit\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4\"/><path d=\"m16 17 5-5-5-5\"/><path d=\"M21 12H9\"/></svg>Sair</button></form></div>\n  </details></div>\n</aside>\n<div class=\"principal\">\n<header class=\"topo-movel\">\n  <a class=\"marca\" href=\"/\" aria-label=\"Sonda, ir para a visão geral\"><svg class=\"marca-simbolo\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><rect class=\"simbolo-fundo\" width=\"24\" height=\"24\" rx=\"6\"/><path class=\"simbolo-traco\" d=\"M12 4.2v8.4\"/><path class=\"simbolo-traco\" d=\"M12 6.6h2.4M12 9.4h1.4\"/><path class=\"simbolo-prumo\" d=\"M8.4 12.3h7.2a.5.5 0 0 1 .42.77l-3.6 5.7a.5.5 0 0 1-.84 0l-3.6-5.7a.5.5 0 0 1 .42-.77z\"/></svg><span><span class=\"marca-nome\">sonda</span></span></a>\n  <details class=\"menu-movel\"><summary><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M4 6h16\"/><path d=\"M4 12h16\"/><path d=\"M4 18h16\"/></svg><span class=\"abrir\">Menu</span><span class=\"fechar\">Fechar</span></summary>\n    <div class=\"menu-movel-painel\"><nav class=\"nav-principal\" aria-label=\"Principal (celular)\"><div class=\"nav-grupo\"><ul class=\"nav-grupo\"><li><a class=\"nav-item\" href=\"/\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><rect x=\"3\" y=\"3\" width=\"7\" height=\"9\" rx=\"1\"/><rect x=\"14\" y=\"3\" width=\"7\" height=\"5\" rx=\"1\"/><rect x=\"14\" y=\"12\" width=\"7\" height=\"9\" rx=\"1\"/><rect x=\"3\" y=\"16\" width=\"7\" height=\"5\" rx=\"1\"/></svg><span>Visão geral</span></a></li><li><a class=\"nav-item\" href=\"/varreduras\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M3 7V5a2 2 0 0 1 2-2h2\"/><path d=\"M17 3h2a2 2 0 0 1 2 2v2\"/><path d=\"M21 17v2a2 2 0 0 1-2 2h-2\"/><path d=\"M7 21H5a2 2 0 0 1-2-2v-2\"/><circle cx=\"12\" cy=\"12\" r=\"3\"/><path d=\"m16 16-1.9-1.9\"/></svg><span>Varreduras</span><span class=\"nav-contador\" title=\"Varreduras rodando agora\"><span class=\"pulso\" aria-hidden=\"true\"></span>1<span class=\"visualmente-oculto\"> rodando</span></span></a></li></ul></div><div class=\"nav-grupo\"><p class=\"nav-grupo-titulo\" id=\"nav-admin-m\">Administração</p><ul class=\"nav-grupo\" aria-labelledby=\"nav-admin-m\"><li><a class=\"nav-item\" href=\"/sistemas\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><rect x=\"2\" y=\"3\" width=\"20\" height=\"7\" rx=\"2\"/><rect x=\"2\" y=\"14\" width=\"20\" height=\"7\" rx=\"2\"/><path d=\"M6 6.5h.01\"/><path d=\"M6 17.5h.01\"/></svg><span>Sistemas</span></a></li><li><a class=\"nav-item\" href=\"/usuarios\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2\"/><circle cx=\"9\" cy=\"7\" r=\"4\"/><path d=\"M22 21v-2a4 4 0 0 0-3-3.87\"/><path d=\"M16 3.13a4 4 0 0 1 0 7.75\"/></svg><span>Usuários</span></a></li><li><a class=\"nav-item\" href=\"/auditoria\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8\"/><path d=\"M3 3v5h5\"/><path d=\"M12 7v5l4 2\"/></svg><span>Auditoria</span></a></li><li><a class=\"nav-item\" href=\"/atualizacoes\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8\"/><path d=\"M21 3v5h-5\"/><path d=\"M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16\"/><path d=\"M8 16H3v5\"/></svg><span>Atualizações</span></a></li><li><a class=\"nav-item\" href=\"/avisos\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M10.268 21a2 2 0 0 0 3.464 0\"/><path d=\"M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326\"/></svg><span>Avisos</span></a></li><li><a class=\"nav-item\" href=\"/chamados\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z\"/><path d=\"M13 5v2\"/><path d=\"M13 17v2\"/><path d=\"M13 11v2\"/></svg><span>Chamados</span></a></li><li><a class=\"nav-item\" href=\"/integracoes\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"m4 17 6-6-6-6\"/><path d=\"M12 19h8\"/></svg><span>Integrações</span></a></li><li><a class=\"nav-item\" href=\"/endereco\" aria-current=\"page\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20\"/><path d=\"M2 12h20\"/></svg><span>Endereço e HTTPS</span></a></li><li><a class=\"nav-item\" href=\"/backup\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><rect width=\"20\" height=\"5\" x=\"2\" y=\"3\" rx=\"1\"/><path d=\"M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8\"/><path d=\"M10 12h4\"/></svg><span>Backup</span></a></li><li><a class=\"nav-item\" href=\"/configuracoes\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M20 7h-9\"/><path d=\"M14 17H5\"/><circle cx=\"17\" cy=\"17\" r=\"3\"/><circle cx=\"7\" cy=\"7\" r=\"3\"/></svg><span>Configurações</span></a></li></ul></div></nav>\n      <div><div class=\"menu-movel-usuario\"><span class=\"avatar\" aria-hidden=\"true\">AM</span><span><span class=\"usuario-nome\">Ana Maria de Souza</span><span class=\"usuario-papel\">Administrador</span></span></div><div class=\"menu-movel-acoes\"><a href=\"/conta\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><rect x=\"3\" y=\"11\" width=\"18\" height=\"11\" rx=\"2\"/><path d=\"M7 11V7a5 5 0 0 1 10 0v4\"/></svg>Minha senha</a><form method=\"post\" action=\"/sair\"><input type=\"hidden\" name=\"csrf\" value=\"tok\"><button type=\"submit\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4\"/><path d=\"m16 17 5-5-5-5\"/><path d=\"M21 12H9\"/></svg>Sair</button></form></div></div>\n    </div></details>\n</header>\n<div class=\"faixa-versao\" role=\"region\" aria-label=\"Atualização disponível\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><circle cx=\"12\" cy=\"12\" r=\"3\"/><path d=\"M3 12h6\"/><path d=\"M15 12h6\"/></svg><span class=\"faixa-versao-msg\"><strong>Nova versão disponível (1.46.0):</strong> Versão &#60;nova&#62; &#38; melhor</span><a href=\"/atualizacoes\">Ver e atualizar</a></div>\n<main id=\"conteudo\" class=\"conteudo\" tabindex=\"-1\">\n<p>Corpo</p>\n</main>\n<footer class=\"rodape\">Sonda · versão 1.45.0 · <span class=\"mono\">abcdef1</span></footer>\n</div>\n</div>\n\n</body>\n</html>"
+  },
+  {
+   "u": "u-analista",
+   "ativo": "varreduras",
+   "caminho": "/varreduras?a=1&b=2",
+   "html": "<!DOCTYPE html><html lang=\"pt-BR\" class=\"tema-auto\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<meta name=\"color-scheme\" content=\"light dark\"><title>Tela &#60;x&#62; · Sonda</title><link rel=\"stylesheet\" href=\"/estilo.css?v=abcdef123456\"></head>\n<body>\n<a class=\"pular-link\" href=\"#conteudo\">Pular para o conteúdo</a>\n<div class=\"app\">\n<aside class=\"barra-lateral\" aria-label=\"Navegação\">\n  <a class=\"marca\" href=\"/\" aria-label=\"Sonda, ir para a visão geral\"><svg class=\"marca-simbolo\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><rect class=\"simbolo-fundo\" width=\"24\" height=\"24\" rx=\"6\"/><path class=\"simbolo-traco\" d=\"M12 4.2v8.4\"/><path class=\"simbolo-traco\" d=\"M12 6.6h2.4M12 9.4h1.4\"/><path class=\"simbolo-prumo\" d=\"M8.4 12.3h7.2a.5.5 0 0 1 .42.77l-3.6 5.7a.5.5 0 0 1-.84 0l-3.6-5.7a.5.5 0 0 1 .42-.77z\"/></svg><span><span class=\"marca-nome\">sonda</span><span class=\"marca-empresa\">Empresa &#38; Filhos &#60;Ltda&#62;</span></span></a>\n  <nav class=\"nav-principal\" aria-label=\"Principal\"><div class=\"nav-grupo\"><ul class=\"nav-grupo\"><li><a class=\"nav-item\" href=\"/\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><rect x=\"3\" y=\"3\" width=\"7\" height=\"9\" rx=\"1\"/><rect x=\"14\" y=\"3\" width=\"7\" height=\"5\" rx=\"1\"/><rect x=\"14\" y=\"12\" width=\"7\" height=\"9\" rx=\"1\"/><rect x=\"3\" y=\"16\" width=\"7\" height=\"5\" rx=\"1\"/></svg><span>Visão geral</span></a></li><li><a class=\"nav-item\" href=\"/varreduras\" aria-current=\"page\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M3 7V5a2 2 0 0 1 2-2h2\"/><path d=\"M17 3h2a2 2 0 0 1 2 2v2\"/><path d=\"M21 17v2a2 2 0 0 1-2 2h-2\"/><path d=\"M7 21H5a2 2 0 0 1-2-2v-2\"/><circle cx=\"12\" cy=\"12\" r=\"3\"/><path d=\"m16 16-1.9-1.9\"/></svg><span>Varreduras</span><span class=\"nav-contador\" title=\"Varreduras rodando agora\"><span class=\"pulso\" aria-hidden=\"true\"></span>1<span class=\"visualmente-oculto\"> rodando</span></span></a></li></ul></div></nav>\n  <div class=\"lateral-rodape\"><details class=\"menu-usuario\">\n    <summary aria-label=\"Menu de   bruno &#60;script&#62; \"><span class=\"avatar\" aria-hidden=\"true\">B&#60;</span><span><span class=\"usuario-nome\">  bruno &#60;script&#62; </span><span class=\"usuario-papel\">Analista</span></span><svg class=\"icone chevron icone--14\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"m18 15-6-6-6 6\"/></svg></summary>\n    <div class=\"menu-flutuante\"><a href=\"/conta\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><rect x=\"3\" y=\"11\" width=\"18\" height=\"11\" rx=\"2\"/><path d=\"M7 11V7a5 5 0 0 1 10 0v4\"/></svg>Minha senha</a><hr><form method=\"post\" action=\"/sair\"><input type=\"hidden\" name=\"csrf\" value=\"tok\"><button type=\"submit\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4\"/><path d=\"m16 17 5-5-5-5\"/><path d=\"M21 12H9\"/></svg>Sair</button></form></div>\n  </details></div>\n</aside>\n<div class=\"principal\">\n<header class=\"topo-movel\">\n  <a class=\"marca\" href=\"/\" aria-label=\"Sonda, ir para a visão geral\"><svg class=\"marca-simbolo\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><rect class=\"simbolo-fundo\" width=\"24\" height=\"24\" rx=\"6\"/><path class=\"simbolo-traco\" d=\"M12 4.2v8.4\"/><path class=\"simbolo-traco\" d=\"M12 6.6h2.4M12 9.4h1.4\"/><path class=\"simbolo-prumo\" d=\"M8.4 12.3h7.2a.5.5 0 0 1 .42.77l-3.6 5.7a.5.5 0 0 1-.84 0l-3.6-5.7a.5.5 0 0 1 .42-.77z\"/></svg><span><span class=\"marca-nome\">sonda</span></span></a>\n  <details class=\"menu-movel\"><summary><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M4 6h16\"/><path d=\"M4 12h16\"/><path d=\"M4 18h16\"/></svg><span class=\"abrir\">Menu</span><span class=\"fechar\">Fechar</span></summary>\n    <div class=\"menu-movel-painel\"><nav class=\"nav-principal\" aria-label=\"Principal (celular)\"><div class=\"nav-grupo\"><ul class=\"nav-grupo\"><li><a class=\"nav-item\" href=\"/\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><rect x=\"3\" y=\"3\" width=\"7\" height=\"9\" rx=\"1\"/><rect x=\"14\" y=\"3\" width=\"7\" height=\"5\" rx=\"1\"/><rect x=\"14\" y=\"12\" width=\"7\" height=\"9\" rx=\"1\"/><rect x=\"3\" y=\"16\" width=\"7\" height=\"5\" rx=\"1\"/></svg><span>Visão geral</span></a></li><li><a class=\"nav-item\" href=\"/varreduras\" aria-current=\"page\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M3 7V5a2 2 0 0 1 2-2h2\"/><path d=\"M17 3h2a2 2 0 0 1 2 2v2\"/><path d=\"M21 17v2a2 2 0 0 1-2 2h-2\"/><path d=\"M7 21H5a2 2 0 0 1-2-2v-2\"/><circle cx=\"12\" cy=\"12\" r=\"3\"/><path d=\"m16 16-1.9-1.9\"/></svg><span>Varreduras</span><span class=\"nav-contador\" title=\"Varreduras rodando agora\"><span class=\"pulso\" aria-hidden=\"true\"></span>1<span class=\"visualmente-oculto\"> rodando</span></span></a></li></ul></div></nav>\n      <div><div class=\"menu-movel-usuario\"><span class=\"avatar\" aria-hidden=\"true\">B&#60;</span><span><span class=\"usuario-nome\">  bruno &#60;script&#62; </span><span class=\"usuario-papel\">Analista</span></span></div><div class=\"menu-movel-acoes\"><a href=\"/conta\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><rect x=\"3\" y=\"11\" width=\"18\" height=\"11\" rx=\"2\"/><path d=\"M7 11V7a5 5 0 0 1 10 0v4\"/></svg>Minha senha</a><form method=\"post\" action=\"/sair\"><input type=\"hidden\" name=\"csrf\" value=\"tok\"><button type=\"submit\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4\"/><path d=\"m16 17 5-5-5-5\"/><path d=\"M21 12H9\"/></svg>Sair</button></form></div></div>\n    </div></details>\n</header>\n\n<main id=\"conteudo\" class=\"conteudo\" tabindex=\"-1\">\n<p>Corpo</p>\n</main>\n<footer class=\"rodape\">Sonda · versão 1.45.0 · <span class=\"mono\">abcdef1</span></footer>\n</div>\n</div>\n<div class=\"novidades-fundo\">\n<div class=\"novidades\" role=\"dialog\" aria-modal=\"true\" aria-labelledby=\"novidades-titulo\">\n  <p class=\"novidades-rotulo\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><circle cx=\"12\" cy=\"12\" r=\"3\"/><path d=\"M3 12h6\"/><path d=\"M15 12h6\"/></svg><span>Sonda atualizada para a versão 1.45.0 · <span class=\"mono\">abcdef1</span> · 30/11/2026</span></p>\n  <h2 class=\"novidades-titulo\" id=\"novidades-titulo\">O que mudou</h2>\n  <div class=\"novidades-corpo\"><section class=\"novidades-item\"><h3>Planilha &#60;de&#62; falhas</h3><ul><li>item 1</li><li>item &#38; 2</li></ul></section><section class=\"novidades-item\"><h3>Sem itens</h3></section></div>\n  <form class=\"novidades-acoes\" method=\"post\" action=\"/novidades/visto\"><input type=\"hidden\" name=\"csrf\" value=\"tok\"><input type=\"hidden\" name=\"volta\" value=\"/varreduras?a=1&#38;b=2\"><button class=\"botao botao--primario\" type=\"submit\" autofocus>Entendi</button></form>\n</div>\n</div>\n</body>\n</html>"
+  },
+  {
+   "u": "u-analista",
+   "ativo": "",
+   "refresh": 5,
+   "html": "<!DOCTYPE html><html lang=\"pt-BR\" class=\"tema-auto\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<meta name=\"color-scheme\" content=\"light dark\"><title>Tela &#60;x&#62; · Sonda</title><link rel=\"stylesheet\" href=\"/estilo.css?v=abcdef123456\"><meta http-equiv=\"refresh\" content=\"5\"></head>\n<body class=\"estatica\">\n<a class=\"pular-link\" href=\"#conteudo\">Pular para o conteúdo</a>\n<div class=\"app\">\n<aside class=\"barra-lateral\" aria-label=\"Navegação\">\n  <a class=\"marca\" href=\"/\" aria-label=\"Sonda, ir para a visão geral\"><svg class=\"marca-simbolo\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><rect class=\"simbolo-fundo\" width=\"24\" height=\"24\" rx=\"6\"/><path class=\"simbolo-traco\" d=\"M12 4.2v8.4\"/><path class=\"simbolo-traco\" d=\"M12 6.6h2.4M12 9.4h1.4\"/><path class=\"simbolo-prumo\" d=\"M8.4 12.3h7.2a.5.5 0 0 1 .42.77l-3.6 5.7a.5.5 0 0 1-.84 0l-3.6-5.7a.5.5 0 0 1 .42-.77z\"/></svg><span><span class=\"marca-nome\">sonda</span><span class=\"marca-empresa\">Empresa &#38; Filhos &#60;Ltda&#62;</span></span></a>\n  <nav class=\"nav-principal\" aria-label=\"Principal\"><div class=\"nav-grupo\"><ul class=\"nav-grupo\"><li><a class=\"nav-item\" href=\"/\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><rect x=\"3\" y=\"3\" width=\"7\" height=\"9\" rx=\"1\"/><rect x=\"14\" y=\"3\" width=\"7\" height=\"5\" rx=\"1\"/><rect x=\"14\" y=\"12\" width=\"7\" height=\"9\" rx=\"1\"/><rect x=\"3\" y=\"16\" width=\"7\" height=\"5\" rx=\"1\"/></svg><span>Visão geral</span></a></li><li><a class=\"nav-item\" href=\"/varreduras\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M3 7V5a2 2 0 0 1 2-2h2\"/><path d=\"M17 3h2a2 2 0 0 1 2 2v2\"/><path d=\"M21 17v2a2 2 0 0 1-2 2h-2\"/><path d=\"M7 21H5a2 2 0 0 1-2-2v-2\"/><circle cx=\"12\" cy=\"12\" r=\"3\"/><path d=\"m16 16-1.9-1.9\"/></svg><span>Varreduras</span><span class=\"nav-contador\" title=\"Varreduras rodando agora\"><span class=\"pulso\" aria-hidden=\"true\"></span>1<span class=\"visualmente-oculto\"> rodando</span></span></a></li></ul></div></nav>\n  <div class=\"lateral-rodape\"><details class=\"menu-usuario\">\n    <summary aria-label=\"Menu de   bruno &#60;script&#62; \"><span class=\"avatar\" aria-hidden=\"true\">B&#60;</span><span><span class=\"usuario-nome\">  bruno &#60;script&#62; </span><span class=\"usuario-papel\">Analista</span></span><svg class=\"icone chevron icone--14\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"m18 15-6-6-6 6\"/></svg></summary>\n    <div class=\"menu-flutuante\"><a href=\"/conta\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><rect x=\"3\" y=\"11\" width=\"18\" height=\"11\" rx=\"2\"/><path d=\"M7 11V7a5 5 0 0 1 10 0v4\"/></svg>Minha senha</a><hr><form method=\"post\" action=\"/sair\"><input type=\"hidden\" name=\"csrf\" value=\"tok\"><button type=\"submit\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4\"/><path d=\"m16 17 5-5-5-5\"/><path d=\"M21 12H9\"/></svg>Sair</button></form></div>\n  </details></div>\n</aside>\n<div class=\"principal\">\n<header class=\"topo-movel\">\n  <a class=\"marca\" href=\"/\" aria-label=\"Sonda, ir para a visão geral\"><svg class=\"marca-simbolo\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><rect class=\"simbolo-fundo\" width=\"24\" height=\"24\" rx=\"6\"/><path class=\"simbolo-traco\" d=\"M12 4.2v8.4\"/><path class=\"simbolo-traco\" d=\"M12 6.6h2.4M12 9.4h1.4\"/><path class=\"simbolo-prumo\" d=\"M8.4 12.3h7.2a.5.5 0 0 1 .42.77l-3.6 5.7a.5.5 0 0 1-.84 0l-3.6-5.7a.5.5 0 0 1 .42-.77z\"/></svg><span><span class=\"marca-nome\">sonda</span></span></a>\n  <details class=\"menu-movel\"><summary><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M4 6h16\"/><path d=\"M4 12h16\"/><path d=\"M4 18h16\"/></svg><span class=\"abrir\">Menu</span><span class=\"fechar\">Fechar</span></summary>\n    <div class=\"menu-movel-painel\"><nav class=\"nav-principal\" aria-label=\"Principal (celular)\"><div class=\"nav-grupo\"><ul class=\"nav-grupo\"><li><a class=\"nav-item\" href=\"/\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><rect x=\"3\" y=\"3\" width=\"7\" height=\"9\" rx=\"1\"/><rect x=\"14\" y=\"3\" width=\"7\" height=\"5\" rx=\"1\"/><rect x=\"14\" y=\"12\" width=\"7\" height=\"9\" rx=\"1\"/><rect x=\"3\" y=\"16\" width=\"7\" height=\"5\" rx=\"1\"/></svg><span>Visão geral</span></a></li><li><a class=\"nav-item\" href=\"/varreduras\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M3 7V5a2 2 0 0 1 2-2h2\"/><path d=\"M17 3h2a2 2 0 0 1 2 2v2\"/><path d=\"M21 17v2a2 2 0 0 1-2 2h-2\"/><path d=\"M7 21H5a2 2 0 0 1-2-2v-2\"/><circle cx=\"12\" cy=\"12\" r=\"3\"/><path d=\"m16 16-1.9-1.9\"/></svg><span>Varreduras</span><span class=\"nav-contador\" title=\"Varreduras rodando agora\"><span class=\"pulso\" aria-hidden=\"true\"></span>1<span class=\"visualmente-oculto\"> rodando</span></span></a></li></ul></div></nav>\n      <div><div class=\"menu-movel-usuario\"><span class=\"avatar\" aria-hidden=\"true\">B&#60;</span><span><span class=\"usuario-nome\">  bruno &#60;script&#62; </span><span class=\"usuario-papel\">Analista</span></span></div><div class=\"menu-movel-acoes\"><a href=\"/conta\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><rect x=\"3\" y=\"11\" width=\"18\" height=\"11\" rx=\"2\"/><path d=\"M7 11V7a5 5 0 0 1 10 0v4\"/></svg>Minha senha</a><form method=\"post\" action=\"/sair\"><input type=\"hidden\" name=\"csrf\" value=\"tok\"><button type=\"submit\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4\"/><path d=\"m16 17 5-5-5-5\"/><path d=\"M21 12H9\"/></svg>Sair</button></form></div></div>\n    </div></details>\n</header>\n\n<main id=\"conteudo\" class=\"conteudo\" tabindex=\"-1\">\n<p>Corpo</p>\n</main>\n<footer class=\"rodape\">Sonda · versão 1.45.0 · <span class=\"mono\">abcdef1</span></footer>\n</div>\n</div>\n\n</body>\n</html>"
+  },
+  {
+   "u": "u-admin",
+   "ativo": "avisos",
+   "refresh": "0;url=/x",
+   "html": "<!DOCTYPE html><html lang=\"pt-BR\" class=\"tema-auto\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<meta name=\"color-scheme\" content=\"light dark\"><title>Tela &#60;x&#62; · Sonda</title><link rel=\"stylesheet\" href=\"/estilo.css?v=abcdef123456\"><meta http-equiv=\"refresh\" content=\"0;url=/x\"></head>\n<body class=\"estatica\">\n<a class=\"pular-link\" href=\"#conteudo\">Pular para o conteúdo</a>\n<div class=\"app\">\n<aside class=\"barra-lateral\" aria-label=\"Navegação\">\n  <a class=\"marca\" href=\"/\" aria-label=\"Sonda, ir para a visão geral\"><svg class=\"marca-simbolo\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><rect class=\"simbolo-fundo\" width=\"24\" height=\"24\" rx=\"6\"/><path class=\"simbolo-traco\" d=\"M12 4.2v8.4\"/><path class=\"simbolo-traco\" d=\"M12 6.6h2.4M12 9.4h1.4\"/><path class=\"simbolo-prumo\" d=\"M8.4 12.3h7.2a.5.5 0 0 1 .42.77l-3.6 5.7a.5.5 0 0 1-.84 0l-3.6-5.7a.5.5 0 0 1 .42-.77z\"/></svg><span><span class=\"marca-nome\">sonda</span><span class=\"marca-empresa\">Empresa &#38; Filhos &#60;Ltda&#62;</span></span></a>\n  <nav class=\"nav-principal\" aria-label=\"Principal\"><div class=\"nav-grupo\"><ul class=\"nav-grupo\"><li><a class=\"nav-item\" href=\"/\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><rect x=\"3\" y=\"3\" width=\"7\" height=\"9\" rx=\"1\"/><rect x=\"14\" y=\"3\" width=\"7\" height=\"5\" rx=\"1\"/><rect x=\"14\" y=\"12\" width=\"7\" height=\"9\" rx=\"1\"/><rect x=\"3\" y=\"16\" width=\"7\" height=\"5\" rx=\"1\"/></svg><span>Visão geral</span></a></li><li><a class=\"nav-item\" href=\"/varreduras\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M3 7V5a2 2 0 0 1 2-2h2\"/><path d=\"M17 3h2a2 2 0 0 1 2 2v2\"/><path d=\"M21 17v2a2 2 0 0 1-2 2h-2\"/><path d=\"M7 21H5a2 2 0 0 1-2-2v-2\"/><circle cx=\"12\" cy=\"12\" r=\"3\"/><path d=\"m16 16-1.9-1.9\"/></svg><span>Varreduras</span><span class=\"nav-contador\" title=\"Varreduras rodando agora\"><span class=\"pulso\" aria-hidden=\"true\"></span>1<span class=\"visualmente-oculto\"> rodando</span></span></a></li></ul></div><div class=\"nav-grupo\"><p class=\"nav-grupo-titulo\" id=\"nav-admin\">Administração</p><ul class=\"nav-grupo\" aria-labelledby=\"nav-admin\"><li><a class=\"nav-item\" href=\"/sistemas\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><rect x=\"2\" y=\"3\" width=\"20\" height=\"7\" rx=\"2\"/><rect x=\"2\" y=\"14\" width=\"20\" height=\"7\" rx=\"2\"/><path d=\"M6 6.5h.01\"/><path d=\"M6 17.5h.01\"/></svg><span>Sistemas</span></a></li><li><a class=\"nav-item\" href=\"/usuarios\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2\"/><circle cx=\"9\" cy=\"7\" r=\"4\"/><path d=\"M22 21v-2a4 4 0 0 0-3-3.87\"/><path d=\"M16 3.13a4 4 0 0 1 0 7.75\"/></svg><span>Usuários</span></a></li><li><a class=\"nav-item\" href=\"/auditoria\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8\"/><path d=\"M3 3v5h5\"/><path d=\"M12 7v5l4 2\"/></svg><span>Auditoria</span></a></li><li><a class=\"nav-item\" href=\"/atualizacoes\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8\"/><path d=\"M21 3v5h-5\"/><path d=\"M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16\"/><path d=\"M8 16H3v5\"/></svg><span>Atualizações</span></a></li><li><a class=\"nav-item\" href=\"/avisos\" aria-current=\"page\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M10.268 21a2 2 0 0 0 3.464 0\"/><path d=\"M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326\"/></svg><span>Avisos</span></a></li><li><a class=\"nav-item\" href=\"/chamados\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z\"/><path d=\"M13 5v2\"/><path d=\"M13 17v2\"/><path d=\"M13 11v2\"/></svg><span>Chamados</span></a></li><li><a class=\"nav-item\" href=\"/integracoes\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"m4 17 6-6-6-6\"/><path d=\"M12 19h8\"/></svg><span>Integrações</span></a></li><li><a class=\"nav-item\" href=\"/endereco\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20\"/><path d=\"M2 12h20\"/></svg><span>Endereço e HTTPS</span></a></li><li><a class=\"nav-item\" href=\"/backup\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><rect width=\"20\" height=\"5\" x=\"2\" y=\"3\" rx=\"1\"/><path d=\"M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8\"/><path d=\"M10 12h4\"/></svg><span>Backup</span></a></li><li><a class=\"nav-item\" href=\"/configuracoes\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M20 7h-9\"/><path d=\"M14 17H5\"/><circle cx=\"17\" cy=\"17\" r=\"3\"/><circle cx=\"7\" cy=\"7\" r=\"3\"/></svg><span>Configurações</span></a></li></ul></div></nav>\n  <div class=\"lateral-rodape\"><details class=\"menu-usuario\">\n    <summary aria-label=\"Menu de Ana Maria de Souza\"><span class=\"avatar\" aria-hidden=\"true\">AM</span><span><span class=\"usuario-nome\">Ana Maria de Souza</span><span class=\"usuario-papel\">Administrador</span></span><svg class=\"icone chevron icone--14\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"m18 15-6-6-6 6\"/></svg></summary>\n    <div class=\"menu-flutuante\"><a href=\"/conta\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><rect x=\"3\" y=\"11\" width=\"18\" height=\"11\" rx=\"2\"/><path d=\"M7 11V7a5 5 0 0 1 10 0v4\"/></svg>Minha senha</a><hr><form method=\"post\" action=\"/sair\"><input type=\"hidden\" name=\"csrf\" value=\"tok\"><button type=\"submit\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4\"/><path d=\"m16 17 5-5-5-5\"/><path d=\"M21 12H9\"/></svg>Sair</button></form></div>\n  </details></div>\n</aside>\n<div class=\"principal\">\n<header class=\"topo-movel\">\n  <a class=\"marca\" href=\"/\" aria-label=\"Sonda, ir para a visão geral\"><svg class=\"marca-simbolo\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><rect class=\"simbolo-fundo\" width=\"24\" height=\"24\" rx=\"6\"/><path class=\"simbolo-traco\" d=\"M12 4.2v8.4\"/><path class=\"simbolo-traco\" d=\"M12 6.6h2.4M12 9.4h1.4\"/><path class=\"simbolo-prumo\" d=\"M8.4 12.3h7.2a.5.5 0 0 1 .42.77l-3.6 5.7a.5.5 0 0 1-.84 0l-3.6-5.7a.5.5 0 0 1 .42-.77z\"/></svg><span><span class=\"marca-nome\">sonda</span></span></a>\n  <details class=\"menu-movel\"><summary><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M4 6h16\"/><path d=\"M4 12h16\"/><path d=\"M4 18h16\"/></svg><span class=\"abrir\">Menu</span><span class=\"fechar\">Fechar</span></summary>\n    <div class=\"menu-movel-painel\"><nav class=\"nav-principal\" aria-label=\"Principal (celular)\"><div class=\"nav-grupo\"><ul class=\"nav-grupo\"><li><a class=\"nav-item\" href=\"/\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><rect x=\"3\" y=\"3\" width=\"7\" height=\"9\" rx=\"1\"/><rect x=\"14\" y=\"3\" width=\"7\" height=\"5\" rx=\"1\"/><rect x=\"14\" y=\"12\" width=\"7\" height=\"9\" rx=\"1\"/><rect x=\"3\" y=\"16\" width=\"7\" height=\"5\" rx=\"1\"/></svg><span>Visão geral</span></a></li><li><a class=\"nav-item\" href=\"/varreduras\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M3 7V5a2 2 0 0 1 2-2h2\"/><path d=\"M17 3h2a2 2 0 0 1 2 2v2\"/><path d=\"M21 17v2a2 2 0 0 1-2 2h-2\"/><path d=\"M7 21H5a2 2 0 0 1-2-2v-2\"/><circle cx=\"12\" cy=\"12\" r=\"3\"/><path d=\"m16 16-1.9-1.9\"/></svg><span>Varreduras</span><span class=\"nav-contador\" title=\"Varreduras rodando agora\"><span class=\"pulso\" aria-hidden=\"true\"></span>1<span class=\"visualmente-oculto\"> rodando</span></span></a></li></ul></div><div class=\"nav-grupo\"><p class=\"nav-grupo-titulo\" id=\"nav-admin-m\">Administração</p><ul class=\"nav-grupo\" aria-labelledby=\"nav-admin-m\"><li><a class=\"nav-item\" href=\"/sistemas\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><rect x=\"2\" y=\"3\" width=\"20\" height=\"7\" rx=\"2\"/><rect x=\"2\" y=\"14\" width=\"20\" height=\"7\" rx=\"2\"/><path d=\"M6 6.5h.01\"/><path d=\"M6 17.5h.01\"/></svg><span>Sistemas</span></a></li><li><a class=\"nav-item\" href=\"/usuarios\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2\"/><circle cx=\"9\" cy=\"7\" r=\"4\"/><path d=\"M22 21v-2a4 4 0 0 0-3-3.87\"/><path d=\"M16 3.13a4 4 0 0 1 0 7.75\"/></svg><span>Usuários</span></a></li><li><a class=\"nav-item\" href=\"/auditoria\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8\"/><path d=\"M3 3v5h5\"/><path d=\"M12 7v5l4 2\"/></svg><span>Auditoria</span></a></li><li><a class=\"nav-item\" href=\"/atualizacoes\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8\"/><path d=\"M21 3v5h-5\"/><path d=\"M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16\"/><path d=\"M8 16H3v5\"/></svg><span>Atualizações</span></a></li><li><a class=\"nav-item\" href=\"/avisos\" aria-current=\"page\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M10.268 21a2 2 0 0 0 3.464 0\"/><path d=\"M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326\"/></svg><span>Avisos</span></a></li><li><a class=\"nav-item\" href=\"/chamados\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z\"/><path d=\"M13 5v2\"/><path d=\"M13 17v2\"/><path d=\"M13 11v2\"/></svg><span>Chamados</span></a></li><li><a class=\"nav-item\" href=\"/integracoes\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"m4 17 6-6-6-6\"/><path d=\"M12 19h8\"/></svg><span>Integrações</span></a></li><li><a class=\"nav-item\" href=\"/endereco\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20\"/><path d=\"M2 12h20\"/></svg><span>Endereço e HTTPS</span></a></li><li><a class=\"nav-item\" href=\"/backup\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><rect width=\"20\" height=\"5\" x=\"2\" y=\"3\" rx=\"1\"/><path d=\"M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8\"/><path d=\"M10 12h4\"/></svg><span>Backup</span></a></li><li><a class=\"nav-item\" href=\"/configuracoes\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M20 7h-9\"/><path d=\"M14 17H5\"/><circle cx=\"17\" cy=\"17\" r=\"3\"/><circle cx=\"7\" cy=\"7\" r=\"3\"/></svg><span>Configurações</span></a></li></ul></div></nav>\n      <div><div class=\"menu-movel-usuario\"><span class=\"avatar\" aria-hidden=\"true\">AM</span><span><span class=\"usuario-nome\">Ana Maria de Souza</span><span class=\"usuario-papel\">Administrador</span></span></div><div class=\"menu-movel-acoes\"><a href=\"/conta\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><rect x=\"3\" y=\"11\" width=\"18\" height=\"11\" rx=\"2\"/><path d=\"M7 11V7a5 5 0 0 1 10 0v4\"/></svg>Minha senha</a><form method=\"post\" action=\"/sair\"><input type=\"hidden\" name=\"csrf\" value=\"tok\"><button type=\"submit\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4\"/><path d=\"m16 17 5-5-5-5\"/><path d=\"M21 12H9\"/></svg>Sair</button></form></div></div>\n    </div></details>\n</header>\n<div class=\"faixa-versao\" role=\"region\" aria-label=\"Atualização disponível\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><circle cx=\"12\" cy=\"12\" r=\"3\"/><path d=\"M3 12h6\"/><path d=\"M15 12h6\"/></svg><span class=\"faixa-versao-msg\"><strong>Nova versão disponível (1.46.0):</strong> Versão &#60;nova&#62; &#38; melhor</span><a href=\"/atualizacoes\">Ver e atualizar</a></div>\n<main id=\"conteudo\" class=\"conteudo\" tabindex=\"-1\">\n<p>Corpo</p>\n</main>\n<footer class=\"rodape\">Sonda · versão 1.45.0 · <span class=\"mono\">abcdef1</span></footer>\n</div>\n</div>\n\n</body>\n</html>"
+  },
+  {
+   "u": "u-troca",
+   "ativo": "",
+   "html": "<!DOCTYPE html><html lang=\"pt-BR\" class=\"tema-auto\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<meta name=\"color-scheme\" content=\"light dark\"><title>Tela &#60;x&#62; · Sonda</title><link rel=\"stylesheet\" href=\"/estilo.css?v=abcdef123456\"></head>\n<body>\n<div class=\"acesso\">\n  <main class=\"acesso-centro\" id=\"conteudo\">\n    <span class=\"acesso-fio\" aria-hidden=\"true\"></span>\n    <p>Corpo</p>\n  </main>\n  <footer class=\"acesso-rodape\"><span>Empresa &#38; Filhos &#60;Ltda&#62;</span><span>Sonda · versão 1.45.0 · <span class=\"mono\">abcdef1</span></span></footer>\n</div>\n</body>\n</html>"
+  },
+  {
+   "u": "",
+   "ativo": "",
+   "html": "<!DOCTYPE html><html lang=\"pt-BR\" class=\"tema-auto\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<meta name=\"color-scheme\" content=\"light dark\"><title>Tela &#60;x&#62; · Sonda</title><link rel=\"stylesheet\" href=\"/estilo.css?v=abcdef123456\"></head>\n<body>\n<div class=\"acesso\">\n  <main class=\"acesso-centro\" id=\"conteudo\">\n    <span class=\"acesso-fio\" aria-hidden=\"true\"></span>\n    <p>Corpo</p>\n  </main>\n  <footer class=\"acesso-rodape\"><span>Empresa &#38; Filhos &#60;Ltda&#62;</span><span>Sonda · versão 1.45.0 · <span class=\"mono\">abcdef1</span></span></footer>\n</div>\n</body>\n</html>"
+  }
+ ],
+ "layoutSemNumero": "<!DOCTYPE html><html lang=\"pt-BR\" class=\"tema-auto\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<meta name=\"color-scheme\" content=\"light dark\"><title>T · Sonda</title><link rel=\"stylesheet\" href=\"/estilo.css?v=abcdef123456\"></head>\n<body>\n<a class=\"pular-link\" href=\"#conteudo\">Pular para o conteúdo</a>\n<div class=\"app\">\n<aside class=\"barra-lateral\" aria-label=\"Navegação\">\n  <a class=\"marca\" href=\"/\" aria-label=\"Sonda, ir para a visão geral\"><svg class=\"marca-simbolo\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><rect class=\"simbolo-fundo\" width=\"24\" height=\"24\" rx=\"6\"/><path class=\"simbolo-traco\" d=\"M12 4.2v8.4\"/><path class=\"simbolo-traco\" d=\"M12 6.6h2.4M12 9.4h1.4\"/><path class=\"simbolo-prumo\" d=\"M8.4 12.3h7.2a.5.5 0 0 1 .42.77l-3.6 5.7a.5.5 0 0 1-.84 0l-3.6-5.7a.5.5 0 0 1 .42-.77z\"/></svg><span><span class=\"marca-nome\">sonda</span><span class=\"marca-empresa\">Empresa &#38; Filhos &#60;Ltda&#62;</span></span></a>\n  <nav class=\"nav-principal\" aria-label=\"Principal\"><div class=\"nav-grupo\"><ul class=\"nav-grupo\"><li><a class=\"nav-item\" href=\"/\" aria-current=\"page\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><rect x=\"3\" y=\"3\" width=\"7\" height=\"9\" rx=\"1\"/><rect x=\"14\" y=\"3\" width=\"7\" height=\"5\" rx=\"1\"/><rect x=\"14\" y=\"12\" width=\"7\" height=\"9\" rx=\"1\"/><rect x=\"3\" y=\"16\" width=\"7\" height=\"5\" rx=\"1\"/></svg><span>Visão geral</span></a></li><li><a class=\"nav-item\" href=\"/varreduras\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M3 7V5a2 2 0 0 1 2-2h2\"/><path d=\"M17 3h2a2 2 0 0 1 2 2v2\"/><path d=\"M21 17v2a2 2 0 0 1-2 2h-2\"/><path d=\"M7 21H5a2 2 0 0 1-2-2v-2\"/><circle cx=\"12\" cy=\"12\" r=\"3\"/><path d=\"m16 16-1.9-1.9\"/></svg><span>Varreduras</span><span class=\"nav-contador\" title=\"Varreduras rodando agora\"><span class=\"pulso\" aria-hidden=\"true\"></span>1<span class=\"visualmente-oculto\"> rodando</span></span></a></li></ul></div><div class=\"nav-grupo\"><p class=\"nav-grupo-titulo\" id=\"nav-admin\">Administração</p><ul class=\"nav-grupo\" aria-labelledby=\"nav-admin\"><li><a class=\"nav-item\" href=\"/sistemas\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><rect x=\"2\" y=\"3\" width=\"20\" height=\"7\" rx=\"2\"/><rect x=\"2\" y=\"14\" width=\"20\" height=\"7\" rx=\"2\"/><path d=\"M6 6.5h.01\"/><path d=\"M6 17.5h.01\"/></svg><span>Sistemas</span></a></li><li><a class=\"nav-item\" href=\"/usuarios\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2\"/><circle cx=\"9\" cy=\"7\" r=\"4\"/><path d=\"M22 21v-2a4 4 0 0 0-3-3.87\"/><path d=\"M16 3.13a4 4 0 0 1 0 7.75\"/></svg><span>Usuários</span></a></li><li><a class=\"nav-item\" href=\"/auditoria\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8\"/><path d=\"M3 3v5h5\"/><path d=\"M12 7v5l4 2\"/></svg><span>Auditoria</span></a></li><li><a class=\"nav-item\" href=\"/atualizacoes\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8\"/><path d=\"M21 3v5h-5\"/><path d=\"M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16\"/><path d=\"M8 16H3v5\"/></svg><span>Atualizações</span></a></li><li><a class=\"nav-item\" href=\"/avisos\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M10.268 21a2 2 0 0 0 3.464 0\"/><path d=\"M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326\"/></svg><span>Avisos</span></a></li><li><a class=\"nav-item\" href=\"/chamados\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z\"/><path d=\"M13 5v2\"/><path d=\"M13 17v2\"/><path d=\"M13 11v2\"/></svg><span>Chamados</span></a></li><li><a class=\"nav-item\" href=\"/integracoes\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"m4 17 6-6-6-6\"/><path d=\"M12 19h8\"/></svg><span>Integrações</span></a></li><li><a class=\"nav-item\" href=\"/endereco\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20\"/><path d=\"M2 12h20\"/></svg><span>Endereço e HTTPS</span></a></li><li><a class=\"nav-item\" href=\"/backup\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><rect width=\"20\" height=\"5\" x=\"2\" y=\"3\" rx=\"1\"/><path d=\"M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8\"/><path d=\"M10 12h4\"/></svg><span>Backup</span></a></li><li><a class=\"nav-item\" href=\"/configuracoes\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M20 7h-9\"/><path d=\"M14 17H5\"/><circle cx=\"17\" cy=\"17\" r=\"3\"/><circle cx=\"7\" cy=\"7\" r=\"3\"/></svg><span>Configurações</span></a></li></ul></div></nav>\n  <div class=\"lateral-rodape\"><details class=\"menu-usuario\">\n    <summary aria-label=\"Menu de Ana Maria de Souza\"><span class=\"avatar\" aria-hidden=\"true\">AM</span><span><span class=\"usuario-nome\">Ana Maria de Souza</span><span class=\"usuario-papel\">Administrador</span></span><svg class=\"icone chevron icone--14\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"m18 15-6-6-6 6\"/></svg></summary>\n    <div class=\"menu-flutuante\"><a href=\"/conta\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><rect x=\"3\" y=\"11\" width=\"18\" height=\"11\" rx=\"2\"/><path d=\"M7 11V7a5 5 0 0 1 10 0v4\"/></svg>Minha senha</a><hr><form method=\"post\" action=\"/sair\"><input type=\"hidden\" name=\"csrf\" value=\"tok\"><button type=\"submit\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4\"/><path d=\"m16 17 5-5-5-5\"/><path d=\"M21 12H9\"/></svg>Sair</button></form></div>\n  </details></div>\n</aside>\n<div class=\"principal\">\n<header class=\"topo-movel\">\n  <a class=\"marca\" href=\"/\" aria-label=\"Sonda, ir para a visão geral\"><svg class=\"marca-simbolo\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><rect class=\"simbolo-fundo\" width=\"24\" height=\"24\" rx=\"6\"/><path class=\"simbolo-traco\" d=\"M12 4.2v8.4\"/><path class=\"simbolo-traco\" d=\"M12 6.6h2.4M12 9.4h1.4\"/><path class=\"simbolo-prumo\" d=\"M8.4 12.3h7.2a.5.5 0 0 1 .42.77l-3.6 5.7a.5.5 0 0 1-.84 0l-3.6-5.7a.5.5 0 0 1 .42-.77z\"/></svg><span><span class=\"marca-nome\">sonda</span></span></a>\n  <details class=\"menu-movel\"><summary><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M4 6h16\"/><path d=\"M4 12h16\"/><path d=\"M4 18h16\"/></svg><span class=\"abrir\">Menu</span><span class=\"fechar\">Fechar</span></summary>\n    <div class=\"menu-movel-painel\"><nav class=\"nav-principal\" aria-label=\"Principal (celular)\"><div class=\"nav-grupo\"><ul class=\"nav-grupo\"><li><a class=\"nav-item\" href=\"/\" aria-current=\"page\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><rect x=\"3\" y=\"3\" width=\"7\" height=\"9\" rx=\"1\"/><rect x=\"14\" y=\"3\" width=\"7\" height=\"5\" rx=\"1\"/><rect x=\"14\" y=\"12\" width=\"7\" height=\"9\" rx=\"1\"/><rect x=\"3\" y=\"16\" width=\"7\" height=\"5\" rx=\"1\"/></svg><span>Visão geral</span></a></li><li><a class=\"nav-item\" href=\"/varreduras\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M3 7V5a2 2 0 0 1 2-2h2\"/><path d=\"M17 3h2a2 2 0 0 1 2 2v2\"/><path d=\"M21 17v2a2 2 0 0 1-2 2h-2\"/><path d=\"M7 21H5a2 2 0 0 1-2-2v-2\"/><circle cx=\"12\" cy=\"12\" r=\"3\"/><path d=\"m16 16-1.9-1.9\"/></svg><span>Varreduras</span><span class=\"nav-contador\" title=\"Varreduras rodando agora\"><span class=\"pulso\" aria-hidden=\"true\"></span>1<span class=\"visualmente-oculto\"> rodando</span></span></a></li></ul></div><div class=\"nav-grupo\"><p class=\"nav-grupo-titulo\" id=\"nav-admin-m\">Administração</p><ul class=\"nav-grupo\" aria-labelledby=\"nav-admin-m\"><li><a class=\"nav-item\" href=\"/sistemas\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><rect x=\"2\" y=\"3\" width=\"20\" height=\"7\" rx=\"2\"/><rect x=\"2\" y=\"14\" width=\"20\" height=\"7\" rx=\"2\"/><path d=\"M6 6.5h.01\"/><path d=\"M6 17.5h.01\"/></svg><span>Sistemas</span></a></li><li><a class=\"nav-item\" href=\"/usuarios\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2\"/><circle cx=\"9\" cy=\"7\" r=\"4\"/><path d=\"M22 21v-2a4 4 0 0 0-3-3.87\"/><path d=\"M16 3.13a4 4 0 0 1 0 7.75\"/></svg><span>Usuários</span></a></li><li><a class=\"nav-item\" href=\"/auditoria\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8\"/><path d=\"M3 3v5h5\"/><path d=\"M12 7v5l4 2\"/></svg><span>Auditoria</span></a></li><li><a class=\"nav-item\" href=\"/atualizacoes\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8\"/><path d=\"M21 3v5h-5\"/><path d=\"M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16\"/><path d=\"M8 16H3v5\"/></svg><span>Atualizações</span></a></li><li><a class=\"nav-item\" href=\"/avisos\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M10.268 21a2 2 0 0 0 3.464 0\"/><path d=\"M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326\"/></svg><span>Avisos</span></a></li><li><a class=\"nav-item\" href=\"/chamados\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z\"/><path d=\"M13 5v2\"/><path d=\"M13 17v2\"/><path d=\"M13 11v2\"/></svg><span>Chamados</span></a></li><li><a class=\"nav-item\" href=\"/integracoes\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"m4 17 6-6-6-6\"/><path d=\"M12 19h8\"/></svg><span>Integrações</span></a></li><li><a class=\"nav-item\" href=\"/endereco\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20\"/><path d=\"M2 12h20\"/></svg><span>Endereço e HTTPS</span></a></li><li><a class=\"nav-item\" href=\"/backup\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><rect width=\"20\" height=\"5\" x=\"2\" y=\"3\" rx=\"1\"/><path d=\"M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8\"/><path d=\"M10 12h4\"/></svg><span>Backup</span></a></li><li><a class=\"nav-item\" href=\"/configuracoes\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M20 7h-9\"/><path d=\"M14 17H5\"/><circle cx=\"17\" cy=\"17\" r=\"3\"/><circle cx=\"7\" cy=\"7\" r=\"3\"/></svg><span>Configurações</span></a></li></ul></div></nav>\n      <div><div class=\"menu-movel-usuario\"><span class=\"avatar\" aria-hidden=\"true\">AM</span><span><span class=\"usuario-nome\">Ana Maria de Souza</span><span class=\"usuario-papel\">Administrador</span></span></div><div class=\"menu-movel-acoes\"><a href=\"/conta\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><rect x=\"3\" y=\"11\" width=\"18\" height=\"11\" rx=\"2\"/><path d=\"M7 11V7a5 5 0 0 1 10 0v4\"/></svg>Minha senha</a><form method=\"post\" action=\"/sair\"><input type=\"hidden\" name=\"csrf\" value=\"tok\"><button type=\"submit\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4\"/><path d=\"m16 17 5-5-5-5\"/><path d=\"M21 12H9\"/></svg>Sair</button></form></div></div>\n    </div></details>\n</header>\n<div class=\"faixa-versao\" role=\"region\" aria-label=\"Atualização disponível\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><circle cx=\"12\" cy=\"12\" r=\"3\"/><path d=\"M3 12h6\"/><path d=\"M15 12h6\"/></svg><span class=\"faixa-versao-msg\"><strong>Nova versão disponível:</strong> Sem número</span><a href=\"/atualizacoes\">Ver e atualizar</a></div>\n<main id=\"conteudo\" class=\"conteudo\" tabindex=\"-1\">\nc\n</main>\n<footer class=\"rodape\">Sonda · versão 1.45.0 · <span class=\"mono\">abcdef1</span></footer>\n</div>\n</div>\n\n</body>\n</html>",
+ "layoutSemNovidade": "<!DOCTYPE html><html lang=\"pt-BR\" class=\"tema-auto\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<meta name=\"color-scheme\" content=\"light dark\"><title>T · Sonda</title><link rel=\"stylesheet\" href=\"/estilo.css?v=abcdef123456\"></head>\n<body>\n<a class=\"pular-link\" href=\"#conteudo\">Pular para o conteúdo</a>\n<div class=\"app\">\n<aside class=\"barra-lateral\" aria-label=\"Navegação\">\n  <a class=\"marca\" href=\"/\" aria-label=\"Sonda, ir para a visão geral\"><svg class=\"marca-simbolo\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><rect class=\"simbolo-fundo\" width=\"24\" height=\"24\" rx=\"6\"/><path class=\"simbolo-traco\" d=\"M12 4.2v8.4\"/><path class=\"simbolo-traco\" d=\"M12 6.6h2.4M12 9.4h1.4\"/><path class=\"simbolo-prumo\" d=\"M8.4 12.3h7.2a.5.5 0 0 1 .42.77l-3.6 5.7a.5.5 0 0 1-.84 0l-3.6-5.7a.5.5 0 0 1 .42-.77z\"/></svg><span><span class=\"marca-nome\">sonda</span><span class=\"marca-empresa\">Empresa &#38; Filhos &#60;Ltda&#62;</span></span></a>\n  <nav class=\"nav-principal\" aria-label=\"Principal\"><div class=\"nav-grupo\"><ul class=\"nav-grupo\"><li><a class=\"nav-item\" href=\"/\" aria-current=\"page\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><rect x=\"3\" y=\"3\" width=\"7\" height=\"9\" rx=\"1\"/><rect x=\"14\" y=\"3\" width=\"7\" height=\"5\" rx=\"1\"/><rect x=\"14\" y=\"12\" width=\"7\" height=\"9\" rx=\"1\"/><rect x=\"3\" y=\"16\" width=\"7\" height=\"5\" rx=\"1\"/></svg><span>Visão geral</span></a></li><li><a class=\"nav-item\" href=\"/varreduras\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M3 7V5a2 2 0 0 1 2-2h2\"/><path d=\"M17 3h2a2 2 0 0 1 2 2v2\"/><path d=\"M21 17v2a2 2 0 0 1-2 2h-2\"/><path d=\"M7 21H5a2 2 0 0 1-2-2v-2\"/><circle cx=\"12\" cy=\"12\" r=\"3\"/><path d=\"m16 16-1.9-1.9\"/></svg><span>Varreduras</span><span class=\"nav-contador\" title=\"Varreduras rodando agora\"><span class=\"pulso\" aria-hidden=\"true\"></span>1<span class=\"visualmente-oculto\"> rodando</span></span></a></li></ul></div><div class=\"nav-grupo\"><p class=\"nav-grupo-titulo\" id=\"nav-admin\">Administração</p><ul class=\"nav-grupo\" aria-labelledby=\"nav-admin\"><li><a class=\"nav-item\" href=\"/sistemas\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><rect x=\"2\" y=\"3\" width=\"20\" height=\"7\" rx=\"2\"/><rect x=\"2\" y=\"14\" width=\"20\" height=\"7\" rx=\"2\"/><path d=\"M6 6.5h.01\"/><path d=\"M6 17.5h.01\"/></svg><span>Sistemas</span></a></li><li><a class=\"nav-item\" href=\"/usuarios\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2\"/><circle cx=\"9\" cy=\"7\" r=\"4\"/><path d=\"M22 21v-2a4 4 0 0 0-3-3.87\"/><path d=\"M16 3.13a4 4 0 0 1 0 7.75\"/></svg><span>Usuários</span></a></li><li><a class=\"nav-item\" href=\"/auditoria\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8\"/><path d=\"M3 3v5h5\"/><path d=\"M12 7v5l4 2\"/></svg><span>Auditoria</span></a></li><li><a class=\"nav-item\" href=\"/atualizacoes\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8\"/><path d=\"M21 3v5h-5\"/><path d=\"M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16\"/><path d=\"M8 16H3v5\"/></svg><span>Atualizações</span></a></li><li><a class=\"nav-item\" href=\"/avisos\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M10.268 21a2 2 0 0 0 3.464 0\"/><path d=\"M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326\"/></svg><span>Avisos</span></a></li><li><a class=\"nav-item\" href=\"/chamados\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z\"/><path d=\"M13 5v2\"/><path d=\"M13 17v2\"/><path d=\"M13 11v2\"/></svg><span>Chamados</span></a></li><li><a class=\"nav-item\" href=\"/integracoes\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"m4 17 6-6-6-6\"/><path d=\"M12 19h8\"/></svg><span>Integrações</span></a></li><li><a class=\"nav-item\" href=\"/endereco\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20\"/><path d=\"M2 12h20\"/></svg><span>Endereço e HTTPS</span></a></li><li><a class=\"nav-item\" href=\"/backup\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><rect width=\"20\" height=\"5\" x=\"2\" y=\"3\" rx=\"1\"/><path d=\"M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8\"/><path d=\"M10 12h4\"/></svg><span>Backup</span></a></li><li><a class=\"nav-item\" href=\"/configuracoes\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M20 7h-9\"/><path d=\"M14 17H5\"/><circle cx=\"17\" cy=\"17\" r=\"3\"/><circle cx=\"7\" cy=\"7\" r=\"3\"/></svg><span>Configurações</span></a></li></ul></div></nav>\n  <div class=\"lateral-rodape\"><details class=\"menu-usuario\">\n    <summary aria-label=\"Menu de Ana Maria de Souza\"><span class=\"avatar\" aria-hidden=\"true\">AM</span><span><span class=\"usuario-nome\">Ana Maria de Souza</span><span class=\"usuario-papel\">Administrador</span></span><svg class=\"icone chevron icone--14\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"m18 15-6-6-6 6\"/></svg></summary>\n    <div class=\"menu-flutuante\"><a href=\"/conta\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><rect x=\"3\" y=\"11\" width=\"18\" height=\"11\" rx=\"2\"/><path d=\"M7 11V7a5 5 0 0 1 10 0v4\"/></svg>Minha senha</a><hr><form method=\"post\" action=\"/sair\"><input type=\"hidden\" name=\"csrf\" value=\"tok\"><button type=\"submit\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4\"/><path d=\"m16 17 5-5-5-5\"/><path d=\"M21 12H9\"/></svg>Sair</button></form></div>\n  </details></div>\n</aside>\n<div class=\"principal\">\n<header class=\"topo-movel\">\n  <a class=\"marca\" href=\"/\" aria-label=\"Sonda, ir para a visão geral\"><svg class=\"marca-simbolo\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><rect class=\"simbolo-fundo\" width=\"24\" height=\"24\" rx=\"6\"/><path class=\"simbolo-traco\" d=\"M12 4.2v8.4\"/><path class=\"simbolo-traco\" d=\"M12 6.6h2.4M12 9.4h1.4\"/><path class=\"simbolo-prumo\" d=\"M8.4 12.3h7.2a.5.5 0 0 1 .42.77l-3.6 5.7a.5.5 0 0 1-.84 0l-3.6-5.7a.5.5 0 0 1 .42-.77z\"/></svg><span><span class=\"marca-nome\">sonda</span></span></a>\n  <details class=\"menu-movel\"><summary><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M4 6h16\"/><path d=\"M4 12h16\"/><path d=\"M4 18h16\"/></svg><span class=\"abrir\">Menu</span><span class=\"fechar\">Fechar</span></summary>\n    <div class=\"menu-movel-painel\"><nav class=\"nav-principal\" aria-label=\"Principal (celular)\"><div class=\"nav-grupo\"><ul class=\"nav-grupo\"><li><a class=\"nav-item\" href=\"/\" aria-current=\"page\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><rect x=\"3\" y=\"3\" width=\"7\" height=\"9\" rx=\"1\"/><rect x=\"14\" y=\"3\" width=\"7\" height=\"5\" rx=\"1\"/><rect x=\"14\" y=\"12\" width=\"7\" height=\"9\" rx=\"1\"/><rect x=\"3\" y=\"16\" width=\"7\" height=\"5\" rx=\"1\"/></svg><span>Visão geral</span></a></li><li><a class=\"nav-item\" href=\"/varreduras\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M3 7V5a2 2 0 0 1 2-2h2\"/><path d=\"M17 3h2a2 2 0 0 1 2 2v2\"/><path d=\"M21 17v2a2 2 0 0 1-2 2h-2\"/><path d=\"M7 21H5a2 2 0 0 1-2-2v-2\"/><circle cx=\"12\" cy=\"12\" r=\"3\"/><path d=\"m16 16-1.9-1.9\"/></svg><span>Varreduras</span><span class=\"nav-contador\" title=\"Varreduras rodando agora\"><span class=\"pulso\" aria-hidden=\"true\"></span>1<span class=\"visualmente-oculto\"> rodando</span></span></a></li></ul></div><div class=\"nav-grupo\"><p class=\"nav-grupo-titulo\" id=\"nav-admin-m\">Administração</p><ul class=\"nav-grupo\" aria-labelledby=\"nav-admin-m\"><li><a class=\"nav-item\" href=\"/sistemas\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><rect x=\"2\" y=\"3\" width=\"20\" height=\"7\" rx=\"2\"/><rect x=\"2\" y=\"14\" width=\"20\" height=\"7\" rx=\"2\"/><path d=\"M6 6.5h.01\"/><path d=\"M6 17.5h.01\"/></svg><span>Sistemas</span></a></li><li><a class=\"nav-item\" href=\"/usuarios\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2\"/><circle cx=\"9\" cy=\"7\" r=\"4\"/><path d=\"M22 21v-2a4 4 0 0 0-3-3.87\"/><path d=\"M16 3.13a4 4 0 0 1 0 7.75\"/></svg><span>Usuários</span></a></li><li><a class=\"nav-item\" href=\"/auditoria\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8\"/><path d=\"M3 3v5h5\"/><path d=\"M12 7v5l4 2\"/></svg><span>Auditoria</span></a></li><li><a class=\"nav-item\" href=\"/atualizacoes\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8\"/><path d=\"M21 3v5h-5\"/><path d=\"M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16\"/><path d=\"M8 16H3v5\"/></svg><span>Atualizações</span></a></li><li><a class=\"nav-item\" href=\"/avisos\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M10.268 21a2 2 0 0 0 3.464 0\"/><path d=\"M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326\"/></svg><span>Avisos</span></a></li><li><a class=\"nav-item\" href=\"/chamados\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z\"/><path d=\"M13 5v2\"/><path d=\"M13 17v2\"/><path d=\"M13 11v2\"/></svg><span>Chamados</span></a></li><li><a class=\"nav-item\" href=\"/integracoes\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"m4 17 6-6-6-6\"/><path d=\"M12 19h8\"/></svg><span>Integrações</span></a></li><li><a class=\"nav-item\" href=\"/endereco\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20\"/><path d=\"M2 12h20\"/></svg><span>Endereço e HTTPS</span></a></li><li><a class=\"nav-item\" href=\"/backup\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><rect width=\"20\" height=\"5\" x=\"2\" y=\"3\" rx=\"1\"/><path d=\"M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8\"/><path d=\"M10 12h4\"/></svg><span>Backup</span></a></li><li><a class=\"nav-item\" href=\"/configuracoes\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M20 7h-9\"/><path d=\"M14 17H5\"/><circle cx=\"17\" cy=\"17\" r=\"3\"/><circle cx=\"7\" cy=\"7\" r=\"3\"/></svg><span>Configurações</span></a></li></ul></div></nav>\n      <div><div class=\"menu-movel-usuario\"><span class=\"avatar\" aria-hidden=\"true\">AM</span><span><span class=\"usuario-nome\">Ana Maria de Souza</span><span class=\"usuario-papel\">Administrador</span></span></div><div class=\"menu-movel-acoes\"><a href=\"/conta\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><rect x=\"3\" y=\"11\" width=\"18\" height=\"11\" rx=\"2\"/><path d=\"M7 11V7a5 5 0 0 1 10 0v4\"/></svg>Minha senha</a><form method=\"post\" action=\"/sair\"><input type=\"hidden\" name=\"csrf\" value=\"tok\"><button type=\"submit\"><svg class=\"icone\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4\"/><path d=\"m16 17 5-5-5-5\"/><path d=\"M21 12H9\"/></svg>Sair</button></form></div></div>\n    </div></details>\n</header>\n\n<main id=\"conteudo\" class=\"conteudo\" tabindex=\"-1\">\nc\n</main>\n<footer class=\"rodape\">Sonda · versão 1.45.0 · <span class=\"mono\">abcdef1</span></footer>\n</div>\n</div>\n\n</body>\n</html>"
+}

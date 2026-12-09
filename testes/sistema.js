@@ -151,8 +151,10 @@ const apiJira = http.createServer(async (req, res) => {
 await new Promise(r => apiJira.listen(0, '127.0.0.1', r));
 
 let saida = '';
+// SONDA_EXECUTAVEL: roda o teste contra a versão em Go (caminho do executável) em vez do iniciar.js.
+const EXE = process.env.SONDA_EXECUTAVEL;
 const subir = () => {
-  const p = spawn(process.execPath, [join(APP, 'iniciar.js'), '--dados', dados], {
+  const p = spawn(EXE || process.execPath, EXE ? ['--dados', dados] : [join(APP, 'iniciar.js'), '--dados', dados], {
     stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, SONDA_API_GITHUB: `http://127.0.0.1:${github.address().port}`, SONDA_API_TELEGRAM: `http://127.0.0.1:${apiTelegram.address().port}`, SONDA_AGENDA_INTERVALO: '500', SONDA_CHAMADOS_LIVRE: '1', SONDA_CERT_HORA: '0', SONDA_CRTSH_URL: `http://127.0.0.1:${crtsh.address().port}/`, SONDA_SSO_HTTP: '1', TZ: 'UTC',
       SONDA_OSV_URL: urlFontes + '/osv', SONDA_NVD_URL: urlFontes + '/nvd', SONDA_EOL_URL: urlFontes + '/eol/', SONDA_NVD_PAUSA: '0', SONDA_BASE_ESPERA: '1000000000' },
   });

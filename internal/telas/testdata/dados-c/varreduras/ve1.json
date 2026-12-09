@@ -1,0 +1,12 @@
+{
+ "id": "ve1",
+ "sistema": "Vazio",
+ "sistemaId": "s6",
+ "alvo": "https://alvo/s6",
+ "usuarioId": "u-admin",
+ "inicio": "2026-12-03T10:00:00.000Z",
+ "fim": "2026-12-03T10:10:00.000Z",
+ "situacao": "concluída",
+ "achados": [],
+ "logado": false
+}

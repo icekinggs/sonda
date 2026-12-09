@@ -4,6 +4,8 @@ package banco
 
 import (
 	"bytes"
+	"crypto/rand"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"io/fs"
@@ -118,3 +120,13 @@ func LerJSON(arquivo string, destino any) error {
 }
 
 func existe(p string) bool { _, err := os.Stat(p); return err == nil }
+
+// NovoID: UUID versão 4 (aleatório), como o randomUUID do Node.
+func NovoID() string {
+	b := make([]byte, 16)
+	rand.Read(b)
+	b[6] = (b[6] & 0x0f) | 0x40
+	b[8] = (b[8] & 0x3f) | 0x80
+	h := hex.EncodeToString(b)
+	return h[0:8] + "-" + h[8:12] + "-" + h[12:16] + "-" + h[16:20] + "-" + h[20:32]
+}

@@ -1,0 +1,18 @@
+{
+ "id": "vd1",
+ "sistema": "Álvaro",
+ "sistemaId": "s5",
+ "alvo": "https://alvo/s5",
+ "usuarioId": "u-admin",
+ "inicio": "2026-12-02T10:00:00.000Z",
+ "fim": "2026-12-02T10:10:00.000Z",
+ "situacao": "concluída",
+ "achados": [
+  {
+   "id": "desconhecida",
+   "url": "/z",
+   "evidencia": "ev"
+  }
+ ],
+ "logado": false
+}

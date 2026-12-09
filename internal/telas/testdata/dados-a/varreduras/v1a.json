@@ -1,0 +1,38 @@
+{
+ "id": "v1a",
+ "sistema": "s1",
+ "sistemaId": "s1",
+ "alvo": "https://x",
+ "usuarioId": "u-admin",
+ "inicio": "2026-09-01T10:00:00.000Z",
+ "fim": "2026-09-01T10:20:00.000Z",
+ "situacao": "concluída",
+ "achados": [
+  {
+   "id": "sqli",
+   "url": "/a",
+   "evidencia": "ev"
+  },
+  {
+   "id": "sqli",
+   "url": "/b",
+   "evidencia": "ev"
+  },
+  {
+   "id": "sem_csp",
+   "url": "/",
+   "evidencia": "ev"
+  },
+  {
+   "id": "desconhecida",
+   "url": "/z",
+   "evidencia": "ev"
+  },
+  {
+   "id": "versao_exposta",
+   "url": "/",
+   "evidencia": "ev"
+  }
+ ],
+ "logado": false
+}

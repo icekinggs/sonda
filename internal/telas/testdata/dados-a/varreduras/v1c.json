@@ -1,0 +1,38 @@
+{
+ "id": "v1c",
+ "sistema": "s1",
+ "sistemaId": "s1",
+ "alvo": "https://x",
+ "usuarioId": "u-admin",
+ "inicio": "2026-11-20T10:00:00.000Z",
+ "fim": "2026-11-20T10:00:20.000Z",
+ "situacao": "concluída",
+ "achados": [
+  {
+   "id": "sem_csp",
+   "url": "/",
+   "evidencia": "ev"
+  },
+  {
+   "id": "xss_refletido",
+   "url": "/busca",
+   "evidencia": "ev"
+  },
+  {
+   "id": "xss_refletido",
+   "url": "/busca2",
+   "evidencia": "ev"
+  },
+  {
+   "id": "cors_aberto",
+   "url": "/api",
+   "evidencia": "ev"
+  },
+  {
+   "id": "api_doc_exposta",
+   "url": "/docs",
+   "evidencia": "ev"
+  }
+ ],
+ "logado": false
+}

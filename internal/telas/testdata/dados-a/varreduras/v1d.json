@@ -1,0 +1,36 @@
+{
+ "id": "v1d",
+ "sistema": "s1",
+ "sistemaId": "s1",
+ "alvo": "https://x",
+ "usuarioId": "u-admin",
+ "inicio": "2026-12-08T10:00:00.000Z",
+ "fim": "2026-12-08T12:05:00.000Z",
+ "situacao": "concluída",
+ "achados": [
+  {
+   "id": "sem_csp",
+   "url": "/",
+   "evidencia": "ev"
+  },
+  {
+   "id": "cors_aberto",
+   "url": "/api",
+   "evidencia": "ev"
+  },
+  {
+   "id": "sem_nosniff",
+   "url": "/",
+   "evidencia": "ev"
+  },
+  {
+   "id": "sqli",
+   "url": "/c",
+   "evidencia": "ev"
+  }
+ ],
+ "logado": true,
+ "sessao": {
+  "ok": true
+ }
+}

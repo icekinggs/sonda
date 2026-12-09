@@ -1,0 +1,34 @@
+{
+ "s1": {
+  "cors_aberto": {
+   "estado": "falso_positivo",
+   "nota": "ok",
+   "por": "u-admin",
+   "nome": "Ana",
+   "em": "2026-12-01T00:00:00.000Z"
+  },
+  "sem_csp": {
+   "estado": "em_correcao",
+   "nota": "=cmd|\"x\"",
+   "por": "u-admin",
+   "nome": "Ana",
+   "em": "2026-12-01T00:00:00.000Z",
+   "chamado": {
+    "tipo": "jira",
+    "chave": "SEG-1",
+    "url": "https://jira/SEG-1"
+   }
+  },
+  "tls_expirando": {
+   "estado": "risco_aceito",
+   "nota": "",
+   "por": "u-admin",
+   "nome": "Ana",
+   "em": "2026-12-01T00:00:00.000Z",
+   "chamado": {
+    "tipo": "glpi",
+    "chave": "42"
+   }
+  }
+ }
+}

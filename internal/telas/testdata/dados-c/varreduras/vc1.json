@@ -1,0 +1,12 @@
+{
+ "id": "vc1",
+ "sistema": "API",
+ "sistemaId": "s4",
+ "alvo": "https://alvo/s4",
+ "usuarioId": "u-admin",
+ "inicio": "2026-12-08T10:00:00.000Z",
+ "fim": "2026-12-08T10:10:00.000Z",
+ "situacao": "cancelada",
+ "achados": [],
+ "logado": false
+}

@@ -1,0 +1,28 @@
+{
+ "id": "v2a",
+ "sistema": "s2",
+ "sistemaId": "s2",
+ "alvo": "https://x",
+ "usuarioId": "u-admin",
+ "inicio": "2026-11-25T10:00:00.000Z",
+ "fim": "2026-11-25T10:10:00.000Z",
+ "situacao": "concluída",
+ "achados": [
+  {
+   "id": "sem_hsts",
+   "url": "/",
+   "evidencia": "ev"
+  },
+  {
+   "id": "tls_antigo",
+   "url": "/",
+   "evidencia": "ev"
+  },
+  {
+   "id": "ssti",
+   "url": "/t",
+   "evidencia": "ev"
+  }
+ ],
+ "logado": false
+}
