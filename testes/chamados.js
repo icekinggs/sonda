@@ -15,16 +15,19 @@ const srv = http.createServer(async (req, res) => {
     if (auth !== 'Basic ' + Buffer.from('sonda@exemplo.com:tok-jira').toString('base64')) return json(401, {});
     if (req.url === '/jira/rest/api/2/project/SEG') return json(200, { name: 'Segurança' });
     if (req.url === '/jira/rest/api/2/issue') return json(201, { key: 'SEG-42' });
+    if (req.url === '/jira/rest/api/2/issue/SEG-42/comment') return json(201, { id: '1' });
     return json(404, { errorMessages: ['nada'] });
   }
   // GLPI
   if (req.url === '/glpi/apirest.php/initSession') return auth === 'user_token tok-glpi' ? json(200, { session_token: 'sess1' }) : json(401, ['ERROR_LOGIN', 'login inválido']);
   if (req.url === '/glpi/apirest.php/Ticket') return req.headers['session-token'] === 'sess1' ? json(201, { id: 77 }) : json(401, []);
   if (req.url === '/glpi/apirest.php/killSession') return json(200, {});
+  if (req.url === '/glpi/apirest.php/Ticket/77/ITILFollowup') return req.headers['session-token'] === 'sess1' ? json(201, { id: 5 }) : json(401, []);
   // Azure DevOps
   if (req.url.startsWith('/org/')) {
     if (auth !== 'Basic ' + Buffer.from(':tok-azure').toString('base64')) { res.writeHead(203, { 'content-type': 'text/html' }); return res.end('<html>login</html>'); }
     if (req.url === '/org/_apis/projects/Portal%20Web?api-version=7.0') return json(200, { name: 'Portal Web' });
+    if (req.url === '/org/Portal%20Web/_apis/wit/workItems/9/comments?api-version=7.0-preview.3') return json(200, { id: 3 });
     if (req.url === '/org/Portal%20Web/_apis/wit/workitems/%24Bug?api-version=7.0') return json(200, { id: 9, _links: { html: { href: 'https://dev.azure.com/org/Portal%20Web/_workitems/edit/9' } } });
     return json(400, { message: 'tipo de item não existe' });
   }
@@ -68,7 +71,18 @@ assert.ok(pa.corpo.some(o => o.path === '/fields/Microsoft.VSTS.TCM.ReproSteps')
 assert.match(await CH.testarChamados({ ...azure, token: 'x' }).catch(e => e.message), /recusou o login/, '203 (página de login) é token inválido');
 assert.match(await CH.abrirChamado({ ...azure, tipoItem: 'Epico' }, item).catch(e => e.message), /tipo de item não existe/, 'mostra o motivo que o servidor deu');
 
+// Comentário quando a falha some
+const nota = 'A Sonda não encontrou mais esta falha.';
+await CH.comentarChamado(jira, 'SEG-42', nota);
+assert.equal(pedidos.find(p => p.url === '/jira/rest/api/2/issue/SEG-42/comment').corpo.body, nota, 'Jira: comentário no chamado');
+await CH.comentarChamado(glpi, '#77', nota);
+const fg = pedidos.find(p => p.url === '/glpi/apirest.php/Ticket/77/ITILFollowup').corpo.input;
+assert.ok(fg.items_id === 77 && fg.itemtype === 'Ticket' && fg.content.includes(nota), 'GLPI: acompanhamento no chamado');
+await CH.comentarChamado(azure, '#9', nota);
+assert.ok(pedidos.find(p => p.url.includes('/workItems/9/comments')).corpo.text.includes(nota), 'Azure DevOps: comentário no item');
+await assert.rejects(CH.comentarChamado(jira, 'SEG-999', nota), /O Jira/, 'chamado que não existe: erro');
+
 // Servidor fora do ar
 assert.match(await CH.testarChamados({ ...jira, url: 'http://127.0.0.1:1' }).catch(e => e.message), /Não consegui falar/);
 srv.close();
-console.log('ok: chamados no Jira, GLPI e Azure DevOps');
+console.log('ok: chamados no Jira, GLPI e Azure DevOps (abrir e comentar)');

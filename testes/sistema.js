@@ -328,6 +328,22 @@ try {
   await admin(r.local + '/tratar', { csrf, falha: 'sqli', estado: 'em_correcao', nota: 'Chamado SEG-1, previsão sexta' });
   assert.ok((await admin(r.local)).html.includes('>SEG-1</a>'), 'mudar a nota mantém o link do chamado');
   assert.ok((await readFile(join(dados, 'auditoria.jsonl'), 'utf8')).includes('chamado_aberto'), 'auditoria registra o chamado');
+  // Chamado automático para falha nova
+  await admin('/chamados', { ...cj, token: '', autoAtivo: '1', autoMinimo: 'baixa', autoComentar: '1' });
+  assert.ok((await admin('/chamados')).html.match(/name="autoAtivo" value="1" checked/), 'opção automática fica salva');
+  await admin('/sistemas', { csrf, nome: 'Auto chamado', url: site.url.replace(/\/$/, '') });
+  const telaAc = (await admin('/sistemas')).html; let idAc;
+  for (const mm of telaAc.matchAll(/id="s-([0-9a-f-]{36})"/g)) if (telaAc.slice(mm.index, mm.index + 300).includes('Auto chamado')) idAc = mm[1];
+  const antesAuto = jira.length;
+  const rAc = await admin('/varreduras', { csrf, sistema: idAc, caminho: '', max: '3', perfil: 'rapida' });
+  assert.ok(await esperar(async () => !/class="atualizacao-viva/.test((await admin(rAc.local)).html)), 'varredura do chamado automático termina');
+  assert.ok(await esperar(() => jira.length > antesAuto, 10000), 'abre chamado sozinho para as falhas novas');
+  const autos = jira.slice(antesAuto);
+  assert.ok(autos.length <= 10 && autos.every(x => x.fields.summary.startsWith('[Sonda] Auto chamado:') && x.fields.description.includes('automaticamente')), 'chamados automáticos do sistema certo, no máximo 10');
+  assert.match((await admin(rAc.local)).html, />SEG-\d+<\/a> no Jira/, 'o relatório mostra o chamado aberto');
+  assert.ok((await readFile(join(dados, 'auditoria.jsonl'), 'utf8')).includes('(automático)'), 'auditoria marca o chamado automático');
+  await admin(`/sistemas/${idAc}/remover`, { csrf });
+  console.log('ok: chamado automático para falha nova');
   await admin(r.local + '/tratar', { csrf, falha: 'sqli', estado: 'aberta' });
   await admin('/chamados', { csrf, tipo: '' });
   assert.ok(!(await admin(r.local)).html.includes('Abrir chamado no'), 'desligar tira o botão');

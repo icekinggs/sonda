@@ -118,6 +118,35 @@ async function azure(cfg, item) {
   return { chave: `#${r.json.id}`, url: r.json._links?.html?.href || `${cfg.url}/${proj}/_workitems/edit/${r.json.id}` };
 }
 
+// ---------- Comentário num chamado já aberto (ex.: a falha sumiu) ----------
+const COMENTAR = {
+  async jira(cfg, chave, texto) {
+    const r = await chamar(`${cfg.url}/rest/api/2/issue/${encodeURIComponent(chave)}/comment`, { method: 'POST', headers: { authorization: authJira(cfg) }, inseguro: cfg.inseguro, corpo: { body: texto } });
+    if (r.status !== 201) throw recusa('O Jira', r);
+  },
+  async glpi(cfg, chave, texto) {
+    const id = String(chave).replace(/^#/, '');
+    const base = { ...(cfg.appToken && { 'app-token': cfg.appToken }) };
+    const ini = await chamar(`${cfg.url}/initSession`, { headers: { ...base, authorization: `user_token ${cfg.token}` }, inseguro: cfg.inseguro });
+    if (ini.status !== 200 || !ini.json?.session_token) throw recusa('O GLPI', ini);
+    const h = { ...base, 'session-token': ini.json.session_token };
+    try {
+      const r = await chamar(`${cfg.url}/Ticket/${encodeURIComponent(id)}/ITILFollowup`, { method: 'POST', headers: h, inseguro: cfg.inseguro, corpo: { input: { itemtype: 'Ticket', items_id: Number(id), content: paraHtml(texto) } } });
+      if (r.status !== 201) throw recusa('O GLPI', r);
+    } finally { await chamar(`${cfg.url}/killSession`, { headers: h, inseguro: cfg.inseguro }).catch(() => {}); }
+  },
+  async azure(cfg, chave, texto) {
+    const id = String(chave).replace(/^#/, '');
+    const r = await chamar(`${cfg.url}/${encodeURIComponent(cfg.projeto)}/_apis/wit/workItems/${encodeURIComponent(id)}/comments?api-version=7.0-preview.3`, { method: 'POST', headers: { authorization: 'Basic ' + b64(':' + cfg.token) }, inseguro: cfg.inseguro, corpo: { text: paraHtml(texto) } });
+    if (r.status === 203) throw recusa('O Azure DevOps', { status: 401 });
+    if (r.status !== 200) throw recusa('O Azure DevOps', r);
+  },
+};
+export async function comentarChamado(cfg, chave, texto) {
+  if (!COMENTAR[cfg?.tipo]) throw new Error('Nenhum sistema de chamados configurado.');
+  await COMENTAR[cfg.tipo](cfg, chave, texto);
+}
+
 const FUNCOES = { jira, glpi, azure };
 // Confere endereço, projeto e token sem criar nada. Devolve um texto curto.
 export async function testarChamados(cfg) {

@@ -200,7 +200,9 @@ Cada falha mostra se é **nova**, desde quando está aberta e o **prazo para cor
 - **Tratamento:** marque **Em correção**, **Falso positivo** ou **Risco aceito** (este, só administrador), com o motivo. Vale
   para as próximas varreduras do sistema.
 - **Abrir chamado** no Jira, no GLPI ou no Azure DevOps. O chamado leva a gravidade, o risco, a correção, os locais e o link
-  do relatório, e a falha passa para Em correção com o número do chamado.
+  do relatório, e a falha passa para Em correção com o número do chamado. Em Chamados → **Automático**, a Sonda abre sozinha
+  o chamado de cada falha nova (a partir da gravidade escolhida, até 10 por varredura) e comenta no chamado quando a falha
+  some na varredura seguinte ou no "Testar de novo".
 - **Testar de novo só esta falha:** depois de corrigir, refaz só aquela checagem, nos locais onde ela apareceu, em segundos.
 
 ### 4. Acompanhar

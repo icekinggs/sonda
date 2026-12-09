@@ -23,7 +23,7 @@ const ACOES = {
   falha_tratada: 'Tratou falha', atualizacao_config: 'Configurou atualização', atualizacao_aplicada: 'Atualizou o sistema', config_alterada: 'Alterou configurações',
   endereco_configurado: 'Configurou endereço e HTTPS', dns_apontado: 'Apontou o nome no DNS', certificado_instalado: 'Instalou certificado HTTPS', certificado_falhou: 'Certificado HTTPS falhou', porta_alterada: 'Mudou a porta', so_cloudflare: 'Mudou o acesso só pela Cloudflare', falha_retestada: 'Testou falha de novo',
   avisos_configurados: 'Configurou avisos', aviso_falhou: 'Aviso não enviado', aviso_teste: 'Enviou aviso de teste',
-  chamados_configurados: 'Configurou chamados', chamado_aberto: 'Abriu chamado', chamado_falhou: 'Chamado não aberto',
+  chamados_configurados: 'Configurou chamados', chamado_aberto: 'Abriu chamado', chamado_comentado: 'Comentou no chamado', chamado_falhou: 'Chamado não aberto',
   auditoria_exportada: 'Baixou a auditoria', certificado_vencendo: 'Certificado perto de vencer',
   descoberta: 'Procurou nomes do domínio', integracao_criada: 'Criou chave de integração', integracao_revogada: 'Revogou chave de integração',
 };
@@ -35,7 +35,7 @@ const GRUPOS_AUDITORIA = {
   atualizacoes: ['Atualizações', ['atualizacao_config', 'atualizacao_aplicada']],
   configuracoes: ['Configurações', ['config_alterada']],
   avisos: ['Avisos', ['avisos_configurados', 'aviso_teste', 'aviso_falhou']],
-  chamados: ['Chamados', ['chamados_configurados', 'chamado_aberto', 'chamado_falhou']],
+  chamados: ['Chamados', ['chamados_configurados', 'chamado_aberto', 'chamado_comentado', 'chamado_falhou']],
   integracoes: ['Integrações', ['integracao_criada', 'integracao_revogada']],
   endereco: ['Endereço e HTTPS', ['endereco_configurado', 'dns_apontado', 'certificado_instalado', 'certificado_falhou', 'certificado_vencendo', 'porta_alterada', 'so_cloudflare']],
 };
@@ -221,7 +221,14 @@ export function novasDaVarredura(v, minimo = 'baixa') {
   const anterior = historicoAte(v).find(x => x.id !== v.id);
   const antes = new Set((anterior?.achados || []).map(a => a.id));
   return agrupar(abertos(v)).filter(g => !antes.has(g.id) && NIVEL[g.info.sev] >= NIVEL[minimo])
-    .map(g => ({ sev: rotuloSev(g.info.sev), titulo: g.info.titulo, paginas: new Set(g.itens.map(i => i.url)).size }));
+    .map(g => ({ sev: rotuloSev(g.info.sev), titulo: g.info.titulo, paginas: new Set(g.itens.map(i => i.url)).size, id: g.id, info: g.info, itens: g.itens }));
+}
+// Falhas que estavam na varredura concluída anterior do sistema e não apareceram nesta (mesmo perfil, para comparar igual com igual).
+export function sumiramNaVarredura(v) {
+  const anterior = historicoAte(v).find(x => x.id !== v.id);
+  if (!anterior || (anterior.perfil || 'padrao') !== (v.perfil || 'padrao')) return [];
+  const agora = new Set((v.achados || []).map(a => a.id));
+  return [...new Set((anterior.achados || []).map(a => a.id))].filter(id => !agora.has(id));
 }
 // Falhas atrasadas na varredura mais recente de cada sistema.
 export function atrasadasPorSistema(sistemas) {
@@ -1866,6 +1873,11 @@ export function telaChamados(c, { ch = {} }) {
     </div>
     ${campo('ch-app-token', 'App token (só GLPI)', `<input class="entrada entrada--mono" name="appToken" type="password" maxlength="200" autocomplete="off"${ch.appToken ? ` placeholder="${salvo}"` : ''}>`, { opc: true, dica: 'Se o cliente da API no GLPI exige um.' })}
     <label class="caixa-selecao"><input type="checkbox" name="inseguro" value="1"${(f ? f.inseguro === '1' : ch.inseguro) ? ' checked' : ''}><span class="caixa-selecao-texto">Aceitar certificado interno</span><span class="campo-dica">Se o servidor de chamados usa certificado da própria empresa.</span></label>
+  </fieldset>
+  <fieldset class="formulario-grupo so-chamado"><legend class="formulario-grupo-titulo">Automático</legend>
+    <label class="caixa-selecao"><input type="checkbox" name="autoAtivo" value="1"${(f ? f.autoAtivo === '1' : ch.auto?.ativo) ? ' checked' : ''}><span class="caixa-selecao-texto">Abrir chamado sozinho para falha nova</span><span class="campo-dica">Ao fim de cada varredura, para cada falha que não estava na anterior e ainda não tem chamado. No máximo ${10} por varredura.</span></label>
+    <div class="campo"><label class="campo-rotulo" for="auto-minimo">A partir da gravidade</label><span class="selecao"><select class="entrada" id="auto-minimo" name="autoMinimo">${SEV4.map(k => `<option value="${k}"${(f ? f.autoMinimo : ch.auto?.minimo || 'alta') === k ? ' selected' : ''}>${ROTULO[k]}${k === 'baixa' ? ' (todas)' : ' ou mais grave'}</option>`).join('')}</select>${ic('baixo')}</span></div>
+    <label class="caixa-selecao"><input type="checkbox" name="autoComentar" value="1"${(f ? f.autoComentar === '1' : ch.auto?.comentar) ? ' checked' : ''}><span class="caixa-selecao-texto">Comentar no chamado quando a falha sumir</span><span class="campo-dica">Quando a varredura seguinte (ou o "Testar de novo") não encontra mais a falha, a Sonda escreve no chamado para a equipe conferir e fechar.</span></label>
   </fieldset>
   <div class="formulario-acoes"><button class="botao botao--primario" type="submit">Salvar</button><button class="botao botao--secundario so-chamado" type="submit" name="testar" value="1">${ic('check')}Salvar e testar a conexão</button></div>
 </form>

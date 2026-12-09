@@ -246,6 +246,61 @@ function segredoTotp(t) {
   return /^[A-Z2-7]{16,128}$/.test(x) ? x : null;
 }
 // Configuração dos chamados com os segredos abertos (só na hora de usar).
+// ---------- Chamados: abrir para uma falha (à mão ou sozinho) e comentar quando ela some ----------
+const destinoFalha = (v, fid) => `/varreduras/${v.id}#f-${String(fid).toLowerCase().replace(/[^a-z0-9_-]+/g, '-')}`;
+// Devolve o chamado aberto, ou null se já havia um (ou outro pedido está abrindo). Lança erro se o sistema de chamados recusar.
+async function abrirChamadoDaFalha(v, fid, quem, ip, base, automatico = false) {
+  const cfg = CH && cfgChamados(); if (!cfg) throw new Error('Nenhum sistema de chamados configurado.');
+  const itens = v.achados.filter(a => a.id === fid); if (!itens.length) return null;
+  const mapa = db.tratamentos[v.sistemaId] ||= {};
+  if (mapa[fid]?.chamado || abrindoChamado.has(v.sistemaId + fid)) return null;
+  abrindoChamado.add(v.sistemaId + fid);
+  try {
+    const info = P.agrupar(itens)[0].info; const sis = db.sistemas.find(x => x.id === v.sistemaId);
+    const destino = destinoFalha(v, fid);
+    const texto = [
+      `Falha encontrada pela Sonda no sistema ${v.sistema}${sis ? ` (${sis.url})` : ''}, na varredura de ${new Date(v.inicio).toLocaleDateString('pt-BR')}.`,
+      `Gravidade: ${P.ROTULO[info.sev] || info.sev}`, '',
+      'O risco:', info.risco, '', 'Como corrigir:', info.correcao, '',
+      `Onde (${itens.length} ${itens.length === 1 ? 'local' : 'locais'}):`, ...itens.slice(0, 15).map(a => '- ' + a.url), ...(itens.length > 15 ? [`- e mais ${itens.length - 15}`] : []),
+      ...(base ? ['', `Relatório completo: ${base}${destino}`] : []),
+      '', 'Depois de corrigir, use "Testar de novo só esta falha" no relatório da Sonda.',
+      ...(automatico ? ['', 'Chamado aberto automaticamente pela Sonda.'] : []),
+    ].join('\n');
+    let r;
+    try { r = await CH.abrirChamado(cfg, { titulo: `[Sonda] ${v.sistema}: ${info.titulo}`.slice(0, 250), texto, sev: info.sev }); }
+    catch (e) { db.auditar(quem.login, 'chamado_falhou', `${v.sistema}: ${e.message}`, ip); throw e; }
+    mapa[fid] = { estado: 'em_correcao', nota: `Chamado ${r.chave}`, por: quem.login, nome: quem.nome, em: new Date().toISOString(), chamado: { tipo: cfg.tipo, chave: r.chave, url: r.url, ...(automatico && { automatico: true }) } };
+    await db.salvarTratamentos();
+    db.auditar(quem.login, 'chamado_aberto', `${v.sistema}: ${info.titulo} → ${CH.TIPOS[cfg.tipo]} ${r.chave}${automatico ? ' (automático)' : ''}`, ip);
+    return r;
+  } finally { abrindoChamado.delete(v.sistemaId + fid); }
+}
+// Fim de varredura: abre chamado para as falhas novas (se ligado) e comenta nos chamados das falhas que sumiram.
+const MAX_CHAMADOS_AUTO = 10;
+async function chamadosDoFim(v) {
+  const ch = db.preferencias.chamados; const cfg = CH && cfgChamados();
+  if (!cfg || v.situacao !== 'concluída' || !v.sistemaId || P.emManutencao(sistemaDe(v.sistemaId))) return;
+  const base = db.preferencias.avisos?.endereco || '';
+  const quem = { login: 'sonda', nome: 'Sonda (automático)' };
+  if (ch.auto?.ativo) {
+    const novas = P.novasDaVarredura(v, ch.auto.minimo || 'alta').filter(n => !db.tratamentos[v.sistemaId]?.[n.id]);
+    for (const n of novas.slice(0, MAX_CHAMADOS_AUTO)) await abrirChamadoDaFalha(v, n.id, quem, '', base, true).catch(() => {});
+    if (novas.length > MAX_CHAMADOS_AUTO) db.auditar('sonda', 'chamado_falhou', `${v.sistema}: ${novas.length} falhas novas; abri chamado só para as ${MAX_CHAMADOS_AUTO} mais graves`);
+  }
+  for (const fid of P.sumiramNaVarredura(v)) await comentarSumiu(v, fid, `na varredura de ${new Date(v.inicio).toLocaleString('pt-BR')}`);
+}
+// Comenta no chamado da falha que não apareceu mais (uma vez só), se a opção estiver ligada.
+async function comentarSumiu(v, fid, quando) {
+  const cfg = CH && cfgChamados(); if (!cfg || !db.preferencias.chamados?.auto?.comentar) return;
+  const x = db.tratamentos[v.sistemaId]?.[fid]?.chamado; if (!x || x.sumiuEm || x.tipo !== cfg.tipo) return;
+  const base = db.preferencias.avisos?.endereco || '';
+  try {
+    await CH.comentarChamado(cfg, x.chave, `A Sonda não encontrou mais esta falha ${quando}.${base ? ` Relatório: ${base}/varreduras/${v.id}` : ''}\nSe a correção foi feita, o chamado pode ser fechado.`);
+    x.sumiuEm = new Date().toISOString(); await db.salvarTratamentos();
+    db.auditar('sonda', 'chamado_comentado', `${v.sistema}: ${CH.TIPOS[cfg.tipo]} ${x.chave}: a falha não apareceu mais`);
+  } catch (e) { db.auditar('sonda', 'chamado_falhou', `${v.sistema}: comentar ${x.chave}: ${e.message}`); }
+}
 const cfgChamados = () => { const x = db.preferencias.chamados; return x?.tipo ? { ...x, token: db.decifrar(x.token), appToken: x.appToken ? db.decifrar(x.appToken) : '' } : null; };
 const abrindoChamado = new Set();
 const loginDe2 = s => s.login && s.login2 && { usuario: s.login2.usuario, senha: db.decifrar(s.login2.senha) };
@@ -549,7 +604,7 @@ function iniciarVarredura(c, f, ip, agendada = false) {
     aoProgredir: (fase, achados) => { v.fase = fase; v.achados = achados; },
   }).then(r => Object.assign(v, r, { situacao: 'concluída' }),
     e => Object.assign(v, controle.signal.aborted ? { situacao: 'cancelada' } : { situacao: 'falhou', erro: e.message }))
-    .finally(() => { emAndamento.delete(v.id); v.fim = new Date().toISOString(); delete v.fase; db.salvarVarredura(v); avisarFim(v); });
+    .finally(() => { emAndamento.delete(v.id); v.fim = new Date().toISOString(); delete v.fase; db.salvarVarredura(v); avisarFim(v); chamadosDoFim(v).catch(e => console.error('Chamados:', e.message)); });
   return v;
 }
 
@@ -900,35 +955,16 @@ async function rotear(req, res) {
     // Abre um chamado no Jira, GLPI ou Azure DevOps com o risco, a correção e os locais da falha.
     if (mv[2] === '/chamado' && f) {
       const fid = f.get('falha') || ''; const itens = v.achados.filter(a => a.id === fid);
-      const destino = `/varreduras/${v.id}#f-${String(fid).toLowerCase().replace(/[^a-z0-9_-]+/g, '-')}`;
+      const destino = destinoFalha(v, fid);
       if (!itens.length || !v.sistemaId || v.situacao !== 'concluída') return ir(res, `/varreduras/${v.id}`);
       const voltar = (erro, status) => responder(res, status, P.telaRelatorio({ ...c, erro }, v, nomes()[v.usuarioId] || '—', extra()));
-      const cfg = CH && cfgChamados();
-      if (!cfg) return voltar('Nenhum sistema de chamados configurado. Um administrador configura em Chamados.', 409);
-      const mapa = db.tratamentos[v.sistemaId] ||= {};
-      if (mapa[fid]?.chamado || abrindoChamado.has(v.sistemaId + fid)) return ir(res, destino);
-      abrindoChamado.add(v.sistemaId + fid);
+      if (!(CH && cfgChamados())) return voltar('Nenhum sistema de chamados configurado. Um administrador configura em Chamados.', 409);
+      const h = req.headers.host || '';
+      const base = db.preferencias.avisos?.endereco || (/^[a-z0-9.-]{1,253}(:\d{1,5})?$/i.test(h) ? `${servidor.setSecureContext ? 'https' : 'http'}://${h}` : '');
       try {
-        const info = P.agrupar(itens)[0].info; const sis = db.sistemas.find(x => x.id === v.sistemaId);
-        const h = req.headers.host || '';
-        const base = db.preferencias.avisos?.endereco || (/^[a-z0-9.-]{1,253}(:\d{1,5})?$/i.test(h) ? `${servidor.setSecureContext ? 'https' : 'http'}://${h}` : '');
-        const texto = [
-          `Falha encontrada pela Sonda no sistema ${v.sistema}${sis ? ` (${sis.url})` : ''}, na varredura de ${new Date(v.inicio).toLocaleDateString('pt-BR')}.`,
-          `Gravidade: ${P.ROTULO[info.sev] || info.sev}`, '',
-          'O risco:', info.risco, '', 'Como corrigir:', info.correcao, '',
-          `Onde (${itens.length} ${itens.length === 1 ? 'local' : 'locais'}):`, ...itens.slice(0, 15).map(a => '- ' + a.url), ...(itens.length > 15 ? [`- e mais ${itens.length - 15}`] : []),
-          ...(base ? ['', `Relatório completo: ${base}${destino}`] : []),
-          '', 'Depois de corrigir, use "Testar de novo só esta falha" no relatório da Sonda.',
-        ].join('\n');
-        const r = await CH.abrirChamado(cfg, { titulo: `[Sonda] ${v.sistema}: ${info.titulo}`.slice(0, 250), texto, sev: info.sev });
-        mapa[fid] = { estado: 'em_correcao', nota: `Chamado ${r.chave}`, por: s.u.login, nome: s.u.nome, em: new Date().toISOString(), chamado: { tipo: cfg.tipo, chave: r.chave, url: r.url } };
-        await db.salvarTratamentos();
-        db.auditar(s.u.login, 'chamado_aberto', `${v.sistema}: ${info.titulo} → ${CH.TIPOS[cfg.tipo]} ${r.chave}`, ip);
-        return ir(res, destino.replace('#', '?ok=chamado#'));
-      } catch (e) {
-        db.auditar(s.u.login, 'chamado_falhou', `${v.sistema}: ${e.message}`, ip);
-        return voltar(`Não consegui abrir o chamado: ${e.message}`, 502);
-      } finally { abrindoChamado.delete(v.sistemaId + fid); }
+        const r = await abrirChamadoDaFalha(v, fid, { login: s.u.login, nome: s.u.nome }, ip, base);
+        return ir(res, r ? destino.replace('#', '?ok=chamado#') : destino);
+      } catch (e) { return voltar(`Não consegui abrir o chamado: ${e.message}`, 502); }
     }
     // Testar de novo só uma falha (depois de corrigir): refaz a checagem nos locais onde ela apareceu.
     if (mv[2] === '/retestar' && f) {
@@ -952,6 +988,7 @@ async function rotear(req, res) {
       } finally { retestando.delete(v.id + fid); }
       (v.retestes ||= {})[fid] = resultado;
       await db.salvarVarredura(v);
+      if (!resultado.erro && !resultado.continua) await comentarSumiu(v, fid, `no teste de novo feito por ${s.u.nome} em ${new Date(em).toLocaleString('pt-BR')}`);
       const titulo = itens[0].info?.titulo || CATALOGO[fid]?.titulo || fid;
       db.auditar(s.u.login, 'falha_retestada', `${v.sistema}: ${titulo}: ${resultado.erro ? 'erro: ' + resultado.erro : resultado.continua ? 'continua' : 'não apareceu mais'}`, ip);
       return ir(res, `/varreduras/${v.id}?ok=retestada#f-${String(fid).toLowerCase().replace(/[^a-z0-9_-]+/g, '-')}`);
@@ -1348,7 +1385,7 @@ async function rotear(req, res) {
     const faltando = 'Falta um arquivo desta versão (chamados.js). A Sonda está buscando no GitHub e reinicia sozinha; recarregue em um minuto.';
     if (!f) return tela(CH ? {} : { erro: faltando });
     if (!CH) return tela({ erro: faltando }, 409);
-    const form = Object.fromEntries(['tipo', 'url', 'projeto', 'tipoItem', 'usuario', 'inseguro'].map(k => [k, umaLinha(f.get(k), 300)]));
+    const form = Object.fromEntries(['tipo', 'url', 'projeto', 'tipoItem', 'usuario', 'inseguro', 'autoAtivo', 'autoMinimo', 'autoComentar'].map(k => [k, umaLinha(f.get(k), 300)]));
     const erro = m => tela({ erro: m, form }, 400);
     const ant = db.preferencias.chamados || {};
     if (!form.tipo) {
@@ -1373,9 +1410,10 @@ async function rotear(req, res) {
       usuario: tipo === 'jira' ? form.usuario.slice(0, 200) : '', token,
       appToken: tipo !== 'glpi' ? undefined : novoApp ? db.cifrar(novoApp) : mesmoDestino ? ant.appToken : undefined,
       inseguro: form.inseguro === '1', por: s.u.login, em: new Date().toISOString(),
+      auto: { ativo: form.autoAtivo === '1', minimo: ['crítica', 'alta', 'média', 'baixa'].includes(form.autoMinimo) ? form.autoMinimo : 'alta', comentar: form.autoComentar === '1' },
     };
     await db.salvarPreferencias();
-    db.auditar(s.u.login, 'chamados_configurados', `${CH.TIPOS[tipo]} em ${url}${form.projeto && tipo !== 'glpi' ? ` (projeto ${form.projeto})` : ''}`, ip);
+    db.auditar(s.u.login, 'chamados_configurados', `${CH.TIPOS[tipo]} em ${url}${form.projeto && tipo !== 'glpi' ? ` (projeto ${form.projeto})` : ''}${form.autoAtivo === '1' ? `; abre sozinho a partir de ${db.preferencias.chamados.auto.minimo}` : ''}${form.autoComentar === '1' ? '; comenta quando a falha some' : ''}`, ip);
     if (f.get('testar') === '1') {
       try { return tela({ aviso: `Salvo. ${await CH.testarChamados(cfgChamados())}` }); }
       catch (e) { return tela({ erro: `Salvo, mas o teste falhou: ${e.message}` }, 502); }
