@@ -790,6 +790,44 @@ async function loginNavegador({ cred, codigo, origem, caminhoLogin, inseguro, si
   } finally { await nav?.fechar(); }
 }
 
+// Descoberta: nomes do domínio que já ganharam certificado HTTPS. Todo certificado público fica registrado
+// (Certificate Transparency) e o crt.sh deixa consultar. Não acessa os sites: só pergunta ao DNS se o nome existe.
+export const DOMINIO_OK = /^(?=.{3,253}$)([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]{0,62}$/;
+export const NOME_ESQUECIDO = /(^|[.-])(homolog\w*|hml|hmg|teste?s?|test|dev|desenv\w*|stage|staging|stg|qa|uat|old|antigo|legado|legacy|backup|bkp|tmp|temp|admin|painel|beta|demo|sandbox|preprod|pre-prod)([.-]|\d|$)/i;
+export async function descobrirNomes(dominio, { sinal } = {}) {
+  dominio = String(dominio || '').trim().toLowerCase().replace(/^\*\./, '').replace(/\.$/, '');
+  if (!DOMINIO_OK.test(dominio)) throw new Error('Domínio inválido. Use algo como empresa.com.br.');
+  const base = process.env.SONDA_CRTSH_URL || 'https://crt.sh/';
+  let r;
+  try { r = await fetch(`${base}?q=${encodeURIComponent('%.' + dominio)}&output=json`, { signal: sinal || AbortSignal.timeout(60000), headers: { accept: 'application/json' } }); }
+  catch (e) { throw new Error(`O crt.sh não respondeu (${e.name === 'TimeoutError' ? 'demorou demais' : e.message}). Tente de novo em alguns minutos.`); }
+  if (!r.ok) throw new Error(`O crt.sh respondeu HTTP ${r.status}. Tente de novo em alguns minutos.`);
+  const txt = await r.text();
+  if (txt.length > 40 * 1024 * 1024) throw new Error('Resposta grande demais do crt.sh.');
+  let lista; try { lista = JSON.parse(txt || '[]'); } catch { throw new Error('O crt.sh mandou uma resposta que não é JSON.'); }
+  const nomes = new Map();
+  for (const c of Array.isArray(lista) ? lista : []) {
+    for (let n of String(c.name_value || '').split('\n')) {
+      n = n.trim().toLowerCase().replace(/^\*\./, '');
+      if (!(n === dominio || n.endsWith('.' + dominio)) || !DOMINIO_OK.test(n)) continue;
+      const desde = String(c.not_before || '').slice(0, 10); const ate = String(c.not_after || '').slice(0, 10);
+      const x = nomes.get(n) || { nome: n, primeiro: desde, ultimo: ate };
+      if (desde && (!x.primeiro || desde < x.primeiro)) x.primeiro = desde;
+      if (ate && ate > (x.ultimo || '')) x.ultimo = ate;
+      nomes.set(n, x);
+    }
+    if (nomes.size >= 1000) break;
+  }
+  // Responde no DNS? (16 por vez, no máximo 3 s cada)
+  const { lookup } = await import('node:dns/promises');
+  const todos = [...nomes.values()].sort((a, b) => a.nome.localeCompare(b.nome));
+  for (let i = 0; i < todos.length; i += 16) await Promise.all(todos.slice(i, i + 16).map(async x => {
+    x.ip = await Promise.race([lookup(x.nome).then(r => r.address, () => ''), new Promise(r => setTimeout(() => r(''), 3000))]);
+    x.atencao = NOME_ESQUECIDO.test(x.nome.slice(0, -dominio.length));
+  }));
+  return todos;
+}
+
 // Código de 6 dígitos do app autenticador (TOTP, RFC 6238) a partir do segredo em base32.
 function codigoTotp(segredo, agora = Date.now()) {
   const b32 = String(segredo).toUpperCase().replace(/[^A-Z2-7]/g, ''); let bits = ''; const bytes = [];

@@ -5,7 +5,7 @@ import { readFile, writeFile, unlink } from 'node:fs/promises';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { randomBytes, randomUUID, timingSafeEqual, createHash } from 'node:crypto';
-import { varrer, CATALOGO, PERFIS, acharNavegador, certificadoDe } from './scanner.js';
+import { varrer, CATALOGO, PERFIS, acharNavegador, certificadoDe, descobrirNomes, DOMINIO_OK } from './scanner.js';
 import * as atu from './atualizacao.js';
 
 const REINICIAR = 75; // combinado com o iniciar.js: "reinicie com a versão nova"
@@ -321,6 +321,47 @@ function resumoMensal(agora) {
 // Avisa ao entrar em cada faixa (30, 15, 7 e 1 dia, e vencido), uma vez por faixa. Certificado renovado zera a contagem.
 const FAIXAS_CERT = [30, 15, 7, 1, 0];
 let conferindoCert = false;
+// Descoberta de nomes do domínio (crt.sh). Roda em segundo plano: pode levar minutos num domínio grande.
+let descobrindo = null;
+const dominioSugerido = () => {
+  const conta = new Map();
+  for (const s of db.sistemas) {
+    let h; try { h = new URL(s.url).hostname; } catch { continue; }
+    if (net.isIP(h) || !h.includes('.')) continue;
+    const p = h.split('.'); const n = /^(com|gov|org|net|edu|mil|art|jus|leg|mp|coop)$/.test(p.at(-2)) && p.at(-1).length === 2 ? 3 : 2;
+    const d = p.slice(-n).join('.'); conta.set(d, (conta.get(d) || 0) + 1);
+  }
+  return [...conta].sort((a, b) => b[1] - a[1])[0]?.[0] || '';
+};
+async function descobrir(dominio, quem, ip = '') {
+  if (descobrindo) return;
+  descobrindo = { dominio, desde: new Date().toISOString() };
+  const ant = db.preferencias.descoberta || {};
+  try {
+    const nomes = await descobrirNomes(dominio);
+    const antes = ant.dominio === dominio && ant.nomes ? new Set(ant.nomes.map(x => x.nome)) : null;
+    const novos = antes ? nomes.filter(x => !antes.has(x.nome)) : [];
+    for (const x of novos) x.novo = true;
+    db.preferencias.descoberta = { ...ant, dominio, em: new Date().toISOString(), nomes, erro: undefined };
+    db.auditar(quem, 'descoberta', `${dominio}: ${nomes.length} nomes${antes ? `, ${novos.length} novos` : ''}`, ip);
+    const naoCadastrados = novos.filter(x => x.ip && !hostCadastrado(x.nome));
+    if (quem === 'agenda' && naoCadastrados.length) {
+      const av = db.preferencias.avisos;
+      avisar({ titulo: `${plural(naoCadastrados.length, 'nome novo', 'nomes novos')} em ${dominio}`, linhas: [...naoCadastrados.slice(0, 15).map(x => `${x.nome} (${x.ip})${x.atencao ? ': parece ambiente de teste ou administração' : ''}`), 'Ganharam certificado HTTPS público e não estão cadastrados na Sonda. Confira se devem existir e cadastre para testar.'], link: av?.endereco ? `${av.endereco}/sistemas/descobrir` : '' }).catch(() => {});
+    }
+  } catch (e) {
+    db.preferencias.descoberta = { ...ant, dominio, erro: e.message, erroEm: new Date().toISOString() };
+  } finally { descobrindo = null; await db.salvarPreferencias(); }
+}
+const plural = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
+const hostCadastrado = h => db.sistemas.some(s => { try { return new URL(s.url).hostname === h; } catch { return false; } });
+function descobertaSemanal(agora) {
+  const d = db.preferencias.descoberta;
+  if (!d?.avisar || !d.dominio || descobrindo) return;
+  if (agora - new Date(d.em || d.erroEm || 0) < 7 * 864e5) return;
+  descobrir(d.dominio, 'agenda').catch(e => console.error('Descoberta:', e.message));
+}
+
 async function conferirCertificados(agora) {
   const av = db.preferencias.avisos;
   if (!A || !av || av.certificados === false || conferindoCert) return;
@@ -422,6 +463,7 @@ function verificarAgenda() {
   resumoMensal(agora);
   conferirCertificados(agora).catch(e => console.error('Certificados:', e.message));
   backupAutomatico(agora).catch(e => console.error('Backup:', e.message));
+  descobertaSemanal(agora);
 }
 
 function iniciarVarredura(c, f, ip, agendada = false) {
@@ -812,7 +854,20 @@ async function rotear(req, res) {
 
   // --- Sistemas: o escopo do que pode ser testado ---
   c.navegadorServidor = acharNavegador();
-  if (caminho === '/sistemas/novo' && !f) return responder(res, 200, P.telaSistemaForm(c));
+  if (caminho === '/sistemas/novo' && !f) {
+    const sugerido = urlSistema(url.searchParams.get('url') || '');
+    return responder(res, 200, P.telaSistemaForm(c, sugerido ? { url: sugerido, nome: umaLinha(url.searchParams.get('nome'), 80) } : {}));
+  }
+  if (caminho === '/sistemas/descobrir') {
+    const tela = (extra = {}, status = 200) => responder(res, status, P.telaDescoberta({ ...c, ...extra }, { d: db.preferencias.descoberta || {}, rodando: descobrindo, sugerido: dominioSugerido(), cadastrado: hostCadastrado }));
+    if (!f) return tela();
+    const dominio = String(f.get('dominio') || '').trim().toLowerCase().replace(/^https?:\/\//, '').replace(/[/:].*$/, '').replace(/^\*\./, '');
+    if (!DOMINIO_OK.test(dominio)) return tela({ erro: 'Domínio inválido. Use algo como empresa.com.br.', form: { dominio, avisar: f.get('avisar') } }, 400);
+    db.preferencias.descoberta = { ...(db.preferencias.descoberta?.dominio === dominio ? db.preferencias.descoberta : {}), dominio, avisar: f.get('avisar') === '1' };
+    await db.salvarPreferencias();
+    if (f.get('salvar') !== '1') descobrir(dominio, s.u.login, ip).catch(e => console.error('Descoberta:', e.message));
+    return ir(res, '/sistemas/descobrir');
+  }
   const ms = /^\/sistemas(?:\/([0-9a-f-]{36}))?(?:\/(remover|testar))?$/.exec(caminho);
   if (ms) {
     const atual = ms[1] && db.sistemas.find(x => x.id === ms[1]);

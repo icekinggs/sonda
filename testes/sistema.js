@@ -75,6 +75,19 @@ const smtpFalso = net.createServer(sock => {
 });
 await new Promise(r => smtpFalso.listen(0, '127.0.0.1', r));
 
+// --- crt.sh de mentira: certificados públicos de exemplo.test (o .test nunca existe no DNS) ---
+const crtsh = http.createServer((req, res) => {
+  const q = new URL(req.url, 'http://x').searchParams.get('q');
+  res.writeHead(200, { 'content-type': 'application/json' });
+  res.end(JSON.stringify(q === '%.exemplo.test' ? [
+    { name_value: 'www.exemplo.test\nexemplo.test', not_before: '2025-01-10T00:00:00', not_after: '2026-01-10T00:00:00' },
+    { name_value: '*.exemplo.test', not_before: '2024-05-01T00:00:00', not_after: '2025-05-01T00:00:00' },
+    { name_value: 'homologacao.exemplo.test', not_before: '2023-03-01T00:00:00', not_after: '2023-06-01T00:00:00' },
+    { name_value: 'outro.site.test', not_before: '2023-03-01T00:00:00', not_after: '2023-06-01T00:00:00' },
+  ] : []));
+});
+await new Promise(r => crtsh.listen(0, '127.0.0.1', r));
+
 // --- Telegram de mentira: guarda as mensagens ---
 const telegram = [];
 const apiTelegram = http.createServer(async (req, res) => {
@@ -97,7 +110,7 @@ await new Promise(r => apiJira.listen(0, '127.0.0.1', r));
 let saida = '';
 const subir = () => {
   const p = spawn(process.execPath, [join(APP, 'iniciar.js'), '--dados', dados], {
-    stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, SONDA_API_GITHUB: `http://127.0.0.1:${github.address().port}`, SONDA_API_TELEGRAM: `http://127.0.0.1:${apiTelegram.address().port}`, SONDA_AGENDA_INTERVALO: '500', SONDA_CHAMADOS_LIVRE: '1', SONDA_CERT_HORA: '0', TZ: 'UTC' },
+    stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, SONDA_API_GITHUB: `http://127.0.0.1:${github.address().port}`, SONDA_API_TELEGRAM: `http://127.0.0.1:${apiTelegram.address().port}`, SONDA_AGENDA_INTERVALO: '500', SONDA_CHAMADOS_LIVRE: '1', SONDA_CERT_HORA: '0', SONDA_CRTSH_URL: `http://127.0.0.1:${crtsh.address().port}/`, TZ: 'UTC' },
   });
   p.stdout.on('data', d => saida += d); p.stderr.on('data', d => saida += d);
   return p;
@@ -340,6 +353,22 @@ try {
   assert.ok(relApi.includes('API (Swagger)') && relApi.includes('rotas lidas de'), 'relatório diz que leu a especificação');
   assert.ok(relApi.includes('/api/busca') && relApi.includes('Rota da API responde sem autenticação'), 'acha as falhas da API');
   console.log('ok: API pelo Swagger/OpenAPI');
+
+  // --- Descobrir sistemas pelos certificados públicos ---
+  assert.match((await admin('/sistemas/descobrir', { csrf, dominio: 'não é domínio' })).html, /Domínio inválido/);
+  await admin('/sistemas', { csrf, nome: 'Site www', url: 'https://www.exemplo.test' });
+  assert.equal((await admin('/sistemas/descobrir', { csrf, dominio: 'https://exemplo.test/', avisar: '1' })).local, '/sistemas/descobrir');
+  assert.ok(await esperar(async () => (await admin('/sistemas/descobrir')).html.includes('homologacao.exemplo.test'), 20000), 'mostra os nomes achados');
+  const desc = (await admin('/sistemas/descobrir')).html;
+  assert.ok(!desc.includes('outro.site.test') && !desc.includes('*.exemplo'), 'só nomes do domínio, sem curinga');
+  assert.ok(/homologacao\.exemplo\.test<\/span><span class="selo selo--aviso"/.test(desc), 'marca o nome de homologação');
+  assert.ok(desc.includes('não respondem mais'), 'separa os nomes que não existem no DNS');
+  assert.ok(JSON.parse(await readFile(join(dados, 'preferencias.json'), 'utf8')).descoberta.avisar === true, 'guarda a opção de procurar toda semana');
+  const novoPre = (await admin('/sistemas/novo?url=https%3A%2F%2Fhomologacao.exemplo.test&nome=homologacao.exemplo.test')).html;
+  assert.ok(novoPre.includes('value="https://homologacao.exemplo.test"'), 'cadastrar já vem com o endereço');
+  const telaWww = (await admin('/sistemas')).html; const mW = [...telaWww.matchAll(/id="s-([0-9a-f-]{36})"/g)].find(m => telaWww.slice(m.index, m.index + 300).includes('Site www'));
+  await admin(`/sistemas/${mW[1]}/remover`, { csrf });
+  console.log('ok: descobrir sistemas (certificados públicos)');
 
   // --- Perfil "Só configuração": não manda nada nos parâmetros ---
   const vc = await admin('/varreduras', { csrf, sistema: idSis, caminho: '', perfil: 'configuracao' });
@@ -666,7 +695,7 @@ try {
 } catch (e) {
   console.error(saida.slice(-3000)); throw e;
 } finally {
-  proc.kill(); site.fechar(); github.close(); apiTelegram.close(); smtpFalso.close(); apiJira.close();
+  proc.kill(); site.fechar(); github.close(); apiTelegram.close(); smtpFalso.close(); apiJira.close(); crtsh.close();
   await new Promise(r => setTimeout(r, 500));
   await rm(dados, { recursive: true, force: true });
 }

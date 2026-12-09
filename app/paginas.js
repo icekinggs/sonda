@@ -25,12 +25,12 @@ const ACOES = {
   avisos_configurados: 'Configurou avisos', aviso_falhou: 'Aviso não enviado', aviso_teste: 'Enviou aviso de teste',
   chamados_configurados: 'Configurou chamados', chamado_aberto: 'Abriu chamado', chamado_falhou: 'Chamado não aberto',
   auditoria_exportada: 'Baixou a auditoria', certificado_vencendo: 'Certificado perto de vencer',
-  integracao_criada: 'Criou chave de integração', integracao_revogada: 'Revogou chave de integração',
+  descoberta: 'Procurou nomes do domínio', integracao_criada: 'Criou chave de integração', integracao_revogada: 'Revogou chave de integração',
 };
 const GRUPOS_AUDITORIA = {
   acessos: ['Acessos', ['login', 'login_falhou', 'sair', 'senha_trocada', 'instalar', 'auditoria_exportada', 'duas_etapas_ligada', 'duas_etapas_desligada', 'duas_etapas_redefinida', 'codigos_recuperacao_gerados', 'codigo_recuperacao_usado']],
   varreduras: ['Varreduras', ['varredura_iniciada', 'varredura_cancelada', 'varredura_excluida', 'varredura_recusada', 'falha_tratada', 'falha_retestada']],
-  sistemas: ['Sistemas', ['sistema_add', 'sistema_alterado', 'sistema_remove', 'login_testado']],
+  sistemas: ['Sistemas', ['sistema_add', 'sistema_alterado', 'sistema_remove', 'login_testado', 'descoberta']],
   usuarios: ['Usuários', ['usuario_criado', 'usuario_alterado', 'senha_redefinida']],
   atualizacoes: ['Atualizações', ['atualizacao_config', 'atualizacao_aplicada']],
   configuracoes: ['Configurações', ['config_alterada']],
@@ -1204,7 +1204,7 @@ export function telaSistemas(c, sistemas, nomes, lista) {
   <td class="acoes-linha"><div class="acoes"><a class="botao botao--secundario botao--pequeno" href="/sistemas/${s.id}">${ic('lapis')}Editar</a>${confirmar(c, `/sistemas/${s.id}/remover`, `${ic('lixo')}<span class="so-movel">Remover</span>`, `<strong>Remover ${esc(s.nome)}?</strong> Ninguém mais poderá iniciar varreduras nele. Os relatórios antigos continuam no histórico.`, 'Remover sistema', 'botao botao--fantasma botao--pequeno', `Remover ${s.nome}`)}</div></td>
 </tr>`;
   };
-  const novo = `<a class="botao botao--primario" href="/sistemas/novo">${ic('mais')}Cadastrar sistema</a>`;
+  const novo = `<a class="botao botao--secundario" href="/sistemas/descobrir">${ic('globo')}Descobrir sistemas</a><a class="botao botao--primario" href="/sistemas/novo">${ic('mais')}Cadastrar sistema</a>`;
   return layout('Sistemas', `${cabecalho('Sistemas', { sub: 'Só estes endereços podem ser testados. A varredura nunca sai do caminho cadastrado.', acoes: novo })}${avisos(c)}
 ${sistemas.length ? `<div class="tabela-envoltorio"><table class="tabela tabela--lista">
   <caption class="visualmente-oculto">Sistemas cadastrados</caption>
@@ -1761,6 +1761,53 @@ export function telaChamados(c, { ch = {} }) {
   <p>O chamado não leva as evidências das falhas, só onde elas estão.</p>
 </aside>
 </div>`, c, { ativo: 'chamados' });
+}
+
+// ---------- Descobrir sistemas (nomes do domínio nos certificados públicos) ----------
+export function telaDescoberta(c, { d = {}, rodando = null, sugerido = '', cadastrado = () => false }) {
+  const f = c.form || null;
+  const dominio = f ? f.dominio : d.dominio || sugerido;
+  const nomes = d.nomes || [];
+  const ativos = nomes.filter(x => x.ip); const fora = nomes.filter(x => !x.ip);
+  const pendentes = ativos.filter(x => !cadastrado(x.nome));
+  const ordem = (a, b) => Number(!!b.novo) - Number(!!a.novo) || Number(!!b.atencao) - Number(!!a.atencao) || a.nome.localeCompare(b.nome);
+  const linha = x => {
+    const ja = cadastrado(x.nome);
+    return `<tr><td><div class="celula-linha"><span class="mono">${esc(x.nome)}</span>${x.novo ? '<span class="selo selo--marca">novo</span>' : ''}${x.atencao ? `<span class="selo selo--aviso" title="O nome parece de ambiente de teste, antigo ou de administração">${ic('aviso')}atenção</span>` : ''}</div></td>
+<td class="mono texto-2">${x.ip ? esc(x.ip) : '<span class="texto-3">não responde</span>'}</td>
+<td class="texto-2 sem-quebra">${x.primeiro ? esc(x.primeiro.split('-').reverse().join('/')) : '—'}</td>
+<td>${ja ? `<span class="selo selo--sucesso">${ic('check')}Cadastrado</span>` : x.ip ? `<a class="botao botao--secundario botao--pequeno" href="/sistemas/novo?url=${encodeURIComponent('https://' + x.nome)}&amp;nome=${encodeURIComponent(x.nome)}">${ic('mais')}Cadastrar</a>` : ''}</td></tr>`;
+  };
+  const tabela = lista => `<div class="tabela-envoltorio" tabindex="0" role="region" aria-label="Nomes encontrados"><table class="tabela tabela--densa"><thead><tr><th scope="col">Nome</th><th scope="col">Endereço no DNS</th><th scope="col">Primeiro certificado</th><th scope="col"><span class="visualmente-oculto">Ação</span></th></tr></thead><tbody>${[...lista].sort(ordem).map(linha).join('')}</tbody></table></div>`;
+  const resultado = rodando ? `<div class="alerta alerta--info" role="status">${ic('relogio')}<div><strong>Procurando nomes de ${esc(rodando.dominio)}…</strong> Pode levar alguns minutos num domínio grande. Esta página recarrega sozinha.</div></div>`
+    : d.erro ? alerta('erro', `<strong>A busca falhou</strong> (${relativa(d.erroEm)}): ${esc(d.erro)}`)
+    : !nomes.length ? (d.em ? '<p class="texto-3">Nenhum nome encontrado nos certificados públicos deste domínio.</p>' : '')
+    : `<section class="secao" aria-labelledby="t-achados">
+  <div class="secao-cabecalho"><h2 class="secao-titulo" id="t-achados">${plural(ativos.length, 'nome responde', 'nomes respondem')} no DNS${pendentes.length ? ` · ${plural(pendentes.length, 'não está cadastrado', 'não estão cadastrados')}` : ''}</h2><span class="minimo texto-3">${esc(d.dominio)} · ${relativa(d.em)}</span></div>
+  ${pendentes.some(x => x.atencao) ? alerta('aviso', `<strong>${plural(pendentes.filter(x => x.atencao).length, 'nome parece', 'nomes parecem')} de homologação, teste, sistema antigo ou administração</strong> e não ${pendentes.filter(x => x.atencao).length === 1 ? 'está cadastrado' : 'estão cadastrados'}. Esses costumam ser esquecidos, sem atualização e com senha fraca.`) : ''}
+  ${ativos.length ? tabela(ativos) : ''}
+  ${fora.length ? `<details class="mt-4"><summary>${plural(fora.length, 'nome não responde mais', 'nomes não respondem mais')} no DNS</summary>${tabela(fora)}</details>` : ''}
+</section>`;
+  return layout('Descobrir sistemas', `${cabecalho('Descobrir sistemas', { sobre: migalha('/sistemas', 'Sistemas', 'Descobrir'), sub: 'Todo site com HTTPS público ganha um registro nos certificados públicos. A Sonda procura os nomes do domínio da empresa e mostra os que ainda não estão cadastrados.' })}${avisos(c)}
+<div class="grade-lateral grade-lateral--larga">
+<div>
+<form class="formulario mb-6" method="post" action="/sistemas/descobrir">${campoCsrf(c)}
+  <div class="formulario-linha">
+    ${campo('desc-dominio', 'Domínio', `<input class="entrada entrada--mono" id="desc-dominio" name="dominio" type="text" maxlength="253" required spellcheck="false" autocapitalize="none" placeholder="empresa.com.br" value="${esc(dominio)}">`)}
+    <button class="botao botao--primario" type="submit"${rodando ? ' disabled' : ''}>${ic('globo')}Procurar</button>
+  </div>
+  <label class="caixa-selecao"><input type="checkbox" name="avisar" value="1"${(f ? f.avisar === '1' : d.avisar) ? ' checked' : ''}><span class="caixa-selecao-texto">Procurar toda semana e avisar quando aparecer nome novo</span><span class="campo-dica">O aviso vai pelos canais da tela Avisos. <button class="botao-link" type="submit" name="salvar" value="1">Só salvar esta opção</button></span></label>
+</form>
+${resultado}
+</div>
+<aside class="prosa pequeno">
+  <h2 class="lado-titulo">Como funciona</h2>
+  <p>A Sonda consulta o <a href="https://crt.sh" rel="noopener noreferrer" target="_blank">crt.sh</a>, que guarda todos os certificados HTTPS públicos, e pergunta ao DNS se cada nome ainda existe. Ela <strong>não acessa</strong> esses sites: só testa o que for cadastrado.</p>
+  <p>Nomes como <span class="mono">homologacao.</span>, <span class="mono">teste.</span>, <span class="mono">antigo.</span> e <span class="mono">admin.</span> aparecem marcados: costumam ficar esquecidos e sem atualização.</p>
+  <h2 class="lado-titulo mt-4">O que não aparece</h2>
+  <p>Sistemas só com HTTP, só na rede interna ou com certificado da CA da própria empresa não entram nos certificados públicos.</p>
+</aside>
+</div>`, c, { ativo: 'sistemas', refresh: rodando ? 5 : 0 });
 }
 
 // ---------- Integrações (CI/CD) ----------

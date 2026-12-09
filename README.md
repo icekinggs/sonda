@@ -166,6 +166,11 @@ ser testado.
   ninguém inicia varredura, a agendada espera e a que estiver rodando para sozinha.
 - Marque **aceitar certificado interno** para sistemas com HTTPS da própria empresa.
 
+**Descobrir sistemas:** em Sistemas → **Descobrir sistemas**, informe o domínio da empresa. A Sonda procura nos
+certificados HTTPS públicos (crt.sh) os nomes desse domínio, confere no DNS quais ainda existem e marca os que parecem
+esquecidos (`homologacao.`, `teste.`, `antigo.`, `admin.`). Ela não acessa esses sites: só mostra e oferece cadastrar.
+Pode procurar toda semana e avisar quando aparecer nome novo.
+
 ### 2. Varrer e ler o relatório
 
 Em **Varreduras**, escolha o sistema e, se quiser, um caminho inicial dentro dele. O relatório mostra se o login funcionou e
