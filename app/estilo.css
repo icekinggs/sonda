@@ -2958,3 +2958,18 @@ html.tema-escuro .novidades-fundo { background: rgba(0, 0, 0, 0.6); }
 
 /* Linha com um campo só e o botão ao lado (Descobrir sistemas) */
 .formulario-linha--botao { grid-template-columns: minmax(0, 1fr) auto; }
+
+/* Login pela conta da empresa: botão acima do formulário e o "ou" entre os dois */
+.botao-sso { margin-bottom: var(--e-4); }
+.separador-ou { display: flex; align-items: center; gap: var(--e-3); margin: 0 0 var(--e-4); font-size: var(--t-12); color: var(--texto-3); }
+.separador-ou::before, .separador-ou::after { content: ""; flex: 1; border-top: var(--linha); }
+/* E-mail do usuário dentro do menu de ações */
+.menu-acoes-email { display: grid; gap: 6px; padding: var(--e-2); }
+.menu-acoes-email-linha { display: flex; gap: 6px; }
+.menu-acoes-email-linha .entrada { min-width: 0; flex: 1; height: 32px; font-size: var(--t-13); }
+.menu-acoes-caixa .menu-acoes-email .botao { width: auto; }
+/* Conta da empresa: mostra só o campo do provedor escolhido */
+@supports selector(:has(*)) {
+  .form-sso:not(:has(input[name="provedor"][value="microsoft"]:checked)) .so-microsoft,
+  .form-sso:not(:has(input[name="provedor"][value="oidc"]:checked)) .so-oidc { display: none; }
+}

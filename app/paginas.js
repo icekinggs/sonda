@@ -19,7 +19,7 @@ const ACOES = {
   login: 'Entrou', login_falhou: 'Login recusado', sair: 'Saiu', instalar: 'Instalou o sistema', varredura_iniciada: 'Iniciou varredura',
   varredura_cancelada: 'Cancelou varredura', varredura_excluida: 'Excluiu varredura', varredura_recusada: 'Tentou alvo fora do escopo',
   sistema_add: 'Cadastrou sistema', sistema_alterado: 'Alterou sistema', sistema_remove: 'Removeu sistema', login_testado: 'Testou login de sistema',
-  usuario_criado: 'Criou usuário', usuario_alterado: 'Alterou usuário', senha_redefinida: 'Redefiniu senha', senha_trocada: 'Trocou a própria senha', duas_etapas_ligada: 'Ligou a verificação em duas etapas', duas_etapas_desligada: 'Desligou a verificação em duas etapas', duas_etapas_redefinida: 'Desligou as duas etapas de outra pessoa', codigos_recuperacao_gerados: 'Gerou códigos de recuperação', codigo_recuperacao_usado: 'Entrou com código de recuperação',
+  sso_configurado: 'Configurou login pela conta da empresa', usuario_criado: 'Criou usuário', usuario_alterado: 'Alterou usuário', senha_redefinida: 'Redefiniu senha', senha_trocada: 'Trocou a própria senha', duas_etapas_ligada: 'Ligou a verificação em duas etapas', duas_etapas_desligada: 'Desligou a verificação em duas etapas', duas_etapas_redefinida: 'Desligou as duas etapas de outra pessoa', codigos_recuperacao_gerados: 'Gerou códigos de recuperação', codigo_recuperacao_usado: 'Entrou com código de recuperação',
   falha_tratada: 'Tratou falha', atualizacao_config: 'Configurou atualização', atualizacao_aplicada: 'Atualizou o sistema', config_alterada: 'Alterou configurações',
   endereco_configurado: 'Configurou endereço e HTTPS', dns_apontado: 'Apontou o nome no DNS', certificado_instalado: 'Instalou certificado HTTPS', certificado_falhou: 'Certificado HTTPS falhou', porta_alterada: 'Mudou a porta', so_cloudflare: 'Mudou o acesso só pela Cloudflare', falha_retestada: 'Testou falha de novo',
   avisos_configurados: 'Configurou avisos', aviso_falhou: 'Aviso não enviado', aviso_teste: 'Enviou aviso de teste',
@@ -31,7 +31,7 @@ const GRUPOS_AUDITORIA = {
   acessos: ['Acessos', ['login', 'login_falhou', 'sair', 'senha_trocada', 'instalar', 'auditoria_exportada', 'duas_etapas_ligada', 'duas_etapas_desligada', 'duas_etapas_redefinida', 'codigos_recuperacao_gerados', 'codigo_recuperacao_usado']],
   varreduras: ['Varreduras', ['varredura_iniciada', 'varredura_cancelada', 'varredura_excluida', 'varredura_recusada', 'falha_tratada', 'falha_retestada']],
   sistemas: ['Sistemas', ['sistema_add', 'sistema_alterado', 'sistema_remove', 'login_testado', 'descoberta']],
-  usuarios: ['Usuários', ['usuario_criado', 'usuario_alterado', 'senha_redefinida']],
+  usuarios: ['Usuários', ['usuario_criado', 'usuario_alterado', 'senha_redefinida', 'sso_configurado']],
   atualizacoes: ['Atualizações', ['atualizacao_config', 'atualizacao_aplicada']],
   configuracoes: ['Configurações', ['config_alterada']],
   avisos: ['Avisos', ['avisos_configurados', 'aviso_teste', 'aviso_falhou']],
@@ -407,17 +407,72 @@ function acesso(titulo, corpo, { refresh = 0 } = {}) {
 const marcaAcesso = `<div class="acesso-marca">${MARCA}<span class="marca-nome">sonda</span></div>`;
 
 // ---------- 01 Entrar · 02 Instalação · 03 Senha ----------
+const NOME_PROVEDOR = { microsoft: 'Microsoft', google: 'Google', oidc: 'conta da empresa' };
+const ssoLigado = () => preferencias.sso?.ativo && preferencias.sso.clientId && preferencias.sso.segredo ? preferencias.sso : null;
 export const telaLogin = c => acesso('Entrar', `${marcaAcesso}
 <div class="acesso-cartao">
   <h1 class="acesso-titulo">Entrar</h1>
-  <p class="acesso-texto">Use o usuário e a senha que o administrador criou para você.</p>
+  <p class="acesso-texto">${ssoLigado() ? 'Entre com a conta da empresa ou com o usuário e a senha da Sonda.' : 'Use o usuário e a senha que o administrador criou para você.'}</p>
   ${avisos(c)}
+  ${ssoLigado() ? `<a class="botao botao--secundario botao--bloco botao-sso" href="/login/empresa">${ic('entrar')}Entrar com a ${ssoLigado().provedor === 'oidc' ? 'conta da empresa' : `conta ${NOME_PROVEDOR[ssoLigado().provedor]}`}</a>
+  <p class="separador-ou"><span>ou</span></p>` : ''}
   <form class="formulario formulario--compacto" method="post" action="/login">
     ${campo('usuario', 'Usuário', `<input class="entrada" name="login" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" required${c.erro ? '' : ' autofocus'} value="${esc(c.login)}">`)}
     ${campo('senha', 'Senha', `<input class="entrada" name="senha" type="password" autocomplete="current-password" required${c.erro ? ' autofocus' : ''}>`)}
     <button class="botao botao--primario botao--bloco" type="submit">Entrar</button>
   </form>
 </div>`);
+
+// Voltando do login da empresa: segue sozinha para o início (o navegador só manda o cookie numa navegação daqui).
+export const telaEntrando = () => acesso('Entrando', `${marcaAcesso}
+<div class="acesso-cartao">
+  <h1 class="acesso-titulo">Entrando…</h1>
+  <p class="acesso-texto">Login pela conta da empresa confirmado.</p>
+  <a class="botao botao--primario botao--bloco" href="/">Continuar</a>
+</div>`, { refresh: '0; url=/' });
+
+// Configuração do login pela conta da empresa (OpenID Connect).
+export function telaContaEmpresa(c, { x = {}, retorno = '' }) {
+  const f = c.form || null;
+  const val = (k, salvo) => esc(f ? f[k] ?? '' : salvo ?? '');
+  const prov = f ? f.provedor : x.provedor || 'microsoft';
+  const opcao = (v, t) => `<label class="opcao-chamado"><input type="radio" name="provedor" value="${v}"${prov === v ? ' checked' : ''}><span>${t}</span></label>`;
+  const tenant = x.provedor === 'microsoft' ? /microsoftonline\.com\/([^/]+)\/v2\.0$/.exec(x.emissor || '')?.[1] : '';
+  const ligado = !!(f ? f.ativo === '1' : x.ativo);
+  return layout('Conta da empresa', `${cabecalho('Entrar com a conta da empresa', { sobre: migalha('/usuarios', 'Usuários', 'Conta da empresa'), sub: 'As pessoas entram na Sonda com a conta Microsoft, Google ou do provedor da empresa. Quem sai da empresa perde o acesso junto.' })}${avisos(c)}
+${x.ativo && !f ? alerta('sucesso', `<strong>Ligado.</strong> A tela de entrada mostra o botão "Entrar com a ${prov === 'oidc' ? 'conta da empresa' : 'conta ' + NOME_PROVEDOR[prov]}".`) : ''}
+<div class="grade-lateral grade-lateral--larga">
+<form class="formulario form-sso" method="post" action="/usuarios/conta-empresa">${campoCsrf(c)}
+  <label class="caixa-selecao"><input type="checkbox" name="ativo" value="1"${ligado ? ' checked' : ''}><span class="caixa-selecao-texto">Permitir entrar com a conta da empresa</span><span class="campo-dica">Usuário e senha da Sonda continuam funcionando.</span></label>
+  <fieldset class="formulario-grupo"><legend class="formulario-grupo-titulo">Provedor</legend>
+    <div class="opcoes-chamado">${opcao('microsoft', 'Microsoft (Entra ID)')}${opcao('google', 'Google Workspace')}${opcao('oidc', 'Outro (OpenID Connect)')}</div>
+    <div class="so-microsoft">${campo('sso-tenant', 'ID do locatário (tenant) da Microsoft', `<input class="entrada entrada--mono" name="tenant" type="text" maxlength="80" spellcheck="false" autocapitalize="none" placeholder="00000000-0000-0000-0000-000000000000" value="${val('tenant', tenant)}">`, { dica: 'Fica em Entra ID → Visão geral. Use o ID, não "common": assim só contas da sua empresa entram.' })}</div>
+    <div class="so-oidc">${campo('sso-emissor', 'Emissor (issuer)', `<input class="entrada entrada--mono" name="emissor" type="url" maxlength="300" spellcheck="false" autocapitalize="none" placeholder="https://sso.empresa.com.br/realms/empresa" value="${val('emissor', x.provedor === 'oidc' ? x.emissor : '')}">`, { dica: 'Keycloak, Okta, ADFS, Authentik... A Sonda lê o resto de /.well-known/openid-configuration.' })}</div>
+  </fieldset>
+  <fieldset class="formulario-grupo"><legend class="formulario-grupo-titulo">Aplicativo registrado no provedor</legend>
+    <div class="duas-colunas">
+      ${campo('sso-client', 'Client ID', `<input class="entrada entrada--mono" name="clientId" type="text" maxlength="200" spellcheck="false" autocapitalize="none" value="${val('clientId', x.clientId)}">`, { dica: 'Também chamado de ID do aplicativo (cliente).' })}
+      ${campo('sso-segredo', 'Client secret', `<input class="entrada entrada--mono" name="segredo" type="password" maxlength="500" autocomplete="new-password"${x.segredo ? ' placeholder="••••••••  (salvo)"' : ''}>`, { dica: x.segredo ? 'Salvo e cifrado. Deixe em branco para manter.' : 'Fica cifrado no servidor.' })}
+    </div>
+    <div class="campo"><span class="campo-rotulo">Endereço de retorno (redirect URI)</span><pre class="evidencia chave-nova-valor">${esc(retorno)}</pre><p class="campo-dica">Cadastre exatamente este endereço no aplicativo, como "Web". Ele vem do endereço que você está usando agora: entre pelo nome definitivo da Sonda antes de salvar.</p></div>
+  </fieldset>
+  <fieldset class="formulario-grupo"><legend class="formulario-grupo-titulo">Quem pode entrar</legend>
+    ${campo('sso-dominios', 'Domínios de e-mail permitidos', `<input class="entrada entrada--mono" name="dominios" type="text" maxlength="300" spellcheck="false" autocapitalize="none" placeholder="empresa.com.br" value="${val('dominios', (x.dominios || []).join(', '))}">`, { dica: 'Separe por vírgula. Em branco: qualquer domínio, mas só quem já tem usuário na Sonda com o mesmo e-mail.' })}
+    <label class="caixa-selecao"><input type="checkbox" name="criar" value="1"${(f ? f.criar === '1' : x.criar) ? ' checked' : ''}><span class="caixa-selecao-texto">Criar como analista quem entrar pela primeira vez</span><span class="campo-dica">Só para e-mails dos domínios acima. Sem esta opção, a pessoa precisa ter um usuário na Sonda com o mesmo e-mail (cadastre em Usuários).</span></label>
+  </fieldset>
+  <div class="formulario-acoes"><button class="botao botao--primario" type="submit">Salvar e conferir</button></div>
+</form>
+<aside class="prosa pequeno">
+  <h2 class="lado-titulo">Como funciona</h2>
+  <p>O botão leva ao login da empresa. Na volta, a Sonda confere a assinatura do token com as chaves públicas do provedor, o emissor, o aplicativo, a validade e se o login começou neste navegador.</p>
+  <p>A pessoa entra no usuário da Sonda que tem o mesmo e-mail. Desativar o usuário na Sonda bloqueia a entrada, mesmo com a conta da empresa ativa. Quem tem verificação em duas etapas na Sonda continua digitando o código.</p>
+  <h2 class="lado-titulo mt-4">Microsoft</h2>
+  <p>Entra ID → Registros de aplicativo → Novo registro. Em Autenticação, adicione a plataforma Web com o endereço de retorno. Em Certificados e segredos, crie o client secret.</p>
+  <h2 class="lado-titulo mt-4">Google</h2>
+  <p>Google Cloud → APIs e serviços → Credenciais → ID do cliente OAuth (aplicativo da Web), com o endereço de retorno.</p>
+</aside>
+</div>`, c, { ativo: 'usuarios' });
+}
 
 // Segunda etapa do login: o código do app autenticador (ou um código de recuperação).
 export const telaCodigo = c => acesso('Código de verificação', `${marcaAcesso}
@@ -1343,19 +1398,21 @@ export function telaUsuarios(c, lista, senhaNova) {
       : '<span class="selo selo--sucesso">ativo</span>';
     // Ações num menu: a tabela não estoura na largura e "Desativar" fica separado, com o aviso junto.
     const itemMenu = (acao, texto, classe = 'botao botao--fantasma botao--pequeno') => formBotao(c, acao, texto, classe);
-    const acoes = eu ? `<a class="botao botao--secundario botao--pequeno" href="/conta">${ic('cadeado')}Minha senha</a>`
+    const formEmail = u => `<form class="menu-acoes-email" method="post" action="/usuarios/${u.id}/email">${campoCsrf(c)}<label class="campo-rotulo" for="email-${u.id}">E-mail da conta da empresa</label><span class="menu-acoes-email-linha"><input class="entrada" id="email-${u.id}" name="email" type="email" maxlength="200" value="${esc(u.email)}" placeholder="nome@empresa.com.br"><button class="botao botao--secundario botao--pequeno" type="submit">Salvar</button></span></form>`;
+    const acoes = eu ? `<a class="botao botao--secundario botao--pequeno" href="/conta">${ic('cadeado')}Minha senha</a><details class="confirmar menu-acoes"><summary class="botao botao--fantasma botao--pequeno" aria-label="E-mail de ${esc(u.nome)}">E-mail${ic('baixo', 'icone--14')}</summary><div class="confirmar-caixa menu-acoes-caixa">${formEmail(u)}</div></details>`
       : !u.ativo ? formBotao(c, `/usuarios/${u.id}/ativo`, 'Reativar')
         : `<details class="confirmar menu-acoes"><summary class="botao botao--secundario botao--pequeno" aria-label="Ações para ${esc(u.nome)}">Ações${ic('baixo', 'icone--14')}</summary>
 <div class="confirmar-caixa menu-acoes-caixa" role="menu">
   ${itemMenu(`/usuarios/${u.id}/papel`, `${ic('usuarios')}${u.papel === 'admin' ? 'Tornar analista' : 'Tornar administrador'}`)}
   ${itemMenu(`/usuarios/${u.id}/senha`, `${ic('cadeado')}Redefinir senha`)}
   ${u.duasEtapas?.ativo ? itemMenu(`/usuarios/${u.id}/duasetapas`, `${ic('cadeado')}Desligar duas etapas (perdeu o celular)`) : ''}
+  ${formEmail(u)}
   <hr>
   <p><strong>Desativar ${esc(u.nome)}?</strong> A pessoa sai na hora e não consegue mais entrar. O histórico continua na auditoria.</p>
   ${itemMenu(`/usuarios/${u.id}/ativo`, 'Desativar', 'botao botao--perigo-cheio botao--pequeno')}
 </div></details>`;
     return `<tr${eu ? ' class="linha-propria"' : u.ativo ? '' : ' class="linha-inativa"'}>
-  <td class="celula-topo"><div class="celula-linha"><span class="avatar" aria-hidden="true">${esc(iniciais(u.nome))}</span><div class="celula-principal"><div class="celula-linha"><span class="nome sem-quebra">${esc(u.nome)}</span>${eu ? '<span class="selo selo--marca">você</span>' : ''}</div><span class="endereco">${esc(u.login)}</span></div></div></td>
+  <td class="celula-topo"><div class="celula-linha"><span class="avatar" aria-hidden="true">${esc(iniciais(u.nome))}</span><div class="celula-principal"><div class="celula-linha"><span class="nome sem-quebra">${esc(u.nome)}</span>${eu ? '<span class="selo selo--marca">você</span>' : ''}</div><span class="endereco">${esc(u.login)}${u.email ? ` · ${esc(u.email)}` : ''}</span></div></div></td>
   <td data-rotulo="Papel">${u.papel === 'admin' ? `<span class="papel papel--admin">${ic('cadeado', 'icone--14')}Administrador</span>` : '<span class="papel">Analista</span>'}</td>
   <td data-rotulo="Situação"><div class="usuario-situacao">${situacao}${u.ativo && u.duasEtapas?.ativo ? `<span class="minimo texto-sucesso">${ic('cadeado', 'icone--14')}duas etapas</span>` : ''}<span class="minimo texto-3">${u.ultimoAcesso ? `entrou <time datetime="${esc(u.ultimoAcesso)}" title="${esc(dataCompleta(u.ultimoAcesso))}">${relativa(u.ultimoAcesso)}</time>` : 'nunca entrou'}</span></div></td>
   <td class="acoes-linha"><div class="acoes">${acoes}</div></td>
@@ -1371,7 +1428,8 @@ export function telaUsuarios(c, lista, senhaNova) {
     parados.length ? alerta('aviso', `<strong>${plural(parados.length, 'conta ativa está parada', 'contas ativas estão paradas')}</strong> há mais de ${DIAS_PARADO} dias: ${nomes(parados)}.<span class="alerta-detalhe">Conta que ninguém usa é porta de entrada. Se a pessoa saiu da equipe, desative em Ações.</span>`) : '',
     senhasVelhas.length ? alerta('aviso', `<strong>${plural(senhasVelhas.length, 'senha provisória', 'senhas provisórias')} sem uso há mais de ${DIAS_SENHA_PROVISORIA} dias</strong>: ${nomes(senhasVelhas)}.<span class="alerta-detalhe">Ela pode ter ficado em uma conversa ou e-mail. Redefina a senha e passe a nova direto para a pessoa.</span>`) : '',
   ].join('');
-  return layout('Usuários', `${cabecalho('Usuários', { sub: 'Quem pode entrar na Sonda e o que cada pessoa pode fazer.' })}${avisos(c)}
+  const contaEmpresa = `<a class="botao botao--secundario" href="/usuarios/conta-empresa">${ic('entrar')}Conta da empresa${preferencias.sso?.ativo ? ' (ligado)' : ''}</a>`;
+  return layout('Usuários', `${cabecalho('Usuários', { sub: 'Quem pode entrar na Sonda e o que cada pessoa pode fazer.', acoes: contaEmpresa })}${avisos(c)}
 ${senhaNova ? `<section class="senha-provisoria" role="status" aria-labelledby="t-senha">
   <p class="senha-provisoria-topo" id="t-senha">${ic('cadeado')}Senha provisória de ${esc(senhaNova.login)}</p>
   <div class="senha-valor-linha"><code class="senha-valor" tabindex="0" aria-label="Senha provisória: ${esc(senhaNova.senha)}">${esc(senhaNova.senha)}</code><span class="pequeno texto-2">Um clique seleciona tudo. Copie com Ctrl+C.</span></div>
@@ -1392,6 +1450,7 @@ ${senhaNova ? `<section class="senha-provisoria" role="status" aria-labelledby="
         <h2 class="secao-titulo" id="t-criar">Novo usuário</h2>
         ${campo('campo-nome', 'Nome', `<input class="entrada" name="nome" type="text" maxlength="80" autocomplete="off" placeholder="Ex.: Rafael Lima" required value="${esc(c.nome)}">`)}
         ${campo('campo-usuario', 'Usuário', `<input class="entrada entrada--mono" name="login" type="text" pattern="[a-zA-Z0-9._-]{3,40}" autocomplete="off" placeholder="rafael.lima" required autocapitalize="none" spellcheck="false" value="${esc(c.login)}">`, { dica: 'Letras, números, ponto, hífen ou sublinhado.' })}
+        ${campo('campo-email', 'E-mail', `<input class="entrada" name="email" type="email" maxlength="200" autocomplete="off" placeholder="rafael.lima@empresa.com.br" value="${esc(c.email)}">`, { opc: true, dica: preferencias.sso?.ativo ? 'Com ele, a pessoa entra com a conta da empresa.' : 'Serve para entrar com a conta da empresa, se for ligado.' })}
         <fieldset class="campo">
           <legend class="campo-rotulo">Papel</legend>
           <div class="papel-opcoes">

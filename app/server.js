@@ -4,7 +4,7 @@ import https from 'node:https';
 import { readFile, writeFile, unlink } from 'node:fs/promises';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { randomBytes, randomUUID, timingSafeEqual, createHash } from 'node:crypto';
+import { randomBytes, randomUUID, timingSafeEqual, createHash, createPublicKey, verify as verificarAssinatura } from 'node:crypto';
 import { varrer, CATALOGO, PERFIS, acharNavegador, certificadoDe, descobrirNomes, DOMINIO_OK } from './scanner.js';
 import * as atu from './atualizacao.js';
 
@@ -120,18 +120,62 @@ function sessaoDe(req) {
   if (!u?.ativo) { sessoes.delete(k); return null; } // desativar o usuário derruba a sessão na hora
   return { ...s, token: k, u };
 }
-function abrirSessao(res, u, aviso, outroCookie) {
+function abrirSessao(res, u, aviso, outroCookie, viaPagina = false) {
   const token = randomBytes(32).toString('hex');
   sessoes.set(hashSessao(token), { usuarioId: u.id, csrf: randomBytes(16).toString('hex'), expira: Date.now() + 8 * 3600e3 });
   const cookie = `${COOKIE}=${token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=28800${HTTPS ? '; Secure' : ''}`;
-  ir(res, aviso ? '/?ok=' + aviso : '/', { 'set-cookie': outroCookie ? [cookie, outroCookie] : cookie });
+  const h = { 'set-cookie': outroCookie ? [cookie, outroCookie] : cookie };
+  // Voltando de outro site (login da empresa), o navegador não manda o cookie Strict num redirecionamento:
+  // uma página nossa que segue sozinha para o início resolve.
+  if (viaPagina) return responder(res, 200, P.telaEntrando(), h);
+  ir(res, aviso ? '/?ok=' + aviso : '/', h);
 }
 // Login completo (senha e, se ligada, o código): zera as tentativas e registra.
-async function entrou(res, u, ip, login, outroCookie, detalhe = '') {
+async function entrou(res, u, ip, login, outroCookie, detalhe = '', viaPagina = false) {
   tentativas.delete('u:' + login);
   u.ultimoAcesso = new Date().toISOString(); await db.salvarUsuarios();
   db.auditar(u.login, 'login', detalhe, ip);
-  return abrirSessao(res, u, null, outroCookie);
+  return abrirSessao(res, u, null, outroCookie, viaPagina);
+}
+
+// ---------- Entrar com a conta da empresa (OpenID Connect: Microsoft Entra ID, Google, Keycloak, Okta...) ----------
+// Fluxo de código com PKCE. O token de identidade é conferido aqui: assinatura (chaves públicas do provedor),
+// emissor, destinatário (o client ID), validade e nonce. A pessoa entra se o e-mail for de um usuário da Sonda.
+const COOKIE_SSO = HTTPS ? '__Secure-sonda-sso' : 'sonda-sso';
+const ssoPendentes = new Map(); // state → { verificador, nonce, expira }
+let oidcCache = null;
+const b64url = b => Buffer.from(b).toString('base64url');
+const EMISSORES = { microsoft: t => `https://login.microsoftonline.com/${t}/v2.0`, google: () => 'https://accounts.google.com' };
+const cfgSso = () => { const x = db.preferencias.sso; return x?.ativo && x.clientId && x.segredo ? x : null; };
+async function oidc(emissor, renovarChaves = false) {
+  if (!oidcCache || oidcCache.emissor !== emissor || Date.now() - oidcCache.em > 3600e3) {
+    const r = await fetch(emissor.replace(/\/$/, '') + '/.well-known/openid-configuration', { signal: AbortSignal.timeout(15000) });
+    if (!r.ok) throw new Error(`o provedor respondeu HTTP ${r.status} na configuração (${emissor})`);
+    const conf = await r.json();
+    if (conf.issuer !== emissor) throw new Error(`o provedor diz que o emissor é ${conf.issuer}, e não ${emissor}`);
+    oidcCache = { emissor, em: Date.now(), conf, chaves: null };
+  }
+  if (!oidcCache.chaves || renovarChaves) oidcCache.chaves = (await (await fetch(oidcCache.conf.jwks_uri, { signal: AbortSignal.timeout(15000) })).json()).keys || [];
+  return oidcCache;
+}
+async function conferirIdToken(token, cfg, nonce) {
+  const partes = String(token || '').split('.');
+  if (partes.length !== 3) throw new Error('o provedor não mandou o token de identidade');
+  const cab = JSON.parse(Buffer.from(partes[0], 'base64url')); const c = JSON.parse(Buffer.from(partes[1], 'base64url'));
+  if (!['RS256', 'ES256'].includes(cab.alg)) throw new Error(`assinatura ${cab.alg} não aceita`);
+  let o = await oidc(cfg.emissor);
+  let jwk = o.chaves.find(k => k.kid === cab.kid);
+  if (!jwk) { o = await oidc(cfg.emissor, true); jwk = o.chaves.find(k => k.kid === cab.kid); } // o provedor trocou as chaves
+  if (!jwk) throw new Error('a chave que assinou o token não está publicada pelo provedor');
+  const ok = verificarAssinatura('sha256', Buffer.from(partes[0] + '.' + partes[1]), cab.alg === 'ES256' ? { key: createPublicKey({ key: jwk, format: 'jwk' }), dsaEncoding: 'ieee-p1363' } : createPublicKey({ key: jwk, format: 'jwk' }), Buffer.from(partes[2], 'base64url'));
+  if (!ok) throw new Error('a assinatura do token não confere');
+  const agora = Date.now() / 1000;
+  const aud = [].concat(c.aud);
+  if (c.iss !== o.conf.issuer) throw new Error('o token veio de outro emissor');
+  if (!aud.includes(cfg.clientId) || (aud.length > 1 && c.azp !== cfg.clientId)) throw new Error('o token foi emitido para outro aplicativo');
+  if (!(c.exp > agora - 60) || c.iat > agora + 300) throw new Error('o token está vencido (confira o relógio do servidor)');
+  if (c.nonce !== nonce) throw new Error('o token não é deste login (nonce diferente)');
+  return c;
 }
 // Segunda etapa do login: quem acertou a senha e ainda precisa digitar o código.
 const etapas = new Map();
@@ -599,7 +643,7 @@ async function rotear(req, res) {
   // Quem já está logado e volta para a entrada (botão voltar do navegador ou do mouse) segue direto para a visão geral.
   if ((caminho === '/login' || caminho === '/login/codigo') && req.method !== 'POST' && sessaoDe(req)) return ir(res, '/');
   if (caminho === '/login') {
-    if (req.method !== 'POST') return responder(res, 200, P.telaLogin({ aviso: AVISOS[url.searchParams.get('ok')] }));
+    if (req.method !== 'POST') return responder(res, 200, P.telaLogin({ aviso: AVISOS[url.searchParams.get('ok')], sso: cfgSso() }));
     const f = await lerForm(req);
     const login = (f.get('login') || '').trim().toLowerCase();
     if (bloqueado(ip, 'u:' + login)) return responder(res, 429, P.telaLogin({ erro: 'Muitas tentativas. Espere 15 minutos.', login }));
@@ -616,6 +660,66 @@ async function rotear(req, res) {
       return responder(res, 200, P.telaCodigo({}), { 'set-cookie': `${COOKIE_ETAPA}=${t}; HttpOnly; SameSite=Strict; Path=/login; Max-Age=300${HTTPS ? '; Secure' : ''}` });
     }
     return entrou(res, u, ip, login);
+  }
+  if (caminho === '/login/empresa') {
+    const cfg = cfgSso(); if (!cfg) return ir(res, '/login');
+    try {
+      const o = await oidc(cfg.emissor);
+      const state = randomBytes(24).toString('base64url'); const verificador = randomBytes(32).toString('base64url'); const nonce = randomBytes(16).toString('base64url');
+      for (const [k, x] of ssoPendentes) if (x.expira < Date.now()) ssoPendentes.delete(k);
+      if (ssoPendentes.size > 500) return responder(res, 429, P.telaLogin({ erro: 'Muitos logins pela conta da empresa ao mesmo tempo. Tente de novo em alguns minutos.' }));
+      ssoPendentes.set(state, { verificador, nonce, expira: Date.now() + 10 * 60e3 });
+      const destino = new URL(o.conf.authorization_endpoint);
+      for (const [k, v] of Object.entries({ client_id: cfg.clientId, response_type: 'code', redirect_uri: cfg.retorno, scope: 'openid email profile', state, nonce,
+        code_challenge: b64url(createHash('sha256').update(verificador).digest()), code_challenge_method: 'S256', prompt: 'select_account' })) destino.searchParams.set(k, v);
+      return ir(res, destino.href, { 'set-cookie': `${COOKIE_SSO}=${state}; HttpOnly; SameSite=Lax; Path=/login/empresa; Max-Age=600${HTTPS ? '; Secure' : ''}` });
+    } catch (e) {
+      db.auditar('sso', 'login_falhou', `conta da empresa: ${e.message}`, ip);
+      return responder(res, 502, P.telaLogin({ erro: `Não consegui falar com o provedor de login da empresa: ${e.message}. Use usuário e senha, ou avise o administrador.` }));
+    }
+  }
+  if (caminho === '/login/empresa/retorno') {
+    const cfg = cfgSso(); if (!cfg) return ir(res, '/login');
+    const limpar = `${COOKIE_SSO}=; Max-Age=0; Path=/login/empresa${HTTPS ? '; Secure' : ''}`;
+    const falhou = (motivo, quem = 'sso', mostrar = 'Não deu para entrar com a conta da empresa.') => { db.auditar(quem.slice(0, 80), 'login_falhou', `conta da empresa: ${motivo}`, ip); return responder(res, 401, P.telaLogin({ erro: mostrar }), { 'set-cookie': limpar }); };
+    const state = url.searchParams.get('state') || ''; const doCookie = new RegExp(`(?:^|;\\s*)${COOKIE_SSO}=([A-Za-z0-9_-]{32})`).exec(req.headers.cookie || '')?.[1];
+    const pend = ssoPendentes.get(state); ssoPendentes.delete(state);
+    if (bloqueado(ip)) return responder(res, 429, P.telaLogin({ erro: 'Muitas tentativas. Espere 15 minutos.' }));
+    if (!pend || pend.expira < Date.now() || doCookie !== state) { errou(ip); return falhou('retorno sem login começado neste navegador (state)', 'sso', 'O login pela conta da empresa expirou ou começou em outra aba. Tente de novo.'); }
+    if (url.searchParams.get('error')) return falhou(`o provedor recusou: ${umaLinha(url.searchParams.get('error_description') || url.searchParams.get('error'), 200)}`, 'sso', 'O login pela conta da empresa foi cancelado ou recusado pelo provedor.');
+    let c;
+    try {
+      const o = await oidc(cfg.emissor);
+      const r = await fetch(o.conf.token_endpoint, { method: 'POST', signal: AbortSignal.timeout(15000), headers: { 'content-type': 'application/x-www-form-urlencoded', accept: 'application/json' },
+        body: new URLSearchParams({ grant_type: 'authorization_code', code: url.searchParams.get('code') || '', redirect_uri: cfg.retorno, client_id: cfg.clientId, client_secret: db.decifrar(cfg.segredo), code_verifier: pend.verificador }) });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(`o provedor não trocou o código (${umaLinha(j.error_description || j.error || 'HTTP ' + r.status, 200)})`);
+      c = await conferirIdToken(j.id_token, cfg, pend.nonce);
+    } catch (e) { errou(ip); return falhou(e.message); }
+    const email = String(c.email || c.preferred_username || c.upn || '').trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return falhou('o provedor não informou o e-mail');
+    if (cfg.provedor === 'google' && c.email_verified !== true) return falhou(`${email}: e-mail não verificado no Google`, email);
+    const dominio = email.split('@')[1];
+    if (cfg.dominios?.length && !cfg.dominios.includes(dominio)) return falhou(`${email}: domínio fora da lista permitida`, email, `A conta ${email} não é de um domínio liberado para entrar na Sonda.`);
+    let u = db.usuarios.find(x => x.email === email);
+    if (!u && cfg.criar && cfg.dominios?.length) {
+      let login = email.split('@')[0].toLowerCase().replace(/[^a-z0-9._-]/g, '').slice(0, 36) || 'usuario'; if (login.length < 3) login += '_sso';
+      const base = login; for (let i = 2; db.usuarios.some(x => x.login === login); i++) login = `${base}${i}`;
+      u = { id: randomUUID(), nome: umaLinha(c.name, 80) || email, login, email, papel: 'analista', ativo: true, trocarSenha: false, sso: true, notasVistas: atu.versaoAtual.commit, criadoEm: new Date().toISOString(), ...await db.hashSenha(randomBytes(24).toString('base64url')) };
+      db.usuarios.push(u); await db.salvarUsuarios();
+      db.auditar(login, 'usuario_criado', `${login} (analista), criado no primeiro login pela conta da empresa (${email})`, ip);
+    }
+    if (!u) return falhou(`${email}: não é e-mail de nenhum usuário da Sonda`, email, `A conta ${email} não tem acesso à Sonda. Peça a um administrador para cadastrar esse e-mail no seu usuário.`);
+    if (!u.ativo) return falhou(`${email}: conta desativada`, u.login, 'Sua conta na Sonda está desativada.');
+    // Ainda com a senha provisória: quem entra pela conta da empresa não precisa dela. Ela deixa de valer
+    // (não fica uma senha esquecida circulando); se a pessoa quiser senha, o administrador redefine.
+    if (u.trocarSenha) { Object.assign(u, await db.hashSenha(randomBytes(24).toString('base64url')), { trocarSenha: false, sso: true }); delete u.senhaProvisoriaEm; await db.salvarUsuarios(); }
+    if (u.duasEtapas?.ativo) { // a verificação em duas etapas da Sonda continua valendo
+      const t = randomBytes(32).toString('hex');
+      etapas.set(t, { usuarioId: u.id, expira: Date.now() + 5 * 60e3, erros: 0 });
+      return responder(res, 200, P.telaCodigo({}), { 'set-cookie': [limpar, `${COOKIE_ETAPA}=${t}; HttpOnly; SameSite=Lax; Path=/login; Max-Age=300${HTTPS ? '; Secure' : ''}`] });
+    }
+    return entrou(res, u, ip, u.login, limpar, `pela conta da empresa (${email})`, true);
   }
   if (caminho === '/login/codigo') {
     if (req.method !== 'POST') return ir(res, '/login');
@@ -999,22 +1103,59 @@ async function rotear(req, res) {
     }
   }
 
+  if (caminho === '/usuarios/conta-empresa') {
+    const retorno = baseDe(req) + '/login/empresa/retorno';
+    const ant = db.preferencias.sso || {};
+    const tela = (extra = {}, status = 200) => responder(res, status, P.telaContaEmpresa({ ...c, ...extra }, { x: db.preferencias.sso || {}, retorno: ant.ativo && ant.retorno ? ant.retorno : retorno }));
+    if (!f) return tela();
+    const form = Object.fromEntries(['ativo', 'provedor', 'tenant', 'emissor', 'clientId', 'dominios', 'criar'].map(k => [k, umaLinha(f.get(k), 300)]));
+    const erro = m => tela({ erro: m, form }, 400);
+    const provedor = ['microsoft', 'google', 'oidc'].includes(form.provedor) ? form.provedor : 'microsoft';
+    const dominios = [...new Set(form.dominios.toLowerCase().split(/[,;\s]+/).map(d => d.replace(/^@/, '')).filter(Boolean))];
+    if (dominios.some(d => !DOMINIO_OK.test(d))) return erro('Domínio de e-mail inválido. Use algo como empresa.com.br.');
+    if (form.criar === '1' && !dominios.length) return erro('Para criar usuários sozinho, informe os domínios de e-mail permitidos.');
+    let emissor = '';
+    if (provedor === 'microsoft') {
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(form.tenant) && !/^[a-z0-9-]+\.onmicrosoft\.com$|^[a-z0-9.-]+\.[a-z]{2,}$/i.test(form.tenant) || /^(common|organizations|consumers)$/i.test(form.tenant)) return erro('Informe o ID do locatário (tenant) da Microsoft, como 00000000-0000-0000-0000-000000000000. "common" não serve: deixaria entrar qualquer conta Microsoft.');
+      emissor = EMISSORES.microsoft(form.tenant.toLowerCase());
+    } else if (provedor === 'google') emissor = EMISSORES.google();
+    else {
+      let u; try { u = new URL(form.emissor); } catch { /* inválido */ }
+      if (!u || u.protocol !== 'https:' && !(process.env.SONDA_SSO_HTTP === '1' && u.protocol === 'http:')) return erro('O emissor precisa ser um endereço https://.');
+      emissor = form.emissor.replace(/\/$/, '');
+    }
+    const segredo = f.get('segredo') || '';
+    const mesmoApp = ant.emissor === emissor && ant.clientId === form.clientId;
+    if (form.ativo === '1') {
+      if (!form.clientId) return erro('Informe o Client ID do aplicativo registrado no provedor.');
+      if (!segredo && !(mesmoApp && ant.segredo)) return erro('Informe o client secret.');
+      try { const o = await oidc(emissor, true); if (!o.conf.authorization_endpoint || !o.conf.token_endpoint) throw new Error('a configuração do provedor está incompleta'); }
+      catch (e) { return erro(`Não consegui ler a configuração do provedor em ${emissor}: ${e.message}.`); }
+    }
+    db.preferencias.sso = { ativo: form.ativo === '1', provedor, emissor, clientId: form.clientId, segredo: segredo ? db.cifrar(segredo) : mesmoApp ? ant.segredo : undefined, dominios, criar: form.criar === '1', retorno };
+    await db.salvarPreferencias();
+    db.auditar(s.u.login, 'sso_configurado', `${form.ativo === '1' ? 'ligado' : 'desligado'}: ${emissor}${dominios.length ? ` (${dominios.join(', ')})` : ''}${form.criar === '1' ? ', cria analistas' : ''}`, ip);
+    return tela({ aviso: form.ativo === '1' ? 'Configuração conferida e salva.' : 'Login pela conta da empresa desligado.' });
+  }
   if (caminho === '/usuarios') {
     if (!f) return responder(res, 200, P.telaUsuarios(c, db.usuarios));
     const login = (f.get('login') || '').trim().toLowerCase(); const nome = (f.get('nome') || '').trim().slice(0, 80);
     const papel = f.get('papel') === 'admin' ? 'admin' : 'analista';
-    const erro = m => responder(res, 400, P.telaUsuarios({ ...c, erro: m, nome, login: f.get('login'), papel }, db.usuarios));
+    const email = (f.get('email') || '').trim().toLowerCase();
+    const erro = m => responder(res, 400, P.telaUsuarios({ ...c, erro: m, nome, login: f.get('login'), papel, email }, db.usuarios));
     if (!nome || !LOGIN_OK.test(login)) return erro('Preencha nome e um usuário com 3 a 40 letras, números, ponto, hífen ou sublinhado.');
     if (db.usuarios.some(u => u.login === login)) return erro('Já existe um usuário com esse login.');
+    if (email && (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 200)) return erro('E-mail inválido.');
+    if (email && db.usuarios.some(u => u.email === email)) return erro('Já existe um usuário com esse e-mail.');
     const senha = senhaProvisoria();
-    db.usuarios.push({ id: randomUUID(), nome, login, papel, ativo: true, trocarSenha: true, notasVistas: atu.versaoAtual.commit, criadoEm: new Date().toISOString(), ...await db.hashSenha(senha) });
+    db.usuarios.push({ id: randomUUID(), nome, login, ...(email && { email }), papel, ativo: true, trocarSenha: true, notasVistas: atu.versaoAtual.commit, criadoEm: new Date().toISOString(), ...await db.hashSenha(senha) });
     await db.salvarUsuarios(); db.auditar(s.u.login, 'usuario_criado', `${login} (${papel})`, ip);
     return responder(res, 200, P.telaUsuarios(c, db.usuarios, { login, senha }));
   }
-  const mu = /^\/usuarios\/([0-9a-f-]{36})\/(papel|senha|ativo|duasetapas)$/.exec(caminho);
+  const mu = /^\/usuarios\/([0-9a-f-]{36})\/(papel|senha|ativo|duasetapas|email)$/.exec(caminho);
   if (mu && f) {
     const alvo = db.usuarios.find(u => u.id === mu[1]);
-    if (!alvo || alvo.id === s.u.id) return ir(res, '/usuarios');
+    if (!alvo || alvo.id === s.u.id && mu[2] !== 'email') return ir(res, '/usuarios');
     const outrosAdmins = db.usuarios.filter(u => u.papel === 'admin' && u.ativo && u.id !== alvo.id).length;
     if (mu[2] === 'senha') {
       const senha = senhaProvisoria();
@@ -1022,6 +1163,14 @@ async function rotear(req, res) {
       for (const [t, x] of sessoes) if (x.usuarioId === alvo.id) sessoes.delete(t);
       await db.salvarUsuarios(); db.auditar(s.u.login, 'senha_redefinida', alvo.login, ip);
       return responder(res, 200, P.telaUsuarios(c, db.usuarios, { login: alvo.login, senha }));
+    }
+    if (mu[2] === 'email') {
+      const email = (f.get('email') || '').trim().toLowerCase();
+      if (email && (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 200)) return responder(res, 400, P.telaUsuarios({ ...c, erro: 'E-mail inválido.' }, db.usuarios));
+      if (email && db.usuarios.some(u => u.email === email && u.id !== alvo.id)) return responder(res, 400, P.telaUsuarios({ ...c, erro: 'Já existe um usuário com esse e-mail.' }, db.usuarios));
+      if (email) alvo.email = email; else delete alvo.email;
+      await db.salvarUsuarios(); db.auditar(s.u.login, 'usuario_alterado', `${alvo.login}: e-mail ${email || 'apagado'}`, ip);
+      return ir(res, '/usuarios?ok=alterado');
     }
     if (mu[2] === 'duasetapas') {
       delete alvo.duasEtapas;

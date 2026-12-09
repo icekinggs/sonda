@@ -216,6 +216,11 @@ Cada falha mostra se é **nova**, desde quando está aberta e o **prazo para cor
 
 - **Usuários:** o **analista** faz varreduras e trata falhas. O **administrador** também gerencia sistemas, usuários,
   avisos, chamados e atualizações. A senha provisória aparece uma vez e a pessoa troca no primeiro acesso.
+- **Conta da empresa (Usuários → Conta da empresa):** as pessoas entram com a conta **Microsoft (Entra ID)**, **Google
+  Workspace** ou de outro provedor **OpenID Connect** (Keycloak, Okta, ADFS). A pessoa entra no usuário da Sonda que tem o
+  mesmo e-mail; com a opção ligada, quem é dos domínios permitidos vira analista no primeiro login. A tela mostra o
+  endereço de retorno para cadastrar no provedor. Usuário e senha da Sonda continuam funcionando, e a verificação em duas
+  etapas da Sonda continua valendo.
 - **Endereço e HTTPS:** dá um nome à Sonda (ex.: `sonda.empresa.com.br`) e cria o registro no DNS sozinha, no DNS da
   empresa ou na Cloudflare.
   - **Certificado:** próprio, **Let's Encrypt** (renova sozinho e funciona com a máquina só na rede interna) ou o proxy da
@@ -300,6 +305,9 @@ docs/                 tutoriais de instalação e imagens deste README
 
 - **Navegador:** nenhuma linha de JavaScript (CSP `script-src 'none'`), token CSRF em todo formulário e cookie `HttpOnly` +
   `SameSite=Strict`.
+- **Conta da empresa:** fluxo de código com PKCE. A Sonda confere a assinatura do token com as chaves públicas do provedor,
+  o emissor, o aplicativo, a validade, o nonce e se o login começou no mesmo navegador. O locatário `common` da Microsoft é
+  recusado, para não deixar entrar qualquer conta Microsoft.
 - **Senhas dos usuários:** guardadas com scrypt e sal por usuário. Depois de 8 erros em 15 minutos, o IP e o usuário ficam
   bloqueados.
 - **Segredos:** a senha do login automático e os tokens (GitHub, avisos, chamados) ficam cifrados com AES-256-GCM. A chave

@@ -10,6 +10,7 @@ import { existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { gzipSync } from 'node:zlib';
+import { generateKeyPairSync, createHash, sign } from 'node:crypto';
 import { criarSite, SEGREDO_2FA } from './site-vulneravel.js';
 
 const RAIZ = join(import.meta.dirname, '..');
@@ -88,6 +89,32 @@ const crtsh = http.createServer((req, res) => {
 });
 await new Promise(r => crtsh.listen(0, '127.0.0.1', r));
 
+// --- Provedor de login da empresa de mentira (OpenID Connect) ---
+const chaveOidc = generateKeyPairSync('rsa', { modulusLength: 2048 }); const chaveIntrusa = generateKeyPairSync('rsa', { modulusLength: 2048 });
+const oidc = { email: '', assinarCom: chaveOidc.privateKey, codigos: new Map() };
+const provedor = http.createServer(async (req, res) => {
+  const u = new URL(req.url, 'http://x'); const iss = `http://127.0.0.1:${provedor.address().port}`;
+  const json = (o, st = 200) => { res.writeHead(st, { 'content-type': 'application/json' }); res.end(JSON.stringify(o)); };
+  if (u.pathname === '/.well-known/openid-configuration') return json({ issuer: iss, authorization_endpoint: iss + '/authorize', token_endpoint: iss + '/token', jwks_uri: iss + '/jwks' });
+  if (u.pathname === '/jwks') return json({ keys: [{ ...chaveOidc.publicKey.export({ format: 'jwk' }), kid: 'k1', alg: 'RS256', use: 'sig' }] });
+  if (u.pathname === '/authorize') {
+    const code = Math.random().toString(36).slice(2);
+    oidc.codigos.set(code, { nonce: u.searchParams.get('nonce'), desafio: u.searchParams.get('code_challenge'), email: oidc.email, cliente: u.searchParams.get('client_id') });
+    res.writeHead(302, { location: `${u.searchParams.get('redirect_uri')}?code=${code}&state=${u.searchParams.get('state')}` }); return res.end();
+  }
+  if (u.pathname === '/token') {
+    let b = ''; for await (const p of req) b += p; const f = new URLSearchParams(b);
+    const x = oidc.codigos.get(f.get('code')); oidc.codigos.delete(f.get('code'));
+    if (!x || f.get('client_secret') !== 'segredo-oidc' || createHash('sha256').update(f.get('code_verifier') || '').digest('base64url') !== x.desafio) return json({ error: 'invalid_grant' }, 400);
+    const agora = Math.floor(Date.now() / 1000);
+    const parte = o => Buffer.from(JSON.stringify(o)).toString('base64url');
+    const dados = parte({ alg: 'RS256', kid: 'k1', typ: 'JWT' }) + '.' + parte({ iss, aud: x.cliente, sub: 'id-' + x.email, email: x.email, name: 'Pessoa ' + x.email.split('@')[0], nonce: x.nonce, iat: agora, exp: agora + 300 });
+    return json({ id_token: dados + '.' + sign('sha256', Buffer.from(dados), oidc.assinarCom).toString('base64url'), access_token: 'x', token_type: 'Bearer' });
+  }
+  res.writeHead(404); res.end();
+});
+await new Promise(r => provedor.listen(0, '127.0.0.1', r));
+
 // --- Telegram de mentira: guarda as mensagens ---
 const telegram = [];
 const apiTelegram = http.createServer(async (req, res) => {
@@ -110,7 +137,7 @@ await new Promise(r => apiJira.listen(0, '127.0.0.1', r));
 let saida = '';
 const subir = () => {
   const p = spawn(process.execPath, [join(APP, 'iniciar.js'), '--dados', dados], {
-    stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, SONDA_API_GITHUB: `http://127.0.0.1:${github.address().port}`, SONDA_API_TELEGRAM: `http://127.0.0.1:${apiTelegram.address().port}`, SONDA_AGENDA_INTERVALO: '500', SONDA_CHAMADOS_LIVRE: '1', SONDA_CERT_HORA: '0', SONDA_CRTSH_URL: `http://127.0.0.1:${crtsh.address().port}/`, TZ: 'UTC' },
+    stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, SONDA_API_GITHUB: `http://127.0.0.1:${github.address().port}`, SONDA_API_TELEGRAM: `http://127.0.0.1:${apiTelegram.address().port}`, SONDA_AGENDA_INTERVALO: '500', SONDA_CHAMADOS_LIVRE: '1', SONDA_CERT_HORA: '0', SONDA_CRTSH_URL: `http://127.0.0.1:${crtsh.address().port}/`, SONDA_SSO_HTTP: '1', TZ: 'UTC' },
   });
   p.stdout.on('data', d => saida += d); p.stderr.on('data', d => saida += d);
   return p;
@@ -611,6 +638,44 @@ try {
     console.log('ok: verificação em duas etapas (QR, código, recuperação, exigir de todos e desligar)');
   }
 
+  // --- Entrar com a conta da empresa (OpenID Connect) ---
+  {
+    const ISS = `http://127.0.0.1:${provedor.address().port}`;
+    assert.match((await admin('/usuarios/conta-empresa', { csrf, ativo: '1', provedor: 'microsoft', tenant: 'common', clientId: 'x', segredo: 'y' })).html, /common.{0,20}não serve/, 'recusa o locatário "common" da Microsoft');
+    assert.match((await admin('/usuarios/conta-empresa', { csrf, ativo: '1', provedor: 'oidc', emissor: ISS, clientId: 'sonda-app', segredo: 'segredo-oidc', dominios: 'empresa.com.br' })).html, /Configuração conferida e salva/);
+    assert.ok(!(await readFile(join(dados, 'preferencias.json'), 'utf8')).includes('segredo-oidc'), 'o client secret fica cifrado');
+    assert.ok((await fetch(BASE + '/login')).ok && (await (await fetch(BASE + '/login')).text()).includes('href="/login/empresa"'), 'a entrada mostra o botão da conta da empresa');
+    const entrarEmpresa = async email => {
+      oidc.email = email; const nav = navegador();
+      const r1 = await nav('/login/empresa'); assert.equal(r1.status, 303);
+      const r2 = await fetch(r1.local, { redirect: 'manual' });
+      const volta = new URL(r2.headers.get('location'));
+      const r3 = await nav(volta.pathname + volta.search);
+      return { r3, nav, inicio: r3.status === 200 ? await nav('/') : null };
+    };
+    const semUsuario = await entrarEmpresa('bruno@empresa.com.br');
+    assert.ok(semUsuario.r3.status === 401 && semUsuario.r3.html.includes('não tem acesso'), 'e-mail sem usuário na Sonda não entra');
+    await admin('/usuarios', { csrf, nome: 'Bruno Sá', login: 'bruno', email: 'Bruno@Empresa.com.br', papel: 'analista' });
+    const bruno = await entrarEmpresa('bruno@empresa.com.br');
+    assert.ok(bruno.r3.html.includes('Entrando') && bruno.inicio.status === 200 && bruno.inicio.html.includes('Bruno Sá'), 'entra pela conta da empresa no usuário com o mesmo e-mail');
+    assert.ok(!(await admin('/usuarios')).html.match(/Bruno Sá[^]{0,600}aguardando 1º acesso/), 'a senha provisória deixa de valer e não fica pendente');
+    assert.equal((await entrarEmpresa('bruno@outra.com.br')).r3.status, 401, 'domínio fora da lista não entra');
+    oidc.assinarCom = chaveIntrusa.privateKey;
+    assert.equal((await entrarEmpresa('bruno@empresa.com.br')).r3.status, 401, 'token com assinatura falsa não entra');
+    oidc.assinarCom = chaveOidc.privateKey;
+    assert.ok((await readFile(join(dados, 'auditoria.jsonl'), 'utf8')).includes('a assinatura do token não confere'), 'auditoria diz por que recusou');
+    const sorrateiro = navegador(); const r1 = await sorrateiro('/login/empresa');
+    const st = new URL(r1.local).searchParams.get('state');
+    assert.equal((await fetch(BASE + `/login/empresa/retorno?code=x&state=${st}`, { redirect: 'manual' })).status, 401, 'retorno sem o cookie deste navegador é recusado');
+    await admin('/usuarios/conta-empresa', { csrf, ativo: '1', provedor: 'oidc', emissor: ISS, clientId: 'sonda-app', dominios: 'empresa.com.br', criar: '1' });
+    const carla = await entrarEmpresa('carla@empresa.com.br');
+    assert.ok(carla.inicio?.html.includes('Pessoa carla'), 'cria o analista no primeiro login');
+    assert.ok((await admin('/usuarios')).html.includes('carla@empresa.com.br'), 'o usuário novo aparece com o e-mail');
+    await admin('/usuarios/conta-empresa', { csrf, provedor: 'oidc', emissor: ISS, clientId: 'sonda-app', dominios: 'empresa.com.br' });
+    assert.ok(!(await (await fetch(BASE + '/login')).text()).includes('/login/empresa'), 'desligar tira o botão');
+    console.log('ok: entrar com a conta da empresa (OpenID Connect)');
+  }
+
   // --- Backup e restauração ---
   {
     const SENHA_BK = 'senha-do-backup-forte';
@@ -695,7 +760,7 @@ try {
 } catch (e) {
   console.error(saida.slice(-3000)); throw e;
 } finally {
-  proc.kill(); site.fechar(); github.close(); apiTelegram.close(); smtpFalso.close(); apiJira.close(); crtsh.close();
+  proc.kill(); site.fechar(); github.close(); apiTelegram.close(); smtpFalso.close(); apiJira.close(); crtsh.close(); provedor.close();
   await new Promise(r => setTimeout(r, 500));
   await rm(dados, { recursive: true, force: true });
 }
