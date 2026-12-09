@@ -1499,29 +1499,62 @@ export function telaChamados(c, { ch = {} }) {
 }
 
 // ---------- 12 Atualizações · 13 Atualizando ----------
-export function telaAtualizacoes(c, { estado, config: cfg, rodando, inicializador }) {
+// Uma nota de versão: título, se é novidade ou correção, e os itens que os usuários veem depois de atualizar.
+function blocoNota(n, repo) {
+  const correcao = /^corre[çc][ãa]o/i.test(n.mensagem || n.titulo || '');
+  const resto = String(n.mensagem || n.titulo || '').replace(/^Correção:\s*/i, '');
+  const titulo = resto.charAt(0).toUpperCase() + resto.slice(1);
+  const id = n.sha ? `<a class="nota-versao-id" href="https://github.com/${esc(repo)}/commit/${esc(n.sha)}" rel="noopener noreferrer" target="_blank" title="Ver esta mudança no GitHub">${curto(n.sha)}</a>` : '';
+  return `<li class="nota-versao"><div class="nota-versao-cabeca"><span class="selo ${correcao ? 'selo--aviso' : 'selo--marca'}">${correcao ? 'Correção' : 'Novidade'}</span><h3 class="nota-versao-titulo">${esc(titulo)}</h3>${n.data ? `<time class="nota-versao-data" datetime="${esc(n.data)}">${dataCompleta(n.data)}</time>` : ''}${id}</div>${n.itens?.length ? `<ul class="nota-versao-itens">${n.itens.map(i => `<li>${esc(i)}</li>`).join('')}</ul>` : ''}</li>`;
+}
+
+export function telaAtualizacoes(c, { estado, config: cfg, rodando, inicializador, historico = [], usuarios = [] }) {
   const novo = temNovidade();
-  const verificar = formBotao(c, '/atualizacoes/verificar', `${ic('atualizar')}Verificar agora`);
-  return layout('Atualizações', `${cabecalho('Atualizações', { sub: 'A Sonda se atualiza a partir do repositório no GitHub.' })}${avisos(c)}
+  const verificar = formBotao(c, '/atualizacoes/verificar', `${ic('atualizar')}Verificar agora`, 'botao botao--secundario botao--pequeno');
+  const numeroAtual = versaoAtual.numero ? `Sonda ${esc(versaoAtual.numero)}` : 'Sonda';
+  const situacao = estado.erro ? '<span class="selo selo--erro">Sem resposta do GitHub</span>'
+    : novo ? '<span class="selo selo--marca">Versão nova disponível</span>'
+    : estado.ultimo ? `<span class="selo selo--sucesso">${ic('check')}Em dia</span>` : '<span class="selo selo--contorno">Ainda não verificado</span>';
+  // Novidades antes das correções; dentro de cada tipo, da mais nova para a mais antiga.
+  const ordenadas = [...(estado.novidades || [])].sort((a, b) => /^corre/i.test(a.mensagem) - /^corre/i.test(b.mensagem));
+  const nomePor = Object.fromEntries(usuarios.map(u => [u.login, u.nome]));
+  const notasAtuais = notasAtualizacao?.length ? notasAtualizacao : null;
+
+  return layout('Atualizações', `${cabecalho('Atualizações', { sub: 'A Sonda procura versões novas no GitHub e se atualiza por aqui, sem precisar abrir o servidor.' })}${avisos(c)}
 ${estado.falhou ? alerta('aviso', `A versão <span class="mono">${curto(estado.falhou.commit)}</span> não conseguiu subir em ${dataCompleta(estado.falhou.em)} e o sistema voltou sozinho para a anterior.<span class="alerta-detalhe">Nada foi perdido.</span>`) : ''}
-${estado.erro ? alerta('erro', `Não foi possível consultar o GitHub: ${esc(estado.erro)}`) : ''}
-<section class="secao" aria-labelledby="t-uso">
-  <h2 class="secao-titulo mb-4" id="t-uso">Versão em uso</h2>
-  <div class="versao-atual mb-4"><span class="versao-atual-id">${versaoAtual.numero ? `${esc(versaoAtual.numero)} · ` : ''}${curto(versaoAtual.commit)}</span><span class="texto-2">${versaoAtual.data ? `publicada em ${dataCompleta(versaoAtual.data)}` : 'versão de desenvolvimento'}</span></div>
-  <div class="formulario-acoes"><span class="pequeno texto-2">${estado.verificadoEm ? `Última verificação: <time datetime="${esc(estado.verificadoEm)}">${relativa(estado.verificadoEm)}</time> · ` : ''}verifica a cada 30 minutos</span>${verificar}</div>
+${estado.erro ? alerta('erro', `Não foi possível consultar o GitHub: ${esc(estado.erro)}<span class="alerta-detalhe">A Sonda continua funcionando normalmente. Confira o repositório e o token em "Repositório e token", mais abaixo.</span>`) : ''}
+<section class="versao-cartao secao" aria-labelledby="t-uso">
+  <div class="versao-cartao-texto">
+    <p class="sobretitulo" id="t-uso">Versão em uso</p>
+    <p class="versao-cartao-numero">${numeroAtual} <span class="mono texto-3">${curto(versaoAtual.commit)}</span></p>
+    <p class="pequeno texto-2">${versaoAtual.data ? `Publicada em ${dataCompleta(versaoAtual.data)}` : 'Versão de desenvolvimento'}</p>
+  </div>
+  <div class="versao-cartao-estado">${situacao}<span class="minimo texto-3">${estado.verificadoEm ? `Verificado <time datetime="${esc(estado.verificadoEm)}">${relativa(estado.verificadoEm)}</time>. ` : ''}Confere sozinho a cada 30 minutos.</span>${verificar}</div>
 </section>
-${novo ? `<section class="painel secao" aria-labelledby="t-nova">
+${novo ? `<section class="painel secao atualizacao-nova" aria-labelledby="t-nova">
   <div class="painel-corpo">
-    <div class="secao-cabecalho"><h2 class="secao-titulo" id="t-nova">Nova versão <span class="mono contagem">${curto(estado.ultimo.sha)}</span></h2><span class="secao-descricao">${plural(estado.novidades.length, 'mudança', 'mudanças')} desde a sua versão</span></div>
-    <ul class="commits">${estado.novidades.map(x => `<li class="commit"><span class="commit-id">${curto(x.sha)}</span><span class="commit-msg">${esc(x.mensagem)}</span><time class="commit-data" datetime="${esc(x.data)}">${dataCompleta(x.data)}</time></li>`).join('')}</ul>
+    <p class="sobretitulo">Versão nova</p>
+    <h2 class="atualizacao-nova-titulo" id="t-nova">${estado.ultimo.numero ? `Sonda ${esc(estado.ultimo.numero)}` : `Versão <span class="mono">${curto(estado.ultimo.sha)}</span>`}</h2>
+    <p class="pequeno texto-2 mb-4">${plural(estado.novidades.length, 'mudança', 'mudanças')} desde a sua versão${estado.ultimo.data ? `, a mais recente publicada ${relativa(estado.ultimo.data)}` : ''}. É isto que vai mudar:</p>
+    <ol class="notas-versao">${ordenadas.map(n => blocoNota(n, cfg.repo)).join('')}</ol>
   </div>
   <div class="painel-rodape"><div class="formulario-acoes">${rodando
     ? `<span>${ic('relogio', 'icone--14')} Há ${plural(rodando, 'varredura rodando', 'varreduras rodando')}. Espere terminar para atualizar.</span>`
-    : `${formBotao(c, '/atualizacoes/aplicar', `${ic('baixar')}Atualizar agora`, 'botao botao--primario')}<span>${inicializador ? 'O sistema reinicia sozinho em poucos segundos. Se a versão nova não subir, ele volta para a atual.' : 'Rodando sem o inicializador: depois de atualizar, reinicie com <span class="mono">node iniciar.js</span>.'}</span>`}</div></div>
-</section>` : estado.ultimo ? alerta('sucesso', 'Está na versão mais nova.') : ''}
-<section class="secao" aria-labelledby="t-config">
-  <div class="secao-cabecalho"><h2 class="secao-titulo" id="t-config">Configuração</h2></div>
-  <div class="grade-lateral grade-lateral--larga">
+    : `${formBotao(c, '/atualizacoes/aplicar', `${ic('baixar')}Atualizar agora`, 'botao botao--primario')}<span>${inicializador ? 'Leva poucos segundos. Quem estiver usando a Sonda vai precisar entrar de novo. Se a versão nova não subir, ela volta sozinha para a atual.' : 'Rodando sem o inicializador: depois de atualizar, reinicie com <span class="mono">node iniciar.js</span>.'}</span>`}</div></div>
+</section>` : notasAtuais ? `<section class="secao" aria-labelledby="t-mudou">
+  <div class="secao-cabecalho"><h2 class="secao-titulo" id="t-mudou">O que mudou na última atualização</h2></div>
+  <ol class="notas-versao">${notasAtuais.map(n => blocoNota(n, cfg.repo)).join('')}</ol>
+</section>` : ''}
+${historico.length ? `<section class="secao" aria-labelledby="t-historico">
+  <div class="secao-cabecalho"><h2 class="secao-titulo" id="t-historico">Atualizações feitas</h2><a class="pequeno" href="/auditoria?busca=${encodeURIComponent('Atualizou o sistema')}">Ver na auditoria</a></div>
+  <div class="tabela-envoltorio"><table class="tabela tabela--densa">
+    <caption class="visualmente-oculto">Últimas atualizações aplicadas, da mais recente para a mais antiga</caption>
+    <thead><tr><th scope="col">Quando</th><th scope="col">Quem</th><th scope="col">De → para</th></tr></thead>
+    <tbody>${historico.map(r => `<tr><td class="sem-quebra">${quando(r.em, ' data--linha')}</td><td class="sem-quebra">${esc(nomePor[r.usuario] || r.usuario)}</td><td class="mono">${esc(r.detalhe)}</td></tr>`).join('')}</tbody>
+  </table></div>
+</section>` : ''}
+<details class="opcoes-avancadas secao"${c.erro || estado.erro ? ' open' : ''}><summary>${ic('direita', 'icone--14')}Repositório e token <span class="texto-3 mono">github.com/${esc(cfg.repo)} · ${esc(cfg.ramo)}${cfg.temToken ? ' · com token' : ''}</span></summary>
+  <div class="grade-lateral grade-lateral--larga mt-4">
   <form class="formulario" method="post" action="/atualizacoes/config">${campoCsrf(c)}
     <div class="campo"><label class="campo-rotulo" for="repo">Repositório</label>
       <div class="entrada-prefixo"><span class="entrada-prefixo-texto" aria-hidden="true">github.com/</span><input class="entrada" id="repo" name="repo" required pattern="[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+" value="${esc(cfg.repo)}" spellcheck="false" autocapitalize="none"></div></div>
@@ -1534,13 +1567,13 @@ ${novo ? `<section class="painel secao" aria-labelledby="t-nova">
     <p>Só é preciso se o repositório for privado. No GitHub, abra Settings → Developer settings → Personal access tokens → Fine-grained tokens e crie um token com acesso apenas a <span class="mono">${esc(cfg.repo)}</span>, permissão <em>Contents: Read-only</em>. Cole aqui. Ele fica cifrado no servidor.</p>
   </aside>
   </div>
-</section>`, c, { ativo: 'atualizacoes' });
+</details>`, c, { ativo: 'atualizacoes' });
 }
 
 export const telaAtualizando = (c, sha) => acesso('Atualizando', `<div class="reiniciando" role="status" aria-live="polite">
   ${marcaAcesso}
   <h1 class="acesso-titulo">Reiniciando o sistema…</h1>
-  <p class="texto-2">Instalando a versão <span class="mono">${curto(sha)}</span>. Leva poucos segundos. Esta página recarrega sozinha.</p>
+  <p class="texto-2">Instalando a versão <span class="mono">${curto(sha)}</span>. Leva poucos segundos. Esta página recarrega sozinha e pede para entrar de novo.</p>
   <div class="progresso progresso--indeterminado" role="progressbar" aria-label="Reiniciando"><span class="progresso-barra"></span></div>
   <p class="minimo texto-3">Se a versão nova não subir, a Sonda volta sozinha para a <span class="mono">${curto(versaoAtual.commit)}</span>.</p>
 </div>`, { refresh: 6 });

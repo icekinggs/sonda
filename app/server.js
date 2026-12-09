@@ -576,11 +576,12 @@ async function rotear(req, res) {
 
   // --- Atualizações pelo GitHub ---
   if (caminho.startsWith('/atualizacoes')) {
-    const tela = (extra = {}, status = 200) => responder(res, status, P.telaAtualizacoes({ ...c, ...extra }, {
+    const tela = async (extra = {}, status = 200) => responder(res, status, P.telaAtualizacoes({ ...c, ...extra }, {
       estado: atu.estado, config: atu.configuracao(), rodando: emAndamento.size, inicializador: atu.rodandoComInicializador(),
+      historico: (await db.lerAuditoria(50000)).filter(r => r.acao === 'atualizacao_aplicada').slice(0, 8), usuarios: db.usuarios,
     }));
     if (caminho === '/atualizacoes' && !f) return tela();
-    if (caminho === '/atualizacoes/verificar' && f) { await atu.verificar(); return tela(); }
+    if (caminho === '/atualizacoes/verificar' && f) { await atu.verificar(); return tela({ aviso: atu.estado.erro ? '' : atu.temNovidade() ? 'Há uma versão nova.' : 'Está na versão mais nova.' }); }
     if (caminho === '/atualizacoes/config' && f) {
       const repo = (f.get('repo') || '').trim(); const ramo = (f.get('ramo') || '').trim();
       if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repo) || !/^[\w./-]{1,100}$/.test(ramo)) return tela({ erro: 'Repositório (dono/nome) ou ramo inválido.' }, 400);
@@ -594,7 +595,8 @@ async function rotear(req, res) {
       if (emAndamento.size) return tela({ erro: 'Há varreduras rodando. Espere terminar para atualizar.' }, 409);
       let sha;
       try { sha = await atu.aplicar(); } catch (e) { return tela({ erro: 'Não foi possível atualizar: ' + e.message }, 500); }
-      db.auditar(s.u.login, 'atualizacao_aplicada', `${atu.versaoAtual.commit?.slice(0, 7) || 'desenvolvimento'} → ${sha.slice(0, 7)}`, ip);
+      const nomeVersao = (numero, commit) => numero ? `${numero} (${commit})` : commit;
+      db.auditar(s.u.login, 'atualizacao_aplicada', `${nomeVersao(atu.versaoAtual.numero, atu.versaoAtual.commit?.slice(0, 7) || 'desenvolvimento')} → ${nomeVersao(atu.estado.ultimo?.sha === sha && atu.estado.ultimo.numero, sha.slice(0, 7))}`, ip);
       responder(res, 200, P.telaAtualizando(c, sha));
       if (atu.rodandoComInicializador()) setTimeout(() => process.exit(REINICIAR), 300); // o iniciar.js sobe a versão nova
       return;

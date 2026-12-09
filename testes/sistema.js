@@ -324,7 +324,7 @@ try {
 
   // --- Atualização com um clique ---
   const telaAtu = (await admin('/atualizacoes/verificar', { csrf })).html;
-  assert.ok(telaAtu.includes('Versão nova de teste') && telaAtu.includes('Atualizar agora'), 'mostra a versão nova');
+  assert.ok(telaAtu.includes('Versão nova de teste') && telaAtu.includes('Atualizar agora') && telaAtu.includes('>Novidade<'), 'mostra a versão nova com a nota');
   assert.match((await admin('/')).html, /Nova versão disponível/, 'aviso para o admin em todas as páginas');
   assert.match((await admin('/atualizacoes/aplicar', { csrf })).html, /Atualizando/);
   const rodape = sha => esperar(async () => (await fetch(BASE + '/login')).ok && (await (await fetch(BASE + '/login')).text()).includes('<span class="mono">' + sha.slice(0, 7)));

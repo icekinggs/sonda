@@ -60,9 +60,9 @@ export async function verificar() {
     }
     if (temNovidade() && versaoAtual.commit) {
       const cmp = await github(`/repos/${config.repo}/compare/${versaoAtual.commit}...${c.sha}`).catch(() => null);
-      estado.novidades = (cmp?.commits || []).reverse().slice(0, 30).map(x => ({ sha: x.sha, mensagem: x.commit.message.split('\n')[0], data: x.commit.committer?.date }));
+      estado.novidades = (cmp?.commits || []).reverse().slice(0, 30).map(x => ({ sha: x.sha, mensagem: x.commit.message.split('\n')[0], itens: lerNota(x.commit.message).itens, data: x.commit.committer?.date }));
     }
-    if (!estado.novidades.length && temNovidade()) estado.novidades = [estado.ultimo];
+    if (!estado.novidades.length && temNovidade()) estado.novidades = [{ ...estado.ultimo, itens: lerNota(c.commit.message).itens }];
     estado.erro = null;
   } catch (e) { estado.erro = e.message; }
   estado.verificadoEm = new Date().toISOString();
