@@ -128,6 +128,46 @@ const TAGS_NUCLEI = [
   [/\b(cve|vulnerable|outdated|eol)\b/, n('A06', ['6.3.3'])], [/\b(ssl|tls)\b/, n('A02', ['4.2.1'])],
   [/\b(exposure|exposed|config|misconfig|panel|debug|disclosure|takeover|backup|logs)\b/, n('A05', ['2.2.6'])],
 ];
+// CWE: o tipo de falha, na lista oficial do MITRE (cwe.mitre.org). É o que o Nessus e o OWASP usam para falhas que não são de
+// um software específico (essas têm CVE).
+export const CWE = {
+  sqli: 89, sqli_cego: 89, sqli_cego_bool: 89, cmd_injection: 78, ssti: 1336, xss_refletido: 79, crlf_injection: 93, host_header: 644,
+  path_traversal: 22, cors_aberto: 942, cors_null: 942, open_redirect: 601, sem_csrf: 352,
+  sem_autenticacao: 306, api_sem_autenticacao: 306, acesso_indevido: 285,
+  tls_invalido: 295, tls_antigo: 327, tls_expirando: 298, sem_https: 319, senha_sem_https: 319, conteudo_misto: 311, jwt_fraco: 347,
+  segredo_exposto: 798, segredo_js: 798, arquivo_sensivel: 538, painel_diagnostico: 215, listagem_diretorio: 548, cache_logado: 525,
+  cookie_sem_secure: 614, cookie_sem_httponly: 1004, cookie_sem_samesite: 1275,
+  sem_hsts: 523, sem_csp: 693, sem_clickjacking: 1021, sem_nosniff: 693, sem_referrer: 200, versao_exposta: 200, erro_detalhado: 209,
+  sourcemap_exposto: 540, metodos_perigosos: 650, documentacao_api: 200, api_doc_exposta: 200, graphql_introspection: 200,
+  lib_desatualizada: 1395, forca_bruta: 307, sessao_fixa: 384, sem_sri: 353,
+};
+export const CWE_NOMES = {
+  22: 'Path traversal', 78: 'Injeção de comando do sistema', 79: 'Cross-site scripting (XSS)', 89: 'SQL injection', 93: 'Injeção de CRLF',
+  200: 'Exposição de informação', 209: 'Mensagem de erro com informação sensível', 215: 'Informação de depuração exposta',
+  285: 'Autorização incorreta', 295: 'Validação incorreta de certificado', 298: 'Certificado vencido ou não conferido', 306: 'Função crítica sem autenticação',
+  307: 'Sem limite de tentativas de login', 311: 'Dado sensível sem criptografia', 319: 'Dado sensível em texto puro', 327: 'Criptografia fraca ou quebrada',
+  347: 'Assinatura criptográfica não conferida', 352: 'Falsificação de requisição (CSRF)', 353: 'Sem verificação de integridade', 384: 'Fixação de sessão',
+  525: 'Navegador guarda informação sensível em cache', 538: 'Arquivo com informação sensível acessível', 540: 'Código-fonte com informação sensível',
+  548: 'Listagem de diretório', 601: 'Redirecionamento aberto', 614: 'Cookie de sessão sem Secure', 644: 'Cabeçalho HTTP mal tratado',
+  650: 'Métodos HTTP perigosos liberados', 693: 'Falta de mecanismo de proteção', 798: 'Senha ou chave fixa no código', 942: 'CORS permissivo demais',
+  1004: 'Cookie sensível sem HttpOnly', 1021: 'Página pode ser embutida (clickjacking)', 1275: 'Cookie sem SameSite', 1336: 'Injeção em template',
+  1395: 'Componente de terceiros com falha conhecida', 523: 'Credenciais trafegando sem proteção',
+};
+const CVE_RE = /\bCVE-\d{4}-\d{4,7}\b/gi;
+// CVEs e CWEs de uma falha. Relatório antigo não tem info.cves: lê do texto da evidência ("CVE-2020-11022 (média): resumo").
+export function referenciasDe(id, info, evidencias = []) {
+  const cves = new Map();
+  for (const x of info?.cves || []) if (x?.id) cves.set(x.id.toUpperCase(), { ...x, id: x.id.toUpperCase() });
+  if (/^(componente|nuclei):/.test(String(id))) {
+    for (const ev of [String(id), ...evidencias]) for (const linha of String(ev || '').split('\n')) {
+      const det = /^(CVE-\d{4}-\d{4,7}) \(([^)]+)\): (.+)$/i.exec(linha.trim());
+      if (det && !cves.has(det[1].toUpperCase())) { cves.set(det[1].toUpperCase(), { id: det[1].toUpperCase(), sev: det[2], resumo: det[3] }); continue; }
+      for (const m of linha.matchAll(CVE_RE)) if (!cves.has(m[0].toUpperCase())) cves.set(m[0].toUpperCase(), { id: m[0].toUpperCase() });
+    }
+  }
+  const cwes = [...new Set([...(info?.cwes || []), CWE[id] || (String(id).startsWith('componente:') ? 1395 : 0)].map(Number).filter(Boolean))];
+  return { cves: [...cves.values()], cwes };
+}
 export function normasDe(id, info) {
   if (NORMAS[id]) return NORMAS[id];
   if (String(id).startsWith('componente:')) return NORMAS.lib_desatualizada;
@@ -265,21 +305,27 @@ const COMPONENTES = {
     ['CVE-2021-41773', 'crítica', [['2.4.49', '2.4.50']], 'leitura de arquivos e execução de comandos por ../ (explorada na prática)'],
     ['CVE-2021-42013', 'crítica', [['2.4.49', '2.4.51']], 'path traversal com execução de comandos (correção incompleta da anterior)'],
     ['CVE-2024-38475', 'crítica', [['2.4.0', '2.4.60']], 'mod_rewrite permite ler arquivos ou executar código'],
+    ['CVE-2024-38476', 'crítica', [['2.4.0', '2.4.60']], 'cabeçalhos devolvidos pela aplicação podem levar a vazamento, SSRF ou execução de código'],
+    ['CVE-2024-40898', 'alta', [['2.4.0', '2.4.62']], 'SSRF no mod_rewrite em servidor Windows, pode vazar o hash NTLM'],
     ['CVE-2023-25690', 'crítica', [['2.4.0', '2.4.56']], 'request smuggling no mod_proxy'],
     ['CVE-2021-44790', 'crítica', [['2.4.0', '2.4.52']], 'estouro de memória no mod_lua'],
   ] },
   nginx: { nome: 'nginx', servidor: true, cabecalho: /\bnginx\/(\d+\.\d+\.\d+)/, falhas: [
+    ['CVE-2025-23419', 'média', [['1.11.4', '1.26.3'], ['1.27.0', '1.27.4']], 'reaproveitar a sessão TLS permite pular a exigência de certificado do cliente'],
+    ['CVE-2024-7347', 'média', [['1.5.13', '1.26.2'], ['1.27.0', '1.27.1']], 'arquivo MP4 malicioso derruba o processo (só com o módulo mp4)'],
     ['CVE-2021-23017', 'alta', [['0.6.18', '1.20.1']], 'falha no resolver de DNS (só se a diretiva resolver estiver em uso)'],
     ['CVE-2019-9511', 'alta', [['1.9.5', '1.16.1'], ['1.17.0', '1.17.3']], 'HTTP/2 pode ser derrubado com poucas requisições'],
   ] },
   php: { nome: 'PHP', servidor: true, cabecalho: /\bPHP\/(\d+\.\d+\.\d+)/, ciclos: { '7.4': '2022-11-28', '8.0': '2023-11-26', '8.1': '2025-12-31', '8.2': '2026-12-31', '8.3': '2027-12-31', '8.4': '2028-12-31', '8.5': '2029-12-31' }, falhas: [
     ['CVE-2024-4577', 'crítica', [[null, '8.1.29'], ['8.2.0', '8.2.20'], ['8.3.0', '8.3.8']], 'execução de código no PHP-CGI em Windows (explorada na prática)'],
+    ['CVE-2024-8926', 'alta', [['8.1.0', '8.1.30'], ['8.2.0', '8.2.24'], ['8.3.0', '8.3.12']], 'burla da correção do CVE-2024-4577 no PHP-CGI em Windows'],
     ['CVE-2019-11043', 'crítica', [['7.1.0', '7.1.33'], ['7.2.0', '7.2.24'], ['7.3.0', '7.3.11']], 'execução de código com nginx + PHP-FPM'],
     ['CVE-2012-1823', 'crítica', [[null, '5.3.12'], ['5.4.0', '5.4.2']], 'execução de código pelo PHP-CGI'],
   ] },
   openssl: { nome: 'OpenSSL', servidor: true, semSuporteSev: 'média', cabecalho: /\bOpenSSL\/(\d+\.\d+\.\d+[a-z]?)/, ciclos: { '1.0': '2019-12-31', '1.1': '2023-09-11', '3.0': '2026-09-07', '3.1': '2025-03-14', '3.2': '2025-11-23', '3.3': '2026-04-09', '3.4': '2026-10-22', '3.5': '2030-04-08' }, falhas: [
     ['CVE-2014-0160', 'alta', [['1.0.1', '1.0.1g']], 'Heartbleed: vaza memória do servidor, inclusive senhas e a chave do certificado'],
     ['CVE-2022-3602', 'alta', [['3.0.0', '3.0.7']], 'estouro de memória ao validar certificado'],
+    ['CVE-2025-9230', 'média', [['3.0.0', '3.0.18'], ['3.2.0', '3.2.6'], ['3.3.0', '3.3.5'], ['3.4.0', '3.4.3'], ['3.5.0', '3.5.4']], 'leitura e escrita fora da memória ao decifrar mensagens CMS com senha'],
   ] },
   iis: { nome: 'IIS', servidor: true, cabecalho: /\bMicrosoft-IIS\/(\d+\.\d+)/, ciclos: { '6.0': '2015-07-14', '7.0': '2020-01-14', '7.5': '2020-01-14', '8.0': '2023-10-10', '8.5': '2023-10-10' },
     migrar: 'Migrar para um Windows Server com suporte (IIS 10).', falhas: [
@@ -329,7 +375,8 @@ function infoComponente({ comp, versao, falhas, semSuporte, sev, ramoBom, corrig
     + (comp.servidor && !distro ? ' ' + DISTRO : '');
   const correcao = semSuporte ? (ramoBom ? `Atualizar o ${comp.nome} para uma versão com suporte (${ramoBom} ou mais nova).` : comp.migrar || (corrigida ? `Atualizar o ${comp.nome} para a versão ${corrigida} ou mais nova.` : `Atualizar o ${comp.nome} para a versão mais nova.`))
     : `Atualizar o ${comp.nome} para a versão ${corrigida} ou mais nova.`;
-  return { sev, titulo: n ? `${comp.nome} ${versao} com falha${n > 1 ? 's' : ''} conhecida${n > 1 ? 's' : ''}` : `${comp.nome} ${versao} sem suporte`, risco, correcao, tags: 'cve,outdated' };
+  return { sev, titulo: n ? `${comp.nome} ${versao} com falha${n > 1 ? 's' : ''} conhecida${n > 1 ? 's' : ''}` : `${comp.nome} ${versao} sem suporte`, risco, correcao, tags: 'cve,outdated',
+    cves: falhas.map(([id, s, , resumo]) => ({ id, sev: s, resumo })), cwes: [1395] };
 }
 function evidenciaComponente({ comp, falhas, semSuporte }, visto) {
   return [`Visto em: ${visto}`,
@@ -457,7 +504,14 @@ function nuclei(alvo, cabecalhos, add, sinal, template = null) {
         const linha = buf.slice(0, i); buf = buf.slice(i + 1);
         try {
           const j = JSON.parse(linha);
+          // O template traz CVE, CWE e nota CVSS na classificação (quando a falha tem).
+          const cl = j.info?.classification || {};
+          const lista = x => [].concat(x || []).map(String).filter(Boolean);
+          const cvss = Number(cl['cvss-score']) || undefined;
+          const cves = lista(cl['cve-id']).filter(x => /^cve-\d{4}-\d{4,7}$/i.test(x)).map(x => ({ id: x.toUpperCase(), sev: sev[j.info?.severity] || 'info', ...(cvss && { cvss }) }));
+          const cwes = lista(cl['cwe-id']).map(x => Number(/\d+/.exec(x)?.[0])).filter(Boolean);
           add('nuclei:' + j['template-id'], j['matched-at'] || alvo, (j['extracted-results'] || []).join(', '), {
+            ...(cves.length && { cves }), ...(cwes.length && { cwes }),
             sev: sev[j.info?.severity] || 'info', titulo: j.info?.name || j['template-id'],
             risco: j.info?.description || 'Detectado por template do Nuclei.', tags: [].concat(j.info?.tags || []).join(',').slice(0, 300), correcao: j.info?.remediation || 'Ver as referências do template ' + j['template-id'] + '.',
           });

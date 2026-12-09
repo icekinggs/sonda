@@ -1,6 +1,6 @@
 // Telas do sistema. HTML puro, sem JavaScript: todo texto vindo de fora passa por esc().
 // O visual segue o projeto em sonda-interface/ (sonda.css + classes de lá).
-import { CATALOGO, SEVERIDADES, OWASP, PCI, LGPD, normasDe } from './scanner.js';
+import { CATALOGO, SEVERIDADES, OWASP, PCI, LGPD, normasDe, referenciasDe, CWE_NOMES } from './scanner.js';
 import { versaoAtual, temNovidade, notas as notasAtualizacao, estado as estadoAtualizacao } from './atualizacao.js';
 import { varreduras as todasVarreduras, config, preferencias, tratamentos, FUSOS, FUSO_SERVIDOR, fusoPadrao, PRAZOS_PADRAO as PRAZOS_SUGERIDOS } from './banco.js';
 // Muda a cada versão: o navegador baixa o CSS novo logo depois de atualizar (sem versão, a cada reinício).
@@ -852,10 +852,31 @@ function tratamentoHtml(g, x) {
 const normasGrupo = g => normasDe(g.id, g.info);
 const textoNormas = nm => nm ? [`OWASP ${nm.owasp} · ${OWASP[nm.owasp].nome}`, `PCI DSS ${nm.pci.join(', ')}`, ...(nm.dados ? ['LGPD art. 46'] : [])] : [];
 const normasHtml = g => { const t = textoNormas(normasGrupo(g)); return t.length ? `<ul class="normas">${t.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : '<p class="texto-3 pequeno">Sem classificação.</p>'; };
+// ---------- CVE e CWE ----------
+const linkNvd = id => `https://nvd.nist.gov/vuln/detail/${encodeURIComponent(id)}`;
+const linkCwe = n => `https://cwe.mitre.org/data/definitions/${Number(n)}.html`;
+const externo = 'target="_blank" rel="noopener noreferrer"';
+const refsGrupo = g => referenciasDe(g.id, g.info, g.itens.map(a => a.evidencia));
+const ORDEM_SEV = { 'crítica': 4, 'alta': 3, 'média': 2, 'baixa': 1, 'info': 0 };
+const porGravidade = (a, b) => (ORDEM_SEV[b.sev] ?? -1) - (ORDEM_SEV[a.sev] ?? -1) || (b.cvss || 0) - (a.cvss || 0) || b.id.localeCompare(a.id);
+function referenciasHtml(g) {
+  const { cves, cwes } = refsGrupo(g);
+  if (!cves.length && !cwes.length) return '';
+  const lista = cves.length ? `<ul class="cves">${[...cves].sort(porGravidade).map(x => `<li class="cve"><a class="cve-id" href="${linkNvd(x.id)}" ${externo} title="Abrir ${esc(x.id)} na base oficial (NVD)">${esc(x.id)}</a>${x.sev && SEVERIDADES.includes(x.sev) ? gravidade(x.sev) : ''}${x.cvss ? `<span class="cve-cvss" title="Nota CVSS">CVSS ${esc(x.cvss)}</span>` : ''}${x.resumo ? `<span class="cve-resumo">${esc(x.resumo)}</span>` : ''}</li>`).join('')}</ul>` : '';
+  const tipos = cwes.length ? `<p class="cwes">Tipo de falha: ${cwes.map(n => `<a href="${linkCwe(n)}" ${externo}><span class="mono">CWE-${n}</span>${CWE_NOMES[n] ? ` · ${esc(CWE_NOMES[n])}` : ''}</a>`).join(', ')}</p>` : '';
+  return `<div class="falha-secao"><h4 class="falha-secao-titulo">Referências${cves.length ? ` <span class="contagem">${plural(cves.length, 'CVE', 'CVEs')}</span>` : ''}</h4>${lista}${tipos}</div>`;
+}
+// Todos os CVEs da varredura, um por linha, como a lista "por CVE" do Nessus.
+function cvesDaVarredura(grupos) {
+  const m = new Map();
+  for (const g of grupos) for (const x of refsGrupo(g).cves) if (!m.has(x.id)) m.set(x.id, { ...x, sev: x.sev || g.info.sev, falha: g.info.titulo, ancora: ancora(g.id) });
+  return [...m.values()].sort(porGravidade);
+}
 function falhaHtml(g, x = null) {
   const locais = g.itens.map(a => `<li class="local">${localHtml(a)}</li>`);
   const mais = locais.length > MOSTRAR ? `<li><details class="mais-locais"><summary>${ic('direita', 'icone--14')}Mostrar mais ${locais.length - MOSTRAR} locais</summary><ul class="locais">${locais.slice(MOSTRAR).join('')}</ul></details></li>` : '';
-  const selos = x ? [x.nova && '<span class="selo selo--aviso">nova</span>', seloEstado(x.trat),
+  const nCves = refsGrupo(g).cves.length;
+  const selos = x ? [x.nova && '<span class="selo selo--aviso">nova</span>', seloEstado(x.trat), nCves && `<span class="selo selo--contorno selo-cve">${plural(nCves, 'CVE', 'CVEs')}</span>`,
     x.aberta && x.prazo && x.prazo.dias < 0 && `<span class="selo selo--erro">${ic('relogio')}atrasada</span>`].filter(Boolean).join('') : '';
   const abrir = ['crítica', 'alta'].includes(g.info.sev) && (!x || x.aberta);
   return `<details class="falha"${x ? ` id="${ancora(g.id)}"` : ''}${abrir ? ' open' : ''}>
@@ -863,6 +884,7 @@ function falhaHtml(g, x = null) {
   <div class="falha-corpo">
     <div class="falha-secao"><h4 class="falha-secao-titulo">O risco</h4><p>${esc(g.info.risco)}</p></div>
     <div class="falha-secao"><h4 class="falha-secao-titulo">Como corrigir</h4><p>${esc(g.info.correcao)}</p></div>
+    ${referenciasHtml(g)}
     <div class="falha-secao"><h4 class="falha-secao-titulo">Normas</h4>${normasHtml(g)}</div>
     <div class="falha-secao"><h4 class="falha-secao-titulo">Onde</h4><ul class="locais">${locais.slice(0, MOSTRAR).join('')}${mais}</ul></div>
     ${x ? tratamentoHtml(g, x) : ''}
@@ -900,7 +922,8 @@ export function telaRelatorio(c, v, quem, { anterior = null, sistema = null } = 
   };
   const ativos = grupos.filter(g => !desconsiderada(v.sistemaId, g.id));
   const fora = grupos.filter(g => desconsiderada(v.sistemaId, g.id));
-  const secaoFora = fora.length ? `<section class="grupo-gravidade" aria-labelledby="grupo-desconsideradas"><h3 class="grupo-gravidade-titulo" id="grupo-desconsideradas">Desconsideradas <span class="contagem">${fora.length}</span></h3><p class="secao-descricao mb-4">Marcadas como falso positivo ou risco aceito. Não entram na contagem nem no risco geral. Para voltar a contar, mude a situação para Aberta.</p>${fora.map(g => falhaHtml(g, gestao(g))).join('')}</section>` : '';
+  const cves = cvesDaVarredura(ativos);
+  const secaoFora =fora.length ? `<section class="grupo-gravidade" aria-labelledby="grupo-desconsideradas"><h3 class="grupo-gravidade-titulo" id="grupo-desconsideradas">Desconsideradas <span class="contagem">${fora.length}</span></h3><p class="secao-descricao mb-4">Marcadas como falso positivo ou risco aceito. Não entram na contagem nem no risco geral. Para voltar a contar, mude a situação para Aberta.</p>${fora.map(g => falhaHtml(g, gestao(g))).join('')}</section>` : '';
   const excluir = admin ? confirmar(c, `/varreduras/${v.id}/excluir`, `${ic('lixo')}Excluir`, '<strong>Excluir este relatório?</strong> Ele some do histórico e da visão geral. A exclusão fica registrada na auditoria e não pode ser desfeita.', 'Excluir relatório', 'botao botao--fantasma') : '';
   const meta = [['Executada por', esc(quem)], ['Início', `${dataCompleta(v.inicio)} <span class="texto-3">${relativa(v.inicio)}</span>`], ['Fim', v.fim ? dataCompleta(v.fim) : '—'],
     ['Duração', v.fim ? duracao(v.inicio, v.fim) : '—'], ['Login', descLogin(v, sistema)], ['Páginas visitadas', v.paginas ?? '—'], ['Parâmetros testados', v.parametros ?? '—'],
@@ -958,9 +981,17 @@ ${corrigidas.length ? `<ul class="lista-corrigidas" aria-label="Corrigidas desde
   <section aria-labelledby="t-falhas">
     <div class="secao-cabecalho"><h2 class="secao-titulo" id="t-falhas">Falhas abertas${['cancelada', 'interrompida'].includes(v.situacao) ? ' até a parada' : ''} <span class="contagem">${total}</span></h2><span class="secao-descricao">Agrupadas por tipo, da mais grave para a mais leve. Críticas e altas já vêm abertas.</span></div>
     ${secoes}
+    ${cves.length ? `<section class="secao-cves" aria-labelledby="t-cves">
+      <div class="secao-cabecalho"><h2 class="secao-titulo" id="t-cves">CVEs encontrados <span class="contagem">${cves.length}</span></h2><span class="secao-descricao">Falhas públicas e catalogadas dos softwares que o sistema usa. Cada código abre a ficha oficial na NVD.</span></div>
+      <div class="tabela-envoltorio"><table class="tabela tabela--densa tabela-cves">
+        <caption class="visualmente-oculto">CVEs desta varredura, do mais grave para o mais leve</caption>
+        <thead><tr><th scope="col">CVE</th><th scope="col">Gravidade</th><th scope="col">Onde</th><th scope="col">O que permite</th></tr></thead>
+        <tbody>${cves.map(x => `<tr><td class="sem-quebra"><a class="cve-id" href="${linkNvd(x.id)}" ${externo}>${esc(x.id)}</a></td><td class="sem-quebra">${SEVERIDADES.includes(x.sev) ? gravidade(x.sev) : '—'}${x.cvss ? ` <span class="cve-cvss">CVSS ${esc(x.cvss)}</span>` : ''}</td><td><a href="#${x.ancora}">${esc(x.falha)}</a></td><td class="quebra">${x.resumo ? esc(x.resumo) : '<span class="texto-3">—</span>'}</td></tr>`).join('')}</tbody>
+      </table></div>
+    </section>` : ''}
   </section>
   <aside class="relatorio-lado" aria-label="Navegação do relatório">
-    <nav aria-labelledby="t-indice"><h2 class="lado-titulo" id="t-indice">Nesta página</h2><ul class="indice">${SEVERIDADES.filter(k => n[k]).map(k => `<li><a href="#grupo-${CL[k]}"><span>${PLURAL[k]}</span><span class="num">${n[k]}</span></a></li>`).join('')}</ul></nav>
+    <nav aria-labelledby="t-indice"><h2 class="lado-titulo" id="t-indice">Nesta página</h2><ul class="indice">${SEVERIDADES.filter(k => n[k]).map(k => `<li><a href="#grupo-${CL[k]}"><span>${PLURAL[k]}</span><span class="num">${n[k]}</span></a></li>`).join('')}${cves.length ? `<li><a href="#t-cves"><span>CVEs</span><span class="num">${cves.length}</span></a></li>` : ''}</ul></nav>
     ${mudancas}
     ${comparacao}
   </aside>
@@ -977,7 +1008,7 @@ export function telaImpressao(c, v, quem, { anterior = null, sistema = null } = 
   const urgentes = n['crítica'] + n['alta'];
   const doc = `<div class="folha-cabecalho"><span class="marca">${MARCA}<span class="marca-nome">sonda</span></span><span>${nome} · ${v.inicio ? fmt(v.inicio, { day: '2-digit', month: '2-digit', year: 'numeric' }) : ''}</span></div>`;
   const falhas = grupos.map(g => `<article class="doc-falha"><div class="doc-falha-topo">${gravidade(g.info.sev)}<span class="doc-falha-titulo">${esc(g.info.titulo)}${idsAnt && !idsAnt.has(g.id) ? ' (nova)' : ''}${tratamentoDe(v.sistemaId, g.id) ? ` · ${ESTADOS[tratamentoDe(v.sistemaId, g.id).estado].toLowerCase()}` : ''}</span><span class="doc-falha-locais">${plural(g.itens.length, 'local', 'locais')}</span></div>
-<h4>O risco</h4><p>${esc(g.info.risco)}</p><h4>Como corrigir</h4><p>${esc(g.info.correcao)}</p>${textoNormas(normasGrupo(g)).length ? `<h4>Normas</h4><p>${esc(textoNormas(normasGrupo(g)).join(' · '))}</p>` : ''}<h4>Onde</h4>${g.itens.slice(0, MOSTRAR).map(a => localHtml(a, false)).join('')}${g.itens.length > MOSTRAR ? `<p class="doc-nota">E mais ${plural(g.itens.length - MOSTRAR, 'local', 'locais')} (lista completa no JSON).</p>` : ''}</article>`).join('');
+<h4>O risco</h4><p>${esc(g.info.risco)}</p><h4>Como corrigir</h4><p>${esc(g.info.correcao)}</p>${(() => { const r = refsGrupo(g); return r.cves.length || r.cwes.length ? `<h4>Referências</h4><p>${[...[...r.cves].sort(porGravidade).map(x => `${x.id}${x.resumo ? ` (${x.resumo})` : ''}`), ...r.cwes.map(k => `CWE-${k}${CWE_NOMES[k] ? ` ${CWE_NOMES[k]}` : ''}`)].map(esc).join(' · ')}</p>` : ''; })()}${textoNormas(normasGrupo(g)).length ? `<h4>Normas</h4><p>${esc(textoNormas(normasGrupo(g)).join(' · '))}</p>` : ''}<h4>Onde</h4>${g.itens.slice(0, MOSTRAR).map(a => localHtml(a, false)).join('')}${g.itens.length > MOSTRAR ? `<p class="doc-nota">E mais ${plural(g.itens.length - MOSTRAR, 'local', 'locais')} (lista completa no JSON).</p>` : ''}</article>`).join('');
   const nAnt = anterior && contagem(abertos(anterior));
   return `${cabecaHtml(`Relatório ${v.sistema || v.alvo}`)}
 <body>

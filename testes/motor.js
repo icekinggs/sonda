@@ -1,6 +1,6 @@
 // Confere se a varredura acha cada falha do site vulnerável de mentira.
 import assert from 'node:assert/strict';
-import { varrer, acharNavegador, componentesEm, normasDe } from '../app/scanner.js';
+import { varrer, acharNavegador, componentesEm, normasDe, referenciasDe } from '../app/scanner.js';
 import { criarSite } from './site-vulneravel.js';
 
 const site = await criarSite();
@@ -35,13 +35,20 @@ assert.ok(!tem('xss_refletido', '/seguro'), 'página que escapa a saída não po
   // nada a acusar: versões em dia e textos parecidos que não são a biblioteca
   for (const [t, onde] of [['/*! jQuery v3.7.1 | (c) */', 'js'], ['* Requires jQuery v1.7.2 or later', 'js'], ['/** @license Angular v16.2.0', 'js'],
     ['/npm/@angular/core@16.0.0/x.js', 'url'], ['/jquery-migrate-3.0.0.min.js', 'url'], ['/npm/vue@3.4.0', 'url'], ['/npm/bootstrap@5.3.3/x.js', 'url'],
-    ['server: nginx/1.26.2', 'cabecalho'], ['x-powered-by: PHP/8.3.14', 'cabecalho'], ['server: Microsoft-IIS/10.0', 'cabecalho']])
+    ['server: nginx/1.28.0', 'cabecalho'], ['x-powered-by: PHP/8.3.14', 'cabecalho'], ['server: Microsoft-IIS/10.0', 'cabecalho']])
     assert.deepEqual(ver(t, onde), [], `não pode acusar: ${t}`);
   assert.deepEqual(ver('server: Apache/2.4.49 (Unix) OpenSSL/1.0.1f', 'cabecalho'), ['apache', 'openssl'], 'lê mais de um componente no cabeçalho');
   assert.deepEqual(ver('@license AngularJS v1.8.2', 'js'), ['angularjs'], 'AngularJS é fim de vida');
   assert.deepEqual(ver('server: Microsoft-IIS/8.5', 'cabecalho'), ['iis'], 'IIS 8.5 (Windows 2012 R2) sem suporte');
   const [ubuntu] = componentesEm('server: Apache/2.4.49 (Ubuntu)', 'cabecalho', '2026-12-08');
   assert.ok(ubuntu.distro && ubuntu.sev === 'média', 'pacote de distribuição: gravidade limitada a média');
+  // CVE e CWE de cada falha
+  const refJq = referenciasDe('componente:jquery', um('componente:jquery').info, [um('componente:jquery').evidencia]);
+  assert.ok(refJq.cves.some(x => x.id === 'CVE-2020-11022' && x.sev && x.resumo) && refJq.cwes.includes(1395), 'componente traz CVEs com gravidade e resumo');
+  const antigo = referenciasDe('componente:jquery', { sev: 'média' }, ['Visto em: x\nCVE-2019-11358 (média): poluição de protótipo']);
+  assert.ok(antigo.cves[0]?.id === 'CVE-2019-11358' && antigo.cves[0].resumo, 'relatório antigo: lê os CVEs da evidência');
+  assert.deepEqual(referenciasDe('xss_refletido', null, []), { cves: [], cwes: [79] }, 'falha comum traz o CWE');
+  assert.deepEqual(ver('server: nginx/1.26.2', 'cabecalho'), ['nginx'], 'nginx 1.26.2: CVE-2025-23419');
 }
 assert.ok(!tem('arquivo_sensivel', '/.git'), 'não pode acusar arquivo que não existe');
 assert.ok(!visitados.includes('/logout'), 'não pode clicar em sair (derrubaria a sessão)');

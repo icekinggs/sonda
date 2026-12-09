@@ -2860,6 +2860,19 @@ html.tema-escuro .novidades-fundo { background: rgba(0, 0, 0, 0.6); }
 .chamado-aberto a { font-family: var(--fonte-mono); font-weight: var(--peso-medio); }
 
 /* Mapa de conformidade */
+/* CVE e CWE de cada falha */
+.cves { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.cve { display: flex; align-items: baseline; gap: var(--e-2); flex-wrap: wrap; font-size: var(--t-13); }
+.cve .gravidade { align-self: center; }
+.cve-id { font-family: var(--fonte-mono); font-size: var(--t-13); font-weight: var(--peso-medio); white-space: nowrap; }
+.cve-cvss { font-size: var(--t-12); color: var(--texto-2); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.cve-resumo { color: var(--texto-2); flex: 1 1 260px; }
+.cwes { margin: var(--e-2) 0 0; font-size: var(--t-13); color: var(--texto-2); }
+.cwes a { color: inherit; }
+.cwes a:hover { color: var(--marca-texto); }
+.selo-cve { font-family: var(--fonte-mono); }
+.secao-cves { margin-top: var(--e-8); scroll-margin-top: var(--e-6); }
+.tabela-cves td { vertical-align: top; }
 .normas { display: flex; flex-wrap: wrap; gap: var(--e-2); }
 .normas li { font-size: var(--t-12); font-weight: var(--peso-medio); color: var(--texto-2); padding: 2px var(--e-2); border: 1px solid var(--borda); border-radius: var(--r-1); background: var(--fundo-sutil); }
 .doc-codigo { font-family: var(--fonte-mono); font-size: 8pt; font-weight: 600; color: #2F3949; margin-right: 3pt; }
