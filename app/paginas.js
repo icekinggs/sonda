@@ -1179,19 +1179,31 @@ export function telaSistemaForm(c, s = {}) {
 }
 
 // ---------- 10 Usuários ----------
+const DIAS_PARADO = 60; // conta ativa sem entrar há mais que isso merece revisão
+const DIAS_SENHA_PROVISORIA = 7;
+const diasDesde = iso => iso ? Math.floor((Date.now() - new Date(iso).getTime()) / 86400000) : null;
 export function telaUsuarios(c, lista, senhaNova) {
   const ativos = lista.filter(u => u.ativo);
+  const inativos = lista.filter(u => !u.ativo);
+  const parado = u => u.ativo && !u.trocarSenha && u.id !== c.u.id && diasDesde(u.ultimoAcesso || u.criadoEm) >= DIAS_PARADO;
+  const senhaVelha = u => u.ativo && u.trocarSenha && diasDesde(u.senhaProvisoriaEm || u.criadoEm) >= DIAS_SENHA_PROVISORIA;
+  const parados = ativos.filter(parado);
+  const senhasVelhas = ativos.filter(senhaVelha);
   const resumo = [
-    [lista.length, lista.length === 1 ? 'pessoa' : 'pessoas'],
+    [ativos.length, ativos.length === 1 ? 'pessoa com acesso' : 'pessoas com acesso'],
     [ativos.filter(u => u.papel === 'admin').length, 'administradores'],
     [ativos.filter(u => u.trocarSenha).length, 'aguardando 1º acesso'],
-    [lista.filter(u => !u.ativo).length, 'desativadas'],
+    [parados.length, `sem entrar há ${DIAS_PARADO}+ dias`, parados.length > 0],
   ];
-  // Quem está ativo primeiro; você no topo.
-  const ordenada = [...lista].sort((a, b) => (b.id === c.u.id) - (a.id === c.u.id) || b.ativo - a.ativo || a.nome.localeCompare(b.nome, 'pt-BR'));
+  // Você no topo; depois administradores e analistas por nome.
+  const ordenar = l => [...l].sort((a, b) => (b.id === c.u.id) - (a.id === c.u.id) || (a.papel === 'admin' ? 0 : 1) - (b.papel === 'admin' ? 0 : 1) || a.nome.localeCompare(b.nome, 'pt-BR'));
   const linha = u => {
     const eu = u.id === c.u.id;
-    const situacao = !u.ativo ? '<span class="selo">desativado</span>' : u.trocarSenha ? `<span class="selo selo--aviso">${ic('relogio')}aguardando 1º acesso</span>` : '<span class="selo selo--sucesso">ativo</span>';
+    const dias = diasDesde(u.ultimoAcesso || u.criadoEm);
+    const situacao = !u.ativo ? '<span class="selo">desativado</span>'
+      : u.trocarSenha ? `<span class="selo selo--aviso">${ic('relogio')}aguardando 1º acesso</span>${senhaVelha(u) ? `<span class="minimo texto-aviso">senha provisória há ${plural(diasDesde(u.senhaProvisoriaEm || u.criadoEm), 'dia', 'dias')}</span>` : ''}`
+      : parado(u) ? `<span class="selo selo--aviso">${ic('aviso')}parado há ${plural(dias, 'dia', 'dias')}</span>`
+      : '<span class="selo selo--sucesso">ativo</span>';
     // Ações num menu: a tabela não estoura na largura e "Desativar" fica separado, com o aviso junto.
     const itemMenu = (acao, texto, classe = 'botao botao--fantasma botao--pequeno') => formBotao(c, acao, texto, classe);
     const acoes = eu ? `<a class="botao botao--secundario botao--pequeno" href="/conta">${ic('cadeado')}Minha senha</a>`
@@ -1207,11 +1219,20 @@ export function telaUsuarios(c, lista, senhaNova) {
     return `<tr${eu ? ' class="linha-propria"' : u.ativo ? '' : ' class="linha-inativa"'}>
   <td class="celula-topo"><div class="celula-linha"><span class="avatar" aria-hidden="true">${esc(iniciais(u.nome))}</span><div class="celula-principal"><div class="celula-linha"><span class="nome sem-quebra">${esc(u.nome)}</span>${eu ? '<span class="selo selo--marca">você</span>' : ''}</div><span class="endereco">${esc(u.login)}</span></div></div></td>
   <td data-rotulo="Papel">${u.papel === 'admin' ? `<span class="papel papel--admin">${ic('cadeado', 'icone--14')}Administrador</span>` : '<span class="papel">Analista</span>'}</td>
-  <td data-rotulo="Situação">${situacao}</td>
-  <td data-rotulo="Último acesso" class="sem-quebra">${u.ultimoAcesso ? quando(u.ultimoAcesso) : '<span class="texto-3">nunca entrou</span>'}</td>
+  <td data-rotulo="Situação"><div class="usuario-situacao">${situacao}<span class="minimo texto-3">${u.ultimoAcesso ? `entrou <time datetime="${esc(u.ultimoAcesso)}" title="${esc(dataCompleta(u.ultimoAcesso))}">${relativa(u.ultimoAcesso)}</time>` : 'nunca entrou'}</span></div></td>
   <td class="acoes-linha"><div class="acoes">${acoes}</div></td>
 </tr>`;
   };
+  const tabela = (l, rotulo) => `<div class="tabela-envoltorio"><table class="tabela tabela--lista tabela-usuarios">
+      <caption class="visualmente-oculto">${rotulo}</caption>
+      <thead><tr><th scope="col">Nome</th><th scope="col">Papel</th><th scope="col">Situação</th><th scope="col"><span class="visualmente-oculto">Ações</span></th></tr></thead>
+      <tbody>${ordenar(l).map(linha).join('')}</tbody>
+    </table></div>`;
+  const nomes = l => l.slice(0, 3).map(u => esc(u.nome)).join(', ') + (l.length > 3 ? ` e mais ${l.length - 3}` : '');
+  const alertas = [
+    parados.length ? alerta('aviso', `<strong>${plural(parados.length, 'conta ativa está parada', 'contas ativas estão paradas')}</strong> há mais de ${DIAS_PARADO} dias: ${nomes(parados)}.<span class="alerta-detalhe">Conta que ninguém usa é porta de entrada. Se a pessoa saiu da equipe, desative em Ações.</span>`) : '',
+    senhasVelhas.length ? alerta('aviso', `<strong>${plural(senhasVelhas.length, 'senha provisória', 'senhas provisórias')} sem uso há mais de ${DIAS_SENHA_PROVISORIA} dias</strong>: ${nomes(senhasVelhas)}.<span class="alerta-detalhe">Ela pode ter ficado em uma conversa ou e-mail. Redefina a senha e passe a nova direto para a pessoa.</span>`) : '',
+  ].join('');
   return layout('Usuários', `${cabecalho('Usuários', { sub: 'Quem pode entrar na Sonda e o que cada pessoa pode fazer.' })}${avisos(c)}
 ${senhaNova ? `<section class="senha-provisoria" role="status" aria-labelledby="t-senha">
   <p class="senha-provisoria-topo" id="t-senha">${ic('cadeado')}Senha provisória de ${esc(senhaNova.login)}</p>
@@ -1221,11 +1242,10 @@ ${senhaNova ? `<section class="senha-provisoria" role="status" aria-labelledby="
 <div class="usuarios">
   <section class="usuarios-lista" aria-labelledby="t-lista">
     <h2 class="visualmente-oculto" id="t-lista">Pessoas</h2>
-    <dl class="usuarios-resumo">${resumo.map(([n, r]) => `<div class="usuarios-resumo-item${n ? '' : ' usuarios-resumo-item--zero'}"><dt>${r}</dt><dd>${n}</dd></div>`).join('')}</dl>
-    <div class="tabela-envoltorio"><table class="tabela tabela--lista">
-      <thead><tr><th scope="col">Nome</th><th scope="col">Papel</th><th scope="col">Situação</th><th scope="col">Último acesso</th><th scope="col"><span class="visualmente-oculto">Ações</span></th></tr></thead>
-      <tbody>${ordenada.map(linha).join('')}</tbody>
-    </table></div>
+    <dl class="usuarios-resumo">${resumo.map(([n, r, atencao]) => `<div class="usuarios-resumo-item${n ? '' : ' usuarios-resumo-item--zero'}${atencao ? ' usuarios-resumo-item--atencao' : ''}"><dt>${r}</dt><dd>${n}</dd></div>`).join('')}</dl>
+    ${alertas}
+    ${tabela(ativos, 'Pessoas com acesso')}
+    ${inativos.length ? `<details class="usuarios-desativados"><summary>${ic('direita', 'icone--14')}Desativados <span class="contagem">${inativos.length}</span><span class="texto-3"> · não conseguem entrar; o histórico continua na auditoria</span></summary>${tabela(inativos, 'Pessoas desativadas')}</details>` : ''}
     ${lista.length === 1 ? `<p class="usuarios-sozinho">${ic('usuarios')}<span>Só você tem acesso por enquanto. Crie contas para quem vai rodar varreduras: cada pessoa entra com o próprio usuário, e tudo fica registrado na auditoria.</span></p>` : ''}
   </section>
   <aside class="usuarios-lado">
@@ -1237,8 +1257,8 @@ ${senhaNova ? `<section class="senha-provisoria" role="status" aria-labelledby="
         <fieldset class="campo">
           <legend class="campo-rotulo">Papel</legend>
           <div class="papel-opcoes">
-            <label class="papel-opcao"><input type="radio" name="papel" value="analista" checked><span class="papel-opcao-nome">Analista</span><span class="papel-opcao-texto">Roda varreduras e lê os relatórios.</span></label>
-            <label class="papel-opcao"><input type="radio" name="papel" value="admin"><span class="papel-opcao-nome">Administrador</span><span class="papel-opcao-texto">Também cadastra sistemas e usuários, vê a auditoria e atualiza.</span></label>
+            <label class="papel-opcao"><input type="radio" name="papel" value="analista"${c.papel === 'admin' ? '' : ' checked'}><span class="papel-opcao-nome">Analista</span><span class="papel-opcao-texto">Roda varreduras e lê os relatórios.</span></label>
+            <label class="papel-opcao"><input type="radio" name="papel" value="admin"${c.papel === 'admin' ? ' checked' : ''}><span class="papel-opcao-nome">Administrador</span><span class="papel-opcao-texto">Também cadastra sistemas e usuários, vê a auditoria e atualiza.</span></label>
           </div>
         </fieldset>
         <button class="botao botao--primario botao--bloco" type="submit">${ic('mais')}Criar usuário</button>

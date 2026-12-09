@@ -607,7 +607,7 @@ async function rotear(req, res) {
     if (!f) return responder(res, 200, P.telaUsuarios(c, db.usuarios));
     const login = (f.get('login') || '').trim().toLowerCase(); const nome = (f.get('nome') || '').trim().slice(0, 80);
     const papel = f.get('papel') === 'admin' ? 'admin' : 'analista';
-    const erro = m => responder(res, 400, P.telaUsuarios({ ...c, erro: m, nome, login: f.get('login') }, db.usuarios));
+    const erro = m => responder(res, 400, P.telaUsuarios({ ...c, erro: m, nome, login: f.get('login'), papel }, db.usuarios));
     if (!nome || !LOGIN_OK.test(login)) return erro('Preencha nome e um usuário com 3 a 40 letras, números, ponto, hífen ou sublinhado.');
     if (db.usuarios.some(u => u.login === login)) return erro('Já existe um usuário com esse login.');
     const senha = senhaProvisoria();
@@ -622,7 +622,7 @@ async function rotear(req, res) {
     const outrosAdmins = db.usuarios.filter(u => u.papel === 'admin' && u.ativo && u.id !== alvo.id).length;
     if (mu[2] === 'senha') {
       const senha = senhaProvisoria();
-      Object.assign(alvo, await db.hashSenha(senha), { trocarSenha: true });
+      Object.assign(alvo, await db.hashSenha(senha), { trocarSenha: true, senhaProvisoriaEm: new Date().toISOString() });
       for (const [t, x] of sessoes) if (x.usuarioId === alvo.id) sessoes.delete(t);
       await db.salvarUsuarios(); db.auditar(s.u.login, 'senha_redefinida', alvo.login, ip);
       return responder(res, 200, P.telaUsuarios(c, db.usuarios, { login: alvo.login, senha }));

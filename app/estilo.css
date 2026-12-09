@@ -2575,6 +2575,27 @@ a.regua-item:hover { transform: translateY(-2px); }
 .usuarios-resumo-item dt { font-size: var(--t-13); color: var(--texto-3); }
 .usuarios-resumo-item dd { margin: 0; font-size: 26px; line-height: 1.1; font-weight: var(--peso-semi, 600); color: var(--texto); font-variant-numeric: tabular-nums; }
 .usuarios-resumo-item--zero dd { color: var(--texto-3); font-weight: 400; }
+.usuarios-resumo-item--atencao dd { color: var(--aviso-texto); }
+.usuario-situacao { display: grid; gap: 3px; justify-items: start; }
+.texto-aviso { color: var(--aviso-texto); }
+.usuarios-lista > .alerta { margin: 0; }
+.usuarios-desativados > summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--t-13);
+  font-weight: var(--peso-medio);
+  color: var(--texto-2);
+  cursor: pointer;
+  list-style: none;
+}
+.usuarios-desativados > summary::-webkit-details-marker { display: none; }
+.usuarios-desativados > summary:hover { color: var(--texto); }
+.usuarios-desativados > summary .icone { transition: transform var(--transicao); }
+.usuarios-desativados[open] > summary .icone { transform: rotate(90deg); }
+.usuarios-desativados[open] > summary { margin-bottom: var(--e-3); }
+.usuarios-desativados .contagem { color: var(--texto-3); font-weight: var(--peso-normal); }
+.usuarios-desativados .texto-3 { font-weight: var(--peso-normal); }
 .usuarios-sozinho { display: flex; gap: 10px; align-items: flex-start; margin: 0; padding: var(--e-4) var(--e-5); border: 1px dashed var(--borda-forte); border-radius: var(--r-3); color: var(--texto-2); font-size: var(--t-13); line-height: 1.5; }
 .usuarios-sozinho .icone { flex: none; margin-top: 2px; color: var(--texto-3); }
 .usuarios-lado { position: sticky; top: var(--e-6); }
