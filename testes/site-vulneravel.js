@@ -56,7 +56,9 @@ const srv = http.createServer(async (req, res) => {
       <a href="/ir?url=/">i</a><a href="/ver?arquivo=a.txt">v</a><a href="/seguro?q=x">s</a><a href="/ola?nome=x">o</a>
       <a href="/bool?id=1">bo</a><a href="/lento?id=1">le</a><a href="/ping?host=a">pi</a><a href="/crlf?x=1">cr</a>
       <a href="/quebrado">q</a><a href="/logout">sair</a><img src="/logo.png">
-      <script src="/app.js"></script><script src="https://cdn.ext.example/x.js"></script>`,
+      <script src="/app.js"></script><script src="https://cdn.ext.example/x.js"></script>
+      <script src="https://cdn.ext.example/ajax/libs/lodash.js/4.17.15/lodash.min.js"></script>
+      <link rel="stylesheet" href="https://cdn.ext.example/npm/bootstrap@3.3.7/dist/css/bootstrap.min.css">`,
       { 'set-cookie': ['sessionid=1; Path=/', `token=${jwtNone}; Path=/`], 'x-powered-by': 'PHP/7.2.1' });
     // JavaScript com segredo, biblioteca velha e source map
     case '/app.js': res.writeHead(200, { 'content-type': 'application/javascript' });

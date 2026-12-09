@@ -305,15 +305,15 @@ export async function esperarTxt(servidores, registros, aoProgredir = () => {}, 
 // dados/dominio.json guarda a configuração; segredos (token da Cloudflare, chave TSIG, conta ACME) vão cifrados.
 // O certificado em uso fica em dados/tls-sonda/ e tem prioridade sobre o "https" do config.json do instalador.
 import { readFileSync as lerSync, existsSync } from 'node:fs';
-import { writeFile, mkdir, rename } from 'node:fs/promises';
+import { writeFile, mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
-import { DIR, cifrar, decifrar, auditar } from './banco.js';
+import { DIR, cifrar, decifrar, auditar, trocarArquivo } from './banco.js';
 
 const ARQ = join(DIR, 'dominio.json');
 const PASTA_TLS = join(DIR, 'tls-sonda');
 export const PORTAS_PROXY_CLOUDFLARE = [443, 2053, 2083, 2087, 2096, 8443];
 export const conf = (() => { try { return JSON.parse(lerSync(ARQ, 'utf8')); } catch { return {}; } })();
-const salvar = () => writeFile(ARQ + '.tmp', JSON.stringify(conf, null, 1), { mode: 0o600 }).then(() => rename(ARQ + '.tmp', ARQ));
+const salvar = () => writeFile(ARQ + '.tmp', JSON.stringify(conf, null, 1), { mode: 0o600 }).then(() => trocarArquivo(ARQ + '.tmp', ARQ));
 // Tarefa em andamento (apontar, gerar, renovar): a tela mostra a fase e se atualiza sozinha.
 export const tarefa = { rodando: false, fase: '', erro: '', ok: '', registros: null, pedido: null };
 
@@ -326,8 +326,8 @@ export const quandoTrocarCertificado = fn => { aoTrocar = fn; };
 
 async function instalarCertificado({ cert, chave }, tipo, quem) {
   await mkdir(PASTA_TLS, { recursive: true, mode: 0o700 });
-  await writeFile(join(PASTA_TLS, 'chave.pem.tmp'), chave, { mode: 0o600 }); await rename(join(PASTA_TLS, 'chave.pem.tmp'), join(PASTA_TLS, 'chave.pem'));
-  await writeFile(join(PASTA_TLS, 'cert.pem.tmp'), cert, { mode: 0o600 }); await rename(join(PASTA_TLS, 'cert.pem.tmp'), join(PASTA_TLS, 'cert.pem'));
+  await writeFile(join(PASTA_TLS, 'chave.pem.tmp'), chave, { mode: 0o600 }); await trocarArquivo(join(PASTA_TLS, 'chave.pem.tmp'), join(PASTA_TLS, 'chave.pem'));
+  await writeFile(join(PASTA_TLS, 'cert.pem.tmp'), cert, { mode: 0o600 }); await trocarArquivo(join(PASTA_TLS, 'cert.pem.tmp'), join(PASTA_TLS, 'cert.pem'));
   conf.certificado = { ativo: true, tipo, ...lerCertificado(cert), em: new Date().toISOString() };
   await salvar();
   auditar(quem, 'certificado_instalado', `${{ proprio: 'Próprio', gratuito: "Let's Encrypt", cloudflare: 'Próprio, atrás do proxy da Cloudflare' }[tipo]}: ${conf.certificado.nomes.join(', ')} (vale até ${conf.certificado.validoAte.slice(0, 10)})`);

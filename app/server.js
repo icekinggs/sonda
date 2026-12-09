@@ -1,7 +1,7 @@
 // Sonda: sistema web de varredura de aplicações. Roda igual no Windows e no Linux (só precisa do Node 20+).
 import http from 'node:http';
 import https from 'node:https';
-import { readFile, writeFile, unlink, rename } from 'node:fs/promises';
+import { readFile, writeFile, unlink } from 'node:fs/promises';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
@@ -836,7 +836,7 @@ async function gravarConfig(mudancas) {
   const atual = JSON.parse(await readFile(arq, 'utf8').catch(() => '{}'));
   for (const [k, v] of Object.entries(mudancas)) { if (v === undefined) delete atual[k]; else atual[k] = v; db.config[k] = v; }
   await writeFile(arq + '.tmp', JSON.stringify(atual, null, 1), { mode: 0o600 });
-  await rename(arq + '.tmp', arq);
+  await db.trocarArquivo(arq + '.tmp', arq);
 }
 // A porta abre? null = sim; senão o código do erro (EADDRINUSE, EACCES...).
 const testarPorta = porta => new Promise(ok => {

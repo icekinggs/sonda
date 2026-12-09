@@ -1,6 +1,6 @@
 // Confere se a varredura acha cada falha do site vulnerável de mentira.
 import assert from 'node:assert/strict';
-import { varrer, acharNavegador } from '../app/scanner.js';
+import { varrer, acharNavegador, componentesEm, normasDe } from '../app/scanner.js';
 import { criarSite } from './site-vulneravel.js';
 
 const site = await criarSite();
@@ -15,9 +15,34 @@ for (const [id, onde] of [['sem_https'], ['sem_csp'], ['sem_clickjacking'], ['ve
   // verificações novas
   ['sqli_cego_bool', '/bool'], ['sqli_cego', '/lento'], ['cmd_injection', '/ping'], ['crlf_injection', '/crlf'],
   ['graphql_introspection', '/graphql'], ['host_header'], ['jwt_fraco'],
-  ['segredo_js', '/app.js'], ['lib_desatualizada', '/app.js'], ['sourcemap_exposto', '/app.js.map'],
+  ['segredo_js', '/app.js'], ['componente:jquery', '/app.js'], ['sourcemap_exposto', '/app.js.map'],
+  ['componente:php'], ['componente:lodash'], ['componente:bootstrap'],
   ['sem_sri', '/']]) assert.ok(tem(id, onde), `deveria achar ${id} ${onde ?? ''}`);
 assert.ok(!tem('xss_refletido', '/seguro'), 'página que escapa a saída não pode dar XSS');
+
+// Componentes com falha conhecida (CVE) e sem suporte
+{
+  const um = id => achados.find(a => a.id === id);
+  const php = um('componente:php');
+  assert.equal(php.info.sev, 'crítica', 'PHP 7.2.1 tem CVE crítica');
+  assert.match(php.evidencia, /CVE-2019-11043/); assert.match(php.evidencia, /Sem suporte/); assert.match(php.evidencia, /x-powered-by: PHP\/7\.2\.1/);
+  assert.match(php.info.correcao, /versão com suporte \(8\.\d/, 'sugere um ramo do PHP que ainda tem suporte');
+  assert.match(um('componente:jquery').info.correcao, /3\.5\.0/, 'jQuery: versão que corrige');
+  assert.match(um('componente:lodash').evidencia, /CVE-2021-23337/);
+  assert.equal(achados.filter(a => a.id === 'componente:lodash').length, 1, 'script de CDN conta uma vez só');
+  assert.ok(normasDe('componente:php')?.owasp === 'A06', 'componente entra no OWASP A06');
+  const ver = (t, onde) => componentesEm(t, onde, '2026-12-08').map(c => c.chave);
+  // nada a acusar: versões em dia e textos parecidos que não são a biblioteca
+  for (const [t, onde] of [['/*! jQuery v3.7.1 | (c) */', 'js'], ['* Requires jQuery v1.7.2 or later', 'js'], ['/** @license Angular v16.2.0', 'js'],
+    ['/npm/@angular/core@16.0.0/x.js', 'url'], ['/jquery-migrate-3.0.0.min.js', 'url'], ['/npm/vue@3.4.0', 'url'], ['/npm/bootstrap@5.3.3/x.js', 'url'],
+    ['server: nginx/1.26.2', 'cabecalho'], ['x-powered-by: PHP/8.3.14', 'cabecalho'], ['server: Microsoft-IIS/10.0', 'cabecalho']])
+    assert.deepEqual(ver(t, onde), [], `não pode acusar: ${t}`);
+  assert.deepEqual(ver('server: Apache/2.4.49 (Unix) OpenSSL/1.0.1f', 'cabecalho'), ['apache', 'openssl'], 'lê mais de um componente no cabeçalho');
+  assert.deepEqual(ver('@license AngularJS v1.8.2', 'js'), ['angularjs'], 'AngularJS é fim de vida');
+  assert.deepEqual(ver('server: Microsoft-IIS/8.5', 'cabecalho'), ['iis'], 'IIS 8.5 (Windows 2012 R2) sem suporte');
+  const [ubuntu] = componentesEm('server: Apache/2.4.49 (Ubuntu)', 'cabecalho', '2026-12-08');
+  assert.ok(ubuntu.distro && ubuntu.sev === 'média', 'pacote de distribuição: gravidade limitada a média');
+}
 assert.ok(!tem('arquivo_sensivel', '/.git'), 'não pode acusar arquivo que não existe');
 assert.ok(!visitados.includes('/logout'), 'não pode clicar em sair (derrubaria a sessão)');
 assert.ok(!visitados.includes('/logo.png'), 'não precisa baixar imagens');
@@ -30,7 +55,7 @@ assert.ok(!tem('sqli_cego', '/bool') && !tem('cmd_injection', '/lento'), 'detec�
   const mudar = a => ({ ...a, url: a.url.replace(site.url, s.url), ...(a.ponto && { ponto: { ...a.ponto, url: a.ponto.url.replace(site.url, s.url) } }) });
   const itens = id => achados.filter(a => a.id === id).map(mudar);
   assert.ok(itens('sqli')[0].ponto, 'a falha guarda onde o parâmetro foi testado');
-  for (const id of ['sqli', 'xss_refletido', 'sem_csp', 'arquivo_sensivel', 'cors_aberto', 'sourcemap_exposto']) {
+  for (const id of ['sqli', 'xss_refletido', 'sem_csp', 'arquivo_sensivel', 'cors_aberto', 'sourcemap_exposto', 'componente:jquery', 'componente:php', 'componente:lodash']) {
     const r = await varrer({ alvo: s.url, reteste: { id, itens: itens(id) } });
     assert.ok(r.achados.length && r.achados.every(a => a.id === id), `reteste confirma ${id} que continua`);
   }

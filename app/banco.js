@@ -13,13 +13,23 @@ await mkdir(PASTA_VARREDURAS, { recursive: true });
 async function lerJson(arquivo, padrao) {
   try { return JSON.parse(await readFile(arquivo, 'utf8')); } catch (e) { if (e.code === 'ENOENT') return padrao; throw e; }
 }
+// Troca o temporário pelo arquivo. No Windows falha (EPERM/EBUSY) se outro programa, como o antivírus,
+// está lendo o arquivo naquele instante: tenta de novo por até 2 segundos.
+export async function trocarArquivo(de, para) {
+  for (let i = 0; ; i++) {
+    try { return await rename(de, para); } catch (e) {
+      if (i >= 20 || !['EPERM', 'EBUSY', 'EACCES'].includes(e.code)) throw e;
+      await new Promise(r => setTimeout(r, 100));
+    }
+  }
+}
 // Grava num temporário e renomeia: se a máquina cair no meio, o arquivo antigo continua inteiro.
 // A fila por arquivo evita duas gravações simultâneas no mesmo .tmp.
 const filas = new Map();
 function gravar(arquivo, valor) {
   const p = (filas.get(arquivo) || Promise.resolve()).then(async () => {
     await writeFile(arquivo + '.tmp', JSON.stringify(valor, null, 1));
-    await rename(arquivo + '.tmp', arquivo);
+    await trocarArquivo(arquivo + '.tmp', arquivo);
   }).catch(e => console.error('Falha ao gravar', arquivo, e));
   filas.set(arquivo, p);
   return p;

@@ -64,6 +64,7 @@ export const CATALOGO = {
   api_sem_autenticacao: c('alta', 'Rota da API responde sem autenticação', 'A especificação da API diz que esta rota exige autenticação, mas ela respondeu normalmente sem credencial nenhuma.', 'Exigir o token ou a sessão em todas as rotas protegidas, num filtro central da API, negando por padrão.'),
   sem_csrf: c('média', 'Formulário sem proteção contra CSRF', 'Um formulário que altera dados não tem token anti-CSRF nem cookie SameSite. Outro site consegue disparar a ação em nome do usuário logado.', 'Incluir um token CSRF em cada formulário que altera dados e marcar o cookie de sessão com SameSite=Lax ou Strict.'),
   cache_logado: c('média', 'Página com dados do usuário pode ser cacheada', 'Uma página da área logada não proíbe o cache: pode ficar guardada no navegador ou num proxy e ser vista por outra pessoa.', 'Enviar Cache-Control: no-store (ou private, no-cache) nas páginas autenticadas.'),
+  // Não é mais gerada (desde a 1.15.0 cada componente tem o próprio id "componente:<nome>"); fica para os relatórios antigos.
   lib_desatualizada: c('média', 'Biblioteca JavaScript desatualizada', 'O site carrega uma biblioteca com falha de segurança conhecida (CVE).', 'Atualizar a biblioteca para a versão corrigida mais recente.'),
   sourcemap_exposto: c('média', 'Source map exposto', 'Um arquivo .map está acessível e reconstrói o código-fonte original (antes de minificar), entregando a lógica interna e às vezes comentários e segredos.', 'Não publicar os arquivos .map em produção, ou protegê-los por login.'),
 
@@ -78,7 +79,7 @@ export const OWASP = {
   A03: { nome: 'Injeção', alcance: 'testado' },
   A04: { nome: 'Design inseguro', alcance: 'parcial', nota: 'Depende das regras do negócio: só uma revisão do projeto e do código cobre de verdade.' },
   A05: { nome: 'Configuração insegura', alcance: 'testado' },
-  A06: { nome: 'Componentes vulneráveis e desatualizados', alcance: 'testado', nota: 'Vê bibliotecas JavaScript e, com o Nuclei, falhas conhecidas (CVE) de servidores e produtos.' },
+  A06: { nome: 'Componentes vulneráveis e desatualizados', alcance: 'testado', nota: 'Compara a versão de bibliotecas JavaScript (jQuery, Bootstrap, AngularJS, Lodash e outras) e de servidores (Apache, nginx, PHP, IIS, OpenSSL) com uma lista de falhas conhecidas (CVE) e de versões sem suporte. Com o Nuclei, muito mais produtos.' },
   A07: { nome: 'Falhas de identificação e autenticação', alcance: 'testado', nota: 'Precisa do login automático para testar a sessão e o limite de tentativas.' },
   A08: { nome: 'Falhas de integridade de software e dados', alcance: 'parcial', nota: 'Vê scripts de outros sites sem verificação de integridade; o processo de publicação não aparece de fora.' },
   A09: { nome: 'Falhas de registro e monitoramento', alcance: 'fora', nota: 'Não dá para ver de fora se o sistema registra e alerta os ataques. Confira nos registros se a varredura da Sonda apareceu.' },
@@ -129,6 +130,7 @@ const TAGS_NUCLEI = [
 ];
 export function normasDe(id, info) {
   if (NORMAS[id]) return NORMAS[id];
+  if (String(id).startsWith('componente:')) return NORMAS.lib_desatualizada;
   if (!String(id).startsWith('nuclei:')) return null;
   const tags = [].concat(info?.tags || []).join(',').toLowerCase();
   return TAGS_NUCLEI.find(([re]) => re.test(tags))?.[1] || null;
@@ -203,19 +205,137 @@ const CMD_TEMPO = [ // separadores de shell + o comando sleep (Unix) ou ping (Wi
 ];
 // Segredos de assinatura de JWT mais comuns: se o token do sistema bater com um destes, ele é forjável.
 const JWT_SEGREDOS = ['secret', 'password', '123456', 'changeme', 'key', 'jwt', 'admin', 'test', 'your-256-bit-secret', 'supersecret'];
-// Bibliotecas JS com falha conhecida: [regex que acha a versão no arquivo, nome, primeira versão segura].
-const LIBS = [
-  [/jquery[^]{0,40}?v?(\d+\.\d+\.\d+)/i, 'jQuery', [3, 5, 0]],
-  [/jquery-migrate[^]{0,30}?(\d+\.\d+\.\d+)/i, 'jQuery Migrate', [3, 4, 0]],
-  [/(?:bootstrap)[^]{0,40}?v?(\d+\.\d+\.\d+)/i, 'Bootstrap', [4, 3, 1]],
-  [/(?:angular)[^]{0,30}?v(\d+\.\d+\.\d+)/i, 'AngularJS', [99, 0, 0]], // AngularJS 1.x é fim de vida: sempre apontar
-  [/VERSION['"]?\s*[:=]\s*['"](\d+\.\d+\.\d+)['"][^]{0,80}?lodash/i, 'Lodash', [4, 17, 21]],
-  [/lodash[^]{0,40}?(\d+\.\d+\.\d+)/i, 'Lodash', [4, 17, 21]],
-  [/handlebars[^]{0,40}?v?(\d+\.\d+\.\d+)/i, 'Handlebars', [4, 7, 7]],
-  [/DOMPurify[^]{0,40}?(\d+\.\d+\.\d+)/i, 'DOMPurify', [2, 4, 0]],
-  [/moment[^]{0,30}?version['"]?\s*[:=]\s*['"](\d+\.\d+\.\d+)/i, 'Moment.js', [2, 29, 4]],
-];
-const menorQue = (v, min) => { for (let i = 0; i < 3; i++) { if (v[i] < min[i]) return true; if (v[i] > min[i]) return false; } return false; };
+// Componentes com falha conhecida (CVE) ou sem suporte. A versão é lida em três lugares:
+//   js        = comentário de licença dentro do arquivo .js do próprio site
+//   url       = endereço do script/estilo (CDN: .../jquery/3.4.1/..., jquery@3.4.1, jquery-3.4.1.min.js)
+//   cabecalho = cabeçalhos Server e X-Powered-By
+// falhas: [CVE, gravidade, faixas afetadas [desde (inclusive, null = qualquer), até (exclusive = versão corrigida)], resumo]
+// ciclos: ramo -> data em que parou de receber correções. Versão mais velha que todos os ramos listados também está sem suporte.
+const DISTRO = 'Atenção: distribuições Linux (Red Hat, Ubuntu, Debian) corrigem falhas sem mudar o número da versão. Se o servidor usa o pacote da distribuição em dia, pode ser falso positivo: confira no gerenciador de pacotes.';
+const DISTRO_NO_CABECALHO = /ubuntu|debian|deb\d|red ?hat|rhel|centos|\bel\d|fedora|amazon|suse|alma|rocky|-fips/i;
+const COMPONENTES = {
+  jquery: { nome: 'jQuery', js: /(?:\/\*!?\s*|\*\s)jQuery (?:JavaScript Library )?v(\d+\.\d+\.\d+)/, url: /(?:^|[/@])jquery[-@/]v?(\d+\.\d+\.\d+)/i, falhas: [
+    ['CVE-2020-11022', 'média', [[null, '3.5.0']], 'XSS ao passar HTML para .html(), .append() e parecidos'],
+    ['CVE-2020-11023', 'média', [['1.0.3', '3.5.0']], 'XSS com elementos <option> nas funções que mexem no HTML'],
+    ['CVE-2019-11358', 'média', [[null, '3.4.0']], 'poluição de protótipo em jQuery.extend'],
+    ['CVE-2015-9251', 'média', [[null, '3.0.0']], 'XSS em Ajax para outro domínio sem dataType'],
+    ['CVE-2012-6708', 'média', [[null, '1.9.0']], 'XSS no seletor $() com texto vindo da URL'],
+  ] },
+  jqueryui: { nome: 'jQuery UI', js: /jQuery UI - v(\d+\.\d+\.\d+)/, url: /(?:^|[/@])jquery[-.]?ui[-@/]v?(\d+\.\d+\.\d+)|\/ui\/(\d+\.\d+\.\d+)\/jquery-ui/i, falhas: [
+    ['CVE-2022-31160', 'média', [[null, '1.13.2']], 'XSS ao reiniciar o checkboxradio'],
+    ['CVE-2021-41182', 'média', [[null, '1.13.0']], 'XSS na opção altField do calendário'],
+    ['CVE-2021-41183', 'média', [[null, '1.13.0']], 'XSS nas opções de texto do calendário'],
+    ['CVE-2021-41184', 'média', [[null, '1.13.0']], 'XSS na opção "of" do .position()'],
+    ['CVE-2016-7103', 'média', [[null, '1.12.0']], 'XSS na opção closeText do diálogo'],
+  ] },
+  bootstrap: { nome: 'Bootstrap', js: /Bootstrap v(\d+\.\d+\.\d+)/, url: /(?:^|[/@])(?:twitter-)?bootstrap[-@/]v?(\d+\.\d+\.\d+)/i, ciclos: { 3: '2019-07-24', 4: '2023-01-01' }, migrar: 'Atualizar para o Bootstrap 5.', falhas: [
+    ['CVE-2019-8331', 'média', [[null, '3.4.1'], ['4.0.0', '4.3.1']], 'XSS no data-template do tooltip e do popover'],
+    ['CVE-2018-14040', 'média', [[null, '3.4.0'], ['4.0.0', '4.1.2']], 'XSS no data-parent do collapse'],
+    ['CVE-2018-14041', 'média', [[null, '3.4.0'], ['4.0.0', '4.1.2']], 'XSS no data-target do scrollspy'],
+    ['CVE-2018-14042', 'média', [[null, '3.4.0'], ['4.0.0', '4.1.2']], 'XSS no data-container do tooltip'],
+    ['CVE-2024-6484', 'média', [['2.0.0', '4.0.0']], 'XSS no carrossel (sem correção na versão 3)'],
+    ['CVE-2024-6531', 'média', [['4.0.0', '5.0.0']], 'XSS no carrossel (sem correção na versão 4)'],
+  ] },
+  angularjs: { nome: 'AngularJS', js: /AngularJS v(1\.\d+\.\d+)/, url: /(?:^|[/@])(?:angularjs|angular\.js|angular)[-@/]v?(1\.\d+\.\d+)/i, ciclos: { 1: '2021-12-31' },
+    migrar: 'Migrar para o Angular atual ou outro framework mantido.', falhas: [
+    ['CVE-2019-10768', 'alta', [[null, '1.7.9']], 'poluição de protótipo em angular.merge'],
+    ['CVE-2020-7676', 'média', [[null, '1.8.0']], 'XSS por falha na limpeza de <option> dentro de <select>'],
+  ] },
+  lodash: { nome: 'Lodash', js: /@license[\s*]*Lodash[^]{0,30000}?['"](4\.\d+\.\d+)['"]/, url: /(?:^|[/@])lodash(?:\.js)?[-@/]v?(\d+\.\d+\.\d+)/i, falhas: [
+    ['CVE-2019-10744', 'crítica', [[null, '4.17.12']], 'poluição de protótipo em defaultsDeep'],
+    ['CVE-2020-8203', 'alta', [[null, '4.17.20']], 'poluição de protótipo em zipObjectDeep'],
+    ['CVE-2021-23337', 'alta', [[null, '4.17.21']], 'injeção de comando na função template'],
+  ] },
+  handlebars: { nome: 'Handlebars', js: /handlebars v(\d+\.\d+\.\d+)/i, url: /(?:^|[/@])handlebars(?:\.js)?[-@/]v?(\d+\.\d+\.\d+)/i, falhas: [
+    ['CVE-2021-23369', 'crítica', [[null, '4.7.7']], 'execução de código ao compilar template não confiável'],
+    ['CVE-2021-23383', 'crítica', [[null, '4.7.7']], 'poluição de protótipo com a opção compat'],
+    ['CVE-2019-19919', 'crítica', [[null, '4.3.0']], 'poluição de protótipo que leva a execução de código'],
+  ] },
+  dompurify: { nome: 'DOMPurify', js: /DOMPurify (\d+\.\d+\.\d+)/, url: /(?:^|[/@])dompurify[-@/]v?(\d+\.\d+\.\d+)/i, falhas: [
+    ['CVE-2024-45801', 'alta', [[null, '2.5.4'], ['3.0.0', '3.1.3']], 'a limpeza pode ser burlada com HTML muito aninhado (XSS)'],
+    ['CVE-2025-26791', 'média', [[null, '3.2.4']], 'burla da limpeza com SAFE_FOR_TEMPLATES (XSS)'],
+    ['CVE-2020-26870', 'média', [[null, '2.0.17']], 'burla da limpeza por mutação do HTML (XSS)'],
+  ] },
+  moment: { nome: 'Moment.js', js: /moment\.js[^]{0,40}?version\s*:\s*(\d+\.\d+\.\d+)/i, url: /(?:^|[/@])moment(?:\.js)?[-@/]v?(\d+\.\d+\.\d+)/i, falhas: [
+    ['CVE-2022-31129', 'alta', [['2.18.0', '2.29.4']], 'texto de data longo trava a página (ReDoS)'],
+  ] },
+  vue: { nome: 'Vue', js: /Vue\.js v(\d+\.\d+\.\d+)/, url: /(?:^|[/@])vue[-@/]v?(\d+\.\d+\.\d+)/i, ciclos: { 2: '2023-12-31' }, migrar: 'Migrar para o Vue 3.', falhas: [] },
+
+  apache: { nome: 'Apache', servidor: true, cabecalho: /\bApache\/(\d+\.\d+\.\d+)/, ciclos: { '2.2': '2017-12-31' }, migrar: 'Atualizar para o Apache 2.4 mais recente.', falhas: [
+    ['CVE-2021-41773', 'crítica', [['2.4.49', '2.4.50']], 'leitura de arquivos e execução de comandos por ../ (explorada na prática)'],
+    ['CVE-2021-42013', 'crítica', [['2.4.49', '2.4.51']], 'path traversal com execução de comandos (correção incompleta da anterior)'],
+    ['CVE-2024-38475', 'crítica', [['2.4.0', '2.4.60']], 'mod_rewrite permite ler arquivos ou executar código'],
+    ['CVE-2023-25690', 'crítica', [['2.4.0', '2.4.56']], 'request smuggling no mod_proxy'],
+    ['CVE-2021-44790', 'crítica', [['2.4.0', '2.4.52']], 'estouro de memória no mod_lua'],
+  ] },
+  nginx: { nome: 'nginx', servidor: true, cabecalho: /\bnginx\/(\d+\.\d+\.\d+)/, falhas: [
+    ['CVE-2021-23017', 'alta', [['0.6.18', '1.20.1']], 'falha no resolver de DNS (só se a diretiva resolver estiver em uso)'],
+    ['CVE-2019-9511', 'alta', [['1.9.5', '1.16.1'], ['1.17.0', '1.17.3']], 'HTTP/2 pode ser derrubado com poucas requisições'],
+  ] },
+  php: { nome: 'PHP', servidor: true, cabecalho: /\bPHP\/(\d+\.\d+\.\d+)/, ciclos: { '7.4': '2022-11-28', '8.0': '2023-11-26', '8.1': '2025-12-31', '8.2': '2026-12-31', '8.3': '2027-12-31', '8.4': '2028-12-31', '8.5': '2029-12-31' }, falhas: [
+    ['CVE-2024-4577', 'crítica', [[null, '8.1.29'], ['8.2.0', '8.2.20'], ['8.3.0', '8.3.8']], 'execução de código no PHP-CGI em Windows (explorada na prática)'],
+    ['CVE-2019-11043', 'crítica', [['7.1.0', '7.1.33'], ['7.2.0', '7.2.24'], ['7.3.0', '7.3.11']], 'execução de código com nginx + PHP-FPM'],
+    ['CVE-2012-1823', 'crítica', [[null, '5.3.12'], ['5.4.0', '5.4.2']], 'execução de código pelo PHP-CGI'],
+  ] },
+  openssl: { nome: 'OpenSSL', servidor: true, semSuporteSev: 'média', cabecalho: /\bOpenSSL\/(\d+\.\d+\.\d+[a-z]?)/, ciclos: { '1.0': '2019-12-31', '1.1': '2023-09-11', '3.0': '2026-09-07', '3.1': '2025-03-14', '3.2': '2025-11-23', '3.3': '2026-04-09', '3.4': '2026-10-22', '3.5': '2030-04-08' }, falhas: [
+    ['CVE-2014-0160', 'alta', [['1.0.1', '1.0.1g']], 'Heartbleed: vaza memória do servidor, inclusive senhas e a chave do certificado'],
+    ['CVE-2022-3602', 'alta', [['3.0.0', '3.0.7']], 'estouro de memória ao validar certificado'],
+  ] },
+  iis: { nome: 'IIS', servidor: true, cabecalho: /\bMicrosoft-IIS\/(\d+\.\d+)/, ciclos: { '6.0': '2015-07-14', '7.0': '2020-01-14', '7.5': '2020-01-14', '8.0': '2023-10-10', '8.5': '2023-10-10' },
+    migrar: 'Migrar para um Windows Server com suporte (IIS 10).', falhas: [
+    ['CVE-2017-7269', 'crítica', [['6.0', '7.0']], 'estouro de memória no WebDAV, executa código (explorada na prática)'],
+  ] },
+};
+// "1.0.1f" -> [1, 0, 1, 6]: a letra do OpenSSL vira a 4ª parte.
+const partesVersao = v => { const m = /^(\d+)(?:\.(\d+))?(?:\.(\d+))?([a-z]?)/i.exec(v || ''); return m && [+m[1], +(m[2] || 0), +(m[3] || 0), m[4] ? m[4].toLowerCase().charCodeAt(0) - 96 : 0]; };
+const compararVersao = (a, b) => { for (let i = 0; i < 4; i++) if (a[i] !== b[i]) return a[i] - b[i]; return 0; };
+const naFaixa = (v, [de, ate]) => (!de || compararVersao(v, partesVersao(de)) >= 0) && compararVersao(v, partesVersao(ate)) < 0;
+const NIVEL_SEV = { crítica: 4, alta: 3, média: 2, baixa: 1, info: 0 };
+// Ramo da versão nos ciclos de suporte: { ramo, ate } se sem suporte hoje; null se tem suporte ou o ramo é desconhecido e mais novo.
+function suporteDe(comp, v, hoje) {
+  if (!comp.ciclos) return null;
+  const ramos = Object.entries(comp.ciclos).map(([r, ate]) => ({ r, ate, p: r.split('.').map(Number) }));
+  const meu = ramos.find(x => x.p.every((n, i) => v[i] === n));
+  if (meu) return meu.ate < hoje ? { ramo: meu.r, ate: meu.ate } : null;
+  const maisVelho = ramos.reduce((a, b) => compararVersao(partesVersao(a.r), partesVersao(b.r)) <= 0 ? a : b);
+  return compararVersao(v, partesVersao(maisVelho.r)) < 0 ? { ramo: v.slice(0, maisVelho.p.length).join('.'), ate: null } : null;
+}
+// Procura componentes no texto (conteúdo de .js, endereço ou cabeçalhos) e devolve os que têm falha conhecida ou estão sem suporte.
+export function componentesEm(texto, onde, hoje = new Date().toISOString().slice(0, 10)) {
+  const achados = [];
+  for (const [chave, comp] of Object.entries(COMPONENTES)) {
+    const m = comp[onde] && comp[onde].exec(texto || '');
+    const versao = m && m.slice(1).find(Boolean); const v = partesVersao(versao);
+    if (!v) continue;
+    const falhas = comp.falhas.filter(f => f[2].some(fx => naFaixa(v, fx))).sort((a, b) => NIVEL_SEV[b[1]] - NIVEL_SEV[a[1]]);
+    const semSuporte = suporteDe(comp, v, hoje);
+    if (!falhas.length && !semSuporte) continue;
+    // Para onde atualizar: ramo ainda com suporte por pelo menos 6 meses; senão, a maior versão corrigida.
+    const folga = new Date(Date.parse(hoje) + 180 * 864e5).toISOString().slice(0, 10);
+    const ramoBom = comp.ciclos && Object.entries(comp.ciclos).filter(([, ate]) => ate > folga).sort((a, b) => compararVersao(partesVersao(a[0]), partesVersao(b[0])))[0]?.[0];
+    const corrigida = falhas.map(f => f[2].find(fx => naFaixa(v, fx))[1]).sort((a, b) => compararVersao(partesVersao(b), partesVersao(a)))[0];
+    let sev = [...falhas.map(f => f[1]), ...(semSuporte ? [comp.semSuporteSev || (comp.servidor ? 'alta' : 'média')] : [])].sort((a, b) => NIVEL_SEV[b] - NIVEL_SEV[a])[0];
+    // Pacote de distribuição (Ubuntu, Debian, Red Hat...): recebe correções sem mudar o número; não dá para afirmar que está vulnerável.
+    const distro = comp.servidor && DISTRO_NO_CABECALHO.test(texto);
+    if (distro && NIVEL_SEV[sev] > NIVEL_SEV['média']) sev = 'média';
+    achados.push({ chave, comp, versao, falhas, semSuporte, sev, ramoBom, corrigida, distro });
+  }
+  return achados;
+}
+function infoComponente({ comp, versao, falhas, semSuporte, sev, ramoBom, corrigida, distro }) {
+  const n = falhas.length;
+  const risco = (distro ? `O cabeçalho indica o ${comp.nome} ${versao} empacotado por uma distribuição Linux, que costuma corrigir as falhas sem mudar o número da versão. Por isso a gravidade foi limitada a média: confirme se os pacotes do servidor estão atualizados. ` : '') + (n ? `O sistema usa ${comp.nome} ${versao}, que tem ${n === 1 ? 'uma falha de segurança publicada' : `${n} falhas de segurança publicadas`} (CVE). Quem ataca procura justamente essas versões, porque o caminho para explorar já é conhecido.`
+    : `O sistema usa ${comp.nome} ${versao}, que não recebe mais correções de segurança. Qualquer falha descoberta daqui em diante fica aberta para sempre.`)
+    + (comp.servidor && !distro ? ' ' + DISTRO : '');
+  const correcao = semSuporte ? (ramoBom ? `Atualizar o ${comp.nome} para uma versão com suporte (${ramoBom} ou mais nova).` : comp.migrar || (corrigida ? `Atualizar o ${comp.nome} para a versão ${corrigida} ou mais nova.` : `Atualizar o ${comp.nome} para a versão mais nova.`))
+    : `Atualizar o ${comp.nome} para a versão ${corrigida} ou mais nova.`;
+  return { sev, titulo: n ? `${comp.nome} ${versao} com falha${n > 1 ? 's' : ''} conhecida${n > 1 ? 's' : ''}` : `${comp.nome} ${versao} sem suporte`, risco, correcao, tags: 'cve,outdated' };
+}
+function evidenciaComponente({ comp, falhas, semSuporte }, visto) {
+  return [`Visto em: ${visto}`,
+    ...falhas.map(([cve, sev, faixas, resumo]) => `${cve} (${sev}): ${resumo}`),
+    ...(semSuporte ? [`Sem suporte${semSuporte.ate ? ' desde ' + semSuporte.ate.split('-').reverse().join('/') : ''} (${comp.nome} ${semSuporte.ramo})`] : [])].join('\n');
+}
 // Segredos específicos de código front-end, além dos SEGREDOS gerais.
 const SEGREDOS_JS = [
   [/AIza[0-9A-Za-z_-]{35}/, 'Chave Google API'],
@@ -501,7 +621,13 @@ export async function varrer({ alvo, base = alvo, login = null, cabecalhos = {},
   const add = (id, url, evidencia = '', info, ponto) => {
     const k = `${id}|${url}|${String(evidencia).slice(0, 80)}`;
     if (chaves.has(k)) return; chaves.add(k);
-    achados.push({ id, url, evidencia: String(evidencia).slice(0, 600), ...(info && { info }), ...(ponto && { ponto }) });
+    achados.push({ id, url, evidencia: String(evidencia).slice(0, String(id).startsWith('componente:') ? 1500 : 600), ...(info && { info }), ...(ponto && { ponto }) });
+  };
+  // Componente com CVE ou sem suporte. O mesmo script de CDN em várias páginas conta uma vez só (fica a 1ª página onde apareceu).
+  const fontesVistas = new Set();
+  const componente = (c, url, visto, fonte) => {
+    if (fonte) { if (fontesVistas.has(c.chave + '|' + fonte)) return; fontesVistas.add(c.chave + '|' + fonte); }
+    add('componente:' + c.chave, url, evidenciaComponente(c, visto), infoComponente(c));
   };
   const fase = f => { if (sinal?.aborted) throw new Error('cancelada'); aoProgredir(f, achados); };
   const lim = limitador(4); // no máximo 4 requisições ao mesmo tempo, para não derrubar produção
@@ -717,6 +843,7 @@ export async function varrer({ alvo, base = alvo, login = null, cabecalhos = {},
       let u; try { u = new URL(m[2].replace(/&amp;/g, '&'), r.url); } catch { continue; }
       const tag = m[1] + m[3];
       if (u.origin !== origem && !/\bintegrity\s*=/i.test(tag)) add('sem_sri', r.url, 'Script externo sem integrity: ' + u.href);
+      for (const c of componentesEm(u.pathname, 'url')) componente(c, r.url, 'script carregado de ' + u.href, u.href);
       if (u.origin === origem && /\.js(\?|$)/i.test(u.pathname) && scripts.size < 40) scripts.add(u.href);
     }
     for (const m of r.corpo.matchAll(/<link\b([^>]*?)>/gi)) {
@@ -724,6 +851,7 @@ export async function varrer({ alvo, base = alvo, login = null, cabecalhos = {},
       const href = attr(m[1], 'href'); if (!href) continue;
       let u; try { u = new URL(href, r.url); } catch { continue; }
       if (u.origin !== origem && !/\bintegrity\s*=/i.test(m[1])) add('sem_sri', r.url, 'Estilo externo sem integrity: ' + u.href);
+      for (const c of componentesEm(u.pathname, 'url')) componente(c, r.url, 'estilo carregado de ' + u.href, u.href);
     }
   }
 
@@ -737,6 +865,8 @@ export async function varrer({ alvo, base = alvo, login = null, cabecalhos = {},
     if (!h('referrer-policy')) add('sem_referrer', r.url);
     const versoes = ['server', 'x-powered-by', 'x-aspnet-version', 'x-aspnetmvc-version'].filter(n => /\d/.test(h(n))).map(n => `${n}: ${h(n)}`);
     if (versoes.length) add('versao_exposta', r.url, versoes.join('\n'));
+    const servidor = ['server', 'x-powered-by'].filter(n => h(n)).map(n => `${n}: ${h(n)}`).join('\n');
+    for (const c of componentesEm(servidor, 'cabecalho')) componente(c, r.url, 'cabeçalho ' + servidor.replace(/\n/g, ' · '));
     // Página da área logada precisa proibir cache; senão fica guardada em proxy/navegador compartilhado.
     if (login && sessao?.ok && !/no-store|private|no-cache/i.test(h('cache-control'))) add('cache_logado', r.url, 'Cache-Control: ' + (h('cache-control') || '(ausente)'));
   }
@@ -903,15 +1033,12 @@ export async function varrer({ alvo, base = alvo, login = null, cabecalhos = {},
   // Arquivos .js do próprio site: segredos, source maps e bibliotecas com CVE.
   fase('Analisando arquivos JavaScript');
   if (so === 'sourcemap_exposto') for (const mapa of itensUrl) { const rm = await req(mapa); if (rm?.status === 200 && /"sources"\s*:/.test(rm.corpo || '')) add('sourcemap_exposto', mapa, 'O source map reconstrói o código-fonte original'); }
-  if (reteste) { scripts.clear(); if (quer('segredo_js', 'lib_desatualizada')) itensUrl.forEach(u => scripts.add(u)); }
+  if (reteste) { scripts.clear(); if (quer('segredo_js', 'lib_desatualizada') || so.startsWith('componente:')) itensUrl.forEach(u => scripts.add(u)); }
   await Promise.all([...scripts].map(async url => {
     const r = await req(url);
     if (!r || r.status !== 200 || !r.corpo) return;
     for (const [re, nome] of [...SEGREDOS, ...SEGREDOS_JS]) { const m = r.corpo.match(re); if (m) add('segredo_js', url, `${nome}: ${m[0].slice(0, 12)}… (mascarado)`); }
-    for (const [re, nome, min] of LIBS) {
-      const m = r.corpo.match(re);
-      if (m) { const v = m[1].split('.').map(Number); if (menorQue(v, min)) { add('lib_desatualizada', url, `${nome} ${m[1]} (atualizar para ${min.join('.')} ou mais novo)`); break; } }
-    }
+    for (const c of componentesEm(r.corpo, 'js')) componente(c, url, 'arquivo JavaScript do site');
     const sm = r.corpo.match(/[#@]\s*sourceMappingURL\s*=\s*(\S+)/);
     if (sm && !sm[1].startsWith('data:')) {
       let mapa; try { mapa = new URL(sm[1], url).href; } catch { return; }
