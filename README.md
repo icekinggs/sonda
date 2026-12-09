@@ -46,6 +46,7 @@ Organizado pelas categorias do **OWASP Top 10 (2021)**, a lista das falhas web m
 | A06 | **Componentes** | Versão de bibliotecas (jQuery, Bootstrap, AngularJS, Lodash, Vue e outras) e de servidores (Apache, nginx, PHP, IIS, OpenSSL) com falha conhecida (CVE) ou sem suporte. Com o [Nuclei](https://github.com/projectdiscovery/nuclei), muito mais produtos |
 | A07 | **Autenticação** | Login sem limite de tentativas · sessão que não troca depois do login |
 | A08 | **Integridade** | Script de outro site sem verificação de integridade (SRI) |
+| A10 | **SSRF** | Parâmetro que recebe endereço (url, link, callback, webhook, imagem) e faz o servidor buscar um endereço da própria Sonda, mostrando o conteúdo ou não |
 
 Também cobre **APIs** pela especificação Swagger/OpenAPI (cada rota e cada campo do corpo JSON) e **sistemas feitos em React,
 Angular ou Vue**: abre as telas num navegador sem janela e testa as chamadas que elas fazem.
@@ -254,6 +255,9 @@ Em **Atualizações** aparecem a lista do que mudou e o botão **Atualizar agora
 
 No Windows, o HTTPS usa `{ "pfx": "C:\\...\\sonda.pfx", "senha": "..." }`. Sem o campo `https`, a Sonda roda em HTTP, só
 para teste local. O mais simples é configurar o certificado pela tela **Endereço e HTTPS**.
+
+Para achar SSRF, a Sonda abre uma porta só durante a varredura, no endereço que o sistema testado enxerga. Se o firewall do
+servidor da Sonda bloqueia portas aleatórias, fixe uma com a variável de ambiente `SONDA_SSRF_PORTA` e libere só ela.
 
 ## Desenvolvimento
 

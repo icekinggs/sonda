@@ -91,11 +91,17 @@ const srv = http.createServer(async (req, res) => {
       return html('Relatório do mês');
     }
   }
+  // SSRF: busca o endereço que mandarem. /miniatura devolve o conteúdo; /avisar só chama (cego); /foto não busca nada.
+  if (u.pathname === '/miniatura' || u.pathname === '/avisar') {
+    let txt = ''; try { const r = await fetch(q(u.pathname === '/miniatura' ? 'imagem' : 'webhook'), { signal: AbortSignal.timeout(2000) }); txt = await r.text(); } catch { /* endereço inválido */ }
+    return html(u.pathname === '/miniatura' ? `<pre>${esc(txt.slice(0, 200))}</pre>` : 'Aviso enviado.');
+  }
+  if (u.pathname === '/foto') return html('<img src="/logo.png">');
   switch (u.pathname) {
     case '/': return html(`<link rel="canonical" href="http://${req.headers.host}/">
       <a href="/busca?q=a">b</a><a href="/produto?id=1">p</a><a href="/produto?id=2">p2</a>
       <a href="/ir?url=/">i</a><a href="/ver?arquivo=a.txt">v</a><a href="/seguro?q=x">s</a><a href="/ola?nome=x">o</a>
-      <a href="/bool?id=1">bo</a><a href="/lento?id=1">le</a><a href="/ping?host=a">pi</a><a href="/crlf?x=1">cr</a>
+      <a href="/bool?id=1">bo</a><a href="/lento?id=1">le</a><a href="/ping?host=a">pi</a><a href="/crlf?x=1">cr</a><a href="/miniatura?imagem=http://127.0.0.1/a.png">mi</a><a href="/avisar?webhook=http://127.0.0.1/x">wh</a><a href="/foto?arquivo=a.png">fo</a>
       <a href="/quebrado">q</a><a href="/logout">sair</a><img src="/logo.png">
       <script src="/app.js"></script><script src="https://cdn.ext.example/x.js"></script>
       <script src="https://cdn.ext.example/ajax/libs/lodash.js/4.17.15/lodash.min.js"></script>

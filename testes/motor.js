@@ -101,6 +101,9 @@ assert.ok(!tem('sqli_cego', '/bool') && !tem('cmd_injection', '/lento'), 'detec�
   s.fechar();
 }
 
+assert.ok(tem('ssrf', '/miniatura'), 'SSRF que devolve o conteúdo');
+assert.ok(tem('ssrf', '/avisar'), 'SSRF cego (o servidor só chama o endereço)');
+assert.ok(!tem('ssrf', '/foto'), 'parâmetro que não busca nada não é acusado de SSRF');
 console.log(`ok: ${achados.length} achados em ${paginas} páginas`);
 for (const a of achados) console.log(' ', a.id.padEnd(22), a.url);
 

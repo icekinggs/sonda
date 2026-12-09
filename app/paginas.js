@@ -1128,6 +1128,7 @@ export function mapaConformidade(v) {
   const owasp = Object.entries(OWASP).map(([k, o]) => {
     const fal = com.filter(x => x.nm?.owasp === k).map(x => x.g);
     const situacao = fal.length ? 'falha' : o.alcance === 'fora' ? 'fora' : o.alcance === 'nuclei' && v.usouNuclei !== true ? 'nao_testado'
+      : k === 'A10' && !v.parametros && v.usouNuclei !== true ? 'nao_testado'
       : k === 'A07' && !loginOk(v) ? 'parcial' : o.alcance === 'parcial' ? 'parcial' : 'ok';
     return { k, ...o, fal, situacao };
   });

@@ -36,7 +36,7 @@ const cat = k => m.owasp.find(o => o.k === k);
 assert.equal(cat("A03").situacao, "falha"); assert.equal(cat("A03").fal[0].id, "sqli");
 assert.equal(cat("A01").situacao, "falha", "CSRF entra em quebra de controle de acesso");
 assert.equal(cat("A09").situacao, "fora", "registro e monitoramento não se vê de fora");
-assert.equal(cat("A10").situacao, "nao_testado", "SSRF só com Nuclei");
+assert.equal(cat("A10").situacao, "nao_testado", "SSRF: sem parâmetros testados e sem Nuclei, não testado");
 assert.equal(cat("A07").situacao, "parcial", "sem login, autenticação fica parcial");
 assert.equal(cat("A06").situacao, "ok");
 assert.deepEqual(m.pci.find(r => r.k === "6.2.4").fal.map(g => g.id).sort(), ["sem_csrf", "sqli"]);

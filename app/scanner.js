@@ -32,6 +32,7 @@ export const CATALOGO = {
   sem_clickjacking: c('média', 'Página pode ser embutida em outro site (clickjacking)', 'Um site falso coloca sua página num iframe invisível e engana o usuário para clicar em botões.', 'Enviar Content-Security-Policy: frame-ancestors \'self\' (ou X-Frame-Options: DENY).'),
   cookie_sem_secure: c('média', 'Cookie sem a flag Secure', 'O cookie pode vazar em alguma requisição HTTP.', 'Marcar o cookie com Secure.'),
   cookie_sem_httponly: c('média', 'Cookie de sessão acessível por JavaScript', 'Sem HttpOnly, um XSS rouba a sessão do usuário.', 'Marcar o cookie de sessão com HttpOnly.'),
+  ssrf: c('alta', 'O servidor busca endereços que mandarem (SSRF)', 'Dá para usar o servidor do sistema para alcançar a rede interna da empresa, painéis administrativos que não aparecem na internet e as credenciais da nuvem (endereço de metadados 169.254.169.254).', 'Não buscar endereços vindos do usuário. Se precisar, aceite só uma lista fixa de domínios e bloqueie endereços internos (127.0.0.0/8, 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16 e 169.254.0.0/16), também depois de redirecionamentos.'),
   open_redirect: c('média', 'Redirecionamento aberto', 'Dá para criar um link com o domínio da empresa que leva para um site falso (muito usado em phishing).', 'Só redirecionar para caminhos internos ou uma lista fixa de domínios.'),
   erro_detalhado: c('média', 'Mensagem de erro detalhada', 'Stack trace / erro de banco mostra tecnologia, caminhos e trechos de código para o atacante.', 'Desligar modo debug em produção e mostrar uma página de erro genérica.'),
   listagem_diretorio: c('média', 'Listagem de diretório ativada', 'Qualquer um vê todos os arquivos da pasta, inclusive os que não têm link.', 'Desativar autoindex / Options -Indexes no servidor web.'),
@@ -86,7 +87,7 @@ export const OWASP = {
   A07: { nome: 'Falhas de identificação e autenticação', alcance: 'testado', nota: 'Precisa do login automático para testar a sessão e o limite de tentativas.' },
   A08: { nome: 'Falhas de integridade de software e dados', alcance: 'parcial', nota: 'Vê scripts de outros sites sem verificação de integridade; o processo de publicação não aparece de fora.' },
   A09: { nome: 'Falhas de registro e monitoramento', alcance: 'fora', nota: 'Não dá para ver de fora se o sistema registra e alerta os ataques. Confira nos registros se a varredura da Sonda apareceu.' },
-  A10: { nome: 'Falsificação de requisição do lado do servidor (SSRF)', alcance: 'nuclei', nota: 'Só com o Nuclei instalado.' },
+  A10: { nome: 'Falsificação de requisição do lado do servidor (SSRF)', alcance: 'testado', nota: 'Testa os parâmetros que recebem endereços (url, link, callback, webhook, imagem...) com um endereço da própria Sonda. Se o servidor do sistema não alcança a Sonda pela rede, só o Nuclei acha.' },
 };
 // PCI DSS 4.0: requisitos que uma falha web pode ferir.
 export const PCI = {
@@ -109,7 +110,7 @@ export const NORMAS = {
   cmd_injection: n('A03', ['6.2.4'], true), ssti: n('A03', ['6.2.4'], true), xss_refletido: n('A03', ['6.2.4'], true),
   crlf_injection: n('A03', ['6.2.4']), host_header: n('A03', ['6.2.4']),
   path_traversal: n('A01', ['6.2.4'], true), cors_aberto: n('A01', ['6.2.4'], true), cors_null: n('A01', ['6.2.4'], true),
-  open_redirect: n('A01', ['6.2.4']), sem_csrf: n('A01', ['6.2.4']),
+  open_redirect: n('A01', ['6.2.4']), sem_csrf: n('A01', ['6.2.4']), ssrf: n('A10', ['6.2.4'], true),
   sem_autenticacao: n('A01', ['7.2', '6.2.4'], true), acesso_indevido: n('A01', ['7.2', '6.2.4'], true), api_sem_autenticacao: n('A01', ['7.2', '6.2.4'], true),
   tls_invalido: n('A02', ['4.2.1'], true), tls_antigo: n('A02', ['4.2.1'], true), tls_expirando: n('A02', ['4.2.1']),
   tls_cifra_fraca: n('A02', ['4.2.1'], true), tls_sem_pfs: n('A02', ['4.2.1']), tls_chave_fraca: n('A02', ['4.2.1'], true),
@@ -136,7 +137,7 @@ const TAGS_NUCLEI = [
 // um software específico (essas têm CVE).
 export const CWE = {
   sqli: 89, sqli_cego: 89, sqli_cego_bool: 89, cmd_injection: 78, ssti: 1336, xss_refletido: 79, crlf_injection: 93, host_header: 644,
-  path_traversal: 22, cors_aberto: 942, cors_null: 942, open_redirect: 601, sem_csrf: 352,
+  path_traversal: 22, cors_aberto: 942, cors_null: 942, open_redirect: 601, sem_csrf: 352, ssrf: 918,
   sem_autenticacao: 306, api_sem_autenticacao: 306, acesso_indevido: 285,
   tls_invalido: 295, tls_antigo: 327, tls_expirando: 298, tls_cifra_fraca: 327, tls_sem_pfs: 327, tls_chave_fraca: 326, sem_https: 319, senha_sem_https: 319, conteudo_misto: 311, jwt_fraco: 347,
   segredo_exposto: 798, segredo_js: 798, arquivo_sensivel: 538, painel_diagnostico: 215, listagem_diretorio: 548, cache_logado: 525,
@@ -231,6 +232,7 @@ const ARQUIVOS = [
   ['/swagger-ui/', /swagger-ui/i, 'documentacao_api'],
 ];
 const NOMES_REDIR = /^(url|uri|redirect|redirect_?ur[il]|next|return|return_?to|returnurl|goto|dest|destination|continue|redir|r|u|target|callback|to)$/i;
+const NOMES_SSRF = /url|uri|link|href|src|callback|webhook|hook|feed|rss|imagem|image|img|avatar|icon|logo|foto|photo|proxy|fetch|remote|remoto|endpoint|servidor|server|host|site|dominio|domain|endereco|address|dest|import/i;
 const NOMES_ARQ = /file|arquivo|path|caminho|page|pagina|template|doc|include|dir|download|folder|view|img|image/i;
 
 // Detecção "cega" por atraso: o payload pede ao banco/servidor para esperar ATRASO segundos.
@@ -1274,6 +1276,22 @@ export async function varrer({ perfil = 'padrao', alvo, base = alvo, login = nul
     if (p.metodo === 'GET') { const u = new URL(p.url); u.search = new URLSearchParams(params); return req(u.href); }
     return req(p.url, { method: p.metodo, body: new URLSearchParams(params) });
   };
+  // SSRF: um endereço da própria Sonda, que o sistema não teria motivo para buscar. Se buscar, a falha está provada.
+  // Abre uma porta só durante a varredura, no endereço que o sistema enxerga (SONDA_SSRF_PORTA fixa a porta, para o firewall).
+  let escuta = null; let nSsrf = 0; const ssrfPendentes = [];
+  const abrirEscuta = () => escuta ||= (async () => {
+    const ip = await new Promise(ok => {
+      const sk = net.connect({ host: inicio.hostname.replace(/^\[|\]$/g, ''), port: Number(inicio.port) || (https ? 443 : 80) }, () => { ok(sk.localAddress?.replace(/^::ffff:/, '')); sk.destroy(); });
+      sk.on('error', () => ok(null)); sk.setTimeout(5000, () => { sk.destroy(); ok(null); });
+    });
+    if (!ip) return null;
+    const visitas = new Map();
+    const srv = http.createServer((q, r) => { const id = q.url.slice(1, 60); if (!visitas.has(id)) visitas.set(id, q.socket.remoteAddress?.replace(/^::ffff:/, '') || ''); r.writeHead(200, { 'content-type': 'text/plain' }); r.end('sonda-ssrf-' + id); });
+    const abriu = await new Promise(res => { srv.once('error', () => res(false)); srv.listen(Number(process.env.SONDA_SSRF_PORTA) || 0, ip, () => res(true)); });
+    if (!abriu) return null;
+    srv.unref(); sinal?.addEventListener('abort', () => srv.close());
+    return { base: `http://${ip.includes(':') ? `[${ip}]` : ip}:${srv.address().port}/`, visitas, fechar: () => srv.close() };
+  })();
   async function testar(p, nome) {
     const orig = p.params[nome] ?? '';
     const onde = `${p.metodo} ${p.url}  ·  parâmetro "${nome}"`;
@@ -1295,6 +1313,15 @@ export async function varrer({ perfil = 'padrao', alvo, base = alvo, login = nul
       const o = await enviar(p, nome, 'https://example.org/' + MARCA);
       const loc = o?.headers.get('location') || '';
       if (o?.status >= 300 && o.status < 400 && /^(https?:)?\/\/example\.org/i.test(loc)) addP('open_redirect', 'Location: ' + loc);
+    }
+    if (NOMES_SSRF.test(nome) || /^https?:\/\//i.test(orig)) {
+      const e = await abrirEscuta();
+      if (e) {
+        const id = MARCA + 's' + (++nSsrf); const alvoSsrf = e.base + id;
+        const r = await enviar(p, nome, alvoSsrf);
+        if (r?.corpo?.includes('sonda-ssrf-' + id)) addP('ssrf', `O servidor buscou ${alvoSsrf} (um endereço da Sonda) e devolveu o conteúdo na resposta.`);
+        else ssrfPendentes.push({ id, alvoSsrf, addP });
+      }
     }
     if (NOMES_ARQ.test(nome)) {
       const LIDO = /root:[^:]*:0:0:|\[fonts\]|; for 16-bit app support/;
@@ -1353,6 +1380,15 @@ export async function varrer({ perfil = 'padrao', alvo, base = alvo, login = nul
   let feitas = 0;
   fase(`Testando parâmetros (0 de ${tarefas.length})`);
   await Promise.all(tarefas.map(async ([p, n]) => { await testar(p, n); fase(`Testando parâmetros (${++feitas} de ${tarefas.length})`); }));
+  // SSRF cego: o sistema buscou o endereço da Sonda, mas não mostrou o conteúdo. Espera os pedidos atrasados chegarem.
+  if (escuta) {
+    const e = await escuta;
+    if (e && ssrfPendentes.length) {
+      await new Promise(r => setTimeout(r, 2500));
+      for (const x of ssrfPendentes) if (e.visitas.has(x.id)) x.addP('ssrf', `O servidor buscou sozinho ${x.alvoSsrf} (um endereço da Sonda), num pedido vindo de ${e.visitas.get(x.id) || 'endereço desconhecido'}. Não mostrou o conteúdo, mas faz pedidos para onde mandarem.`);
+    }
+    e?.fechar();
+  }
 
   // 5. Nuclei (opcional): milhares de checagens de CVEs e painéis conhecidos
   fase('Rodando templates do Nuclei (se instalado)');
