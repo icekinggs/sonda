@@ -39,6 +39,14 @@ assert.deepEqual(P.sumiramNaVarredura(varreduras.get('c')), ['xss_refletido'], '
 varreduras.get('c').perfil = 'configuracao';
 assert.deepEqual(P.sumiramNaVarredura(varreduras.get('c')), [], 'perfil diferente: não compara');
 delete varreduras.get('c').perfil;
+// Nota de A a F
+assert.equal(P.notaDe(varreduras.get('c')).letra, 'F', 'SQLi crítica aberta: F');
+const umaVarredura = (id, dias, achados) => { varreduras.set(id, { id, inicio: dia(dias), fim: dia(dias), achados: achados.map(falha), sistemaId: 'sis-' + id, sistema: id, situacao: 'concluída', alvo: 'https://exemplo.com' }); return varreduras.get(id); };
+assert.deepEqual(['nada', 'media', 'alta-nova', 'alta-velha'].map((id, i) => P.notaDe(umaVarredura(id, [1, 1, 1, 40][i], [[], ['sem_csrf'], ['xss_refletido'], ['xss_refletido']][i])).letra), ['A', 'C', 'D', 'E'], 'A sem falha, C média, D alta, E alta fora do prazo');
+assert.match(P.notaDe(varreduras.get('alta-velha')).motivo, /Pior falha aberta: alta; 1 falha fora do prazo/);
+assert.equal(P.resultadoApi(varreduras.get('media')).nota, 'C', 'a API devolve a nota');
+for (const id of ['nada', 'media', 'alta-nova', 'alta-velha']) varreduras.delete(id);
+assert.ok(html.includes('nota--f') && html.includes('<dt>Notas</dt>'), 'executivo mostra a nota de cada sistema e o resumo das notas');
 const semDono = P.correcaoPorResponsavel([{ s: { nome: 'A' }, corrigidas: [{ sev: 'baixa', dias: 5 }], atrasadas: 0 }, ...r.com]);
 assert.deepEqual(semDono.map(g => g.nome), ['Equipe do Portal', ''], 'sem responsável fica por último');
 assert.equal(semDono[1].t.noPrazo, 1, 'baixa em 5 dias está no prazo');

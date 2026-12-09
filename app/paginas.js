@@ -180,6 +180,21 @@ function foraDoPrazo(v) {
   const hist = historicoAte(v);
   return agrupar(abertos(v)).filter(g => { const p = prazoDe(g.info.sev, abertaDesde(hist, v, g.id)); return p && p.dias < 0; }).length;
 }
+// Nota de A a F pela última varredura concluída: a pior falha aberta define a letra; falha fora do prazo derruba uma letra.
+// A nada aberto · B só baixas · C alguma média · D alguma alta · F alguma crítica · E = D com falha atrasada.
+const LETRAS = ['A', 'B', 'C', 'D', 'E', 'F'];
+const BASE_NOTA = { 'crítica': 5, 'alta': 3, 'média': 2, 'baixa': 1 };
+export function notaDe(v) {
+  if (!v) return null;
+  const n = contagem(abertos(v)); const pior = SEV4.find(k => n[k] > 0);
+  const atrasadas = foraDoPrazo(v);
+  const i = Math.min(5, (pior ? BASE_NOTA[pior] : 0) + (atrasadas && pior !== 'crítica' ? 1 : 0));
+  const motivo = `${pior ? `Pior falha aberta: ${MINUSC[pior][0]}` : 'Nenhuma falha aberta'}${atrasadas ? `; ${plural(atrasadas, 'falha fora do prazo', 'falhas fora do prazo')}` : ''}`;
+  return { letra: LETRAS[i], motivo };
+}
+const CLASSE_NOTA = { A: 'a', B: 'b', C: 'c', D: 'd', E: 'e', F: 'f' };
+export const seloNota = (nt, grande = false) => nt ? `<span class="nota nota--${CLASSE_NOTA[nt.letra]}${grande ? ' nota--grande' : ''}" title="Nota ${nt.letra}: ${esc(nt.motivo)}"><span class="visualmente-oculto">Nota </span>${nt.letra}</span>` : '';
+
 // ---------- Agenda e avisos ----------
 export const DIAS_SEMANA = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
 // Próxima execução depois de "depois", na hora local do servidor. agenda: { freq: diaria|semanal|mensal, hora: 'HH:MM', dia }
@@ -704,7 +719,7 @@ ${rodando.length ? blocoRodando(rodando, nomes) : ''}`, c, { ativo: 'visao' });
     const logado = ult && loginOk(ult);
     const criticas = n && nAnt && n['crítica'] !== nAnt['crítica'] ? `<span class="tendencia-sub${n['crítica'] > nAnt['crítica'] ? ' tendencia-sub--pior' : ''}">críticas: ${nAnt['crítica']} → ${n['crítica']}</span>` : '';
     return `<tr>
-  <td class="celula-topo"><div class="celula-principal"><div class="celula-linha">${ult ? `<a href="/varreduras/${ult.id}">${esc(s.nome)}</a>` : `<span class="nome">${esc(s.nome)}</span>`}${logado ? seloLogado : ''}</div><span class="endereco">${esc(semProtocolo(s.url))}</span>${l.rodando ? selo('rodando', 'Rodando agora', ' minimo') : ''}</div></td>
+  <td class="celula-topo"><div class="celula-principal"><div class="celula-linha">${seloNota(notaDe(ult))}${ult ? `<a href="/varreduras/${ult.id}">${esc(s.nome)}</a>` : `<span class="nome">${esc(s.nome)}</span>`}${logado ? seloLogado : ''}</div><span class="endereco">${esc(semProtocolo(s.url))}</span>${l.rodando ? selo('rodando', 'Rodando agora', ' minimo') : ''}</div></td>
   <td data-rotulo="Última concluída"><div class="celula-principal">${ult ? quando(ult.fim || ult.inicio) : '<span class="texto-3">nenhuma ainda</span>'}${dias > 30 ? `<span class="atraso">${ic('aviso')}Sem teste há ${Math.floor(dias)} dias</span>` : ''}${l.atrasadas ? `<span class="atraso atraso--erro">${ic('relogio')}${plural(l.atrasadas, 'falha fora do prazo', 'falhas fora do prazo')}</span>` : ''}${falhouDepois ? `<span class="minimo texto-3">Última tentativa falhou em ${diaMes(l.ultimaQualquer.inicio)} · <a href="/varreduras/${l.ultimaQualquer.id}">ver motivo</a></span>` : ''}</div></td>
   ${celulasContagem(n || {}, !n)}
   <td data-rotulo="Tendência"><div class="celula-principal">${!n ? '' : ant ? `${tendencia(n, nAnt)}<span class="tendencia-sub">que em ${diaMes(ant.inicio)}</span>${criticas}` : `<span class="tendencia tendencia--igual">${ic('traco')}Primeira varredura</span>`}</div></td>
@@ -768,6 +783,7 @@ export function telaEvolucao(c, s, lista) {
   const linhas = [...pontos].reverse().map(p => `<tr><th scope="row"><a href="/varreduras/${p.v.id}">${dataCompleta(p.v.inicio)}</a></th>${SEV4.map(k => `<td class="num">${p.n[k]}</td>`).join('')}<td class="num forte">${soma4(p.n)}</td><td class="num">${p.v === prim.v ? '<span class="texto-3">—</span>' : p.novas}</td><td class="num">${p.v === prim.v ? '<span class="texto-3">—</span>' : p.corrigidas.length}</td><td class="num${p.atrasadas ? ' texto-erro' : ''}">${p.atrasadas}</td></tr>`).join('');
   return layout('Evolução', `${topo}
 <dl class="kpis">
+  ${(nt => kpi('Nota', seloNota(nt, true), esc(nt.motivo)))(notaDe(ult.v))}
   ${kpi('Abertas agora', soma4(ult.n), resumoContagem(ult.n))}
   ${kpi('Desde a primeira varredura', pontos.length > 1 ? (d < 0 ? `${-d} a menos` : d > 0 ? `${d} a mais` : 'igual') : '—', pontos.length > 1 ? `eram ${soma4(prim.n)} em ${diaMes(prim.v.inicio)}` : 'só uma varredura até agora')}
   ${kpi('Corrigidas', corrigidas.length, tempo != null ? `em média ${plural(tempo, 'dia', 'dias')} para corrigir` : 'nenhuma ainda')}
@@ -797,8 +813,8 @@ export function telaExecutivo(c, r) {
   const doc = `<div class="folha-cabecalho"><span class="marca">${MARCA}<span class="marca-nome">sonda</span></span><span>Relatório executivo · ${dataCurta(new Date().toISOString())}</span></div>`;
   const variacao = x => !x.nBase ? '<span class="doc-fraco">sem dado antes</span>' : (d => d < 0 ? `${-d} a menos` : d > 0 ? `<strong>${d} a mais</strong>` : 'igual')(soma4(x.n) - soma4(x.nBase));
   const ordenados = [...r.com].sort((a, b) => SEV4.reduce((t, k, i) => t + (b.n[k] - a.n[k]) * 1000 ** (3 - i), 0));
-  const tabela = `<table class="doc-tabela"><thead><tr><th scope="col">Sistema</th>${SEV4.map(k => `<th scope="col" class="num">${ROTULO[k]}</th>`).join('')}<th scope="col" class="num">Em relação ao início</th><th scope="col" class="num">Corrigidas</th><th scope="col" class="num">Tempo médio</th><th scope="col" class="num">Fora do prazo</th><th scope="col" class="num">Última varredura</th></tr></thead>
-<tbody>${ordenados.map(x => `<tr><th scope="row">${esc(x.s.nome)}</th>${SEV4.map(k => `<td class="num">${x.n[k] || '<span class="doc-fraco">0</span>'}</td>`).join('')}<td class="num">${variacao(x)}</td><td class="num">${x.corrigidas.length}</td><td class="num">${x.t.media != null ? plural(x.t.media, 'dia', 'dias') : '<span class="doc-fraco">—</span>'}</td><td class="num">${x.atrasadas ? `<strong>${x.atrasadas}</strong>` : '0'}</td><td class="num">${dataCurta(x.ult.inicio)}${x.diasSemTeste > 30 ? ' <span class="doc-fraco">(antiga)</span>' : ''}</td></tr>`).join('')}</tbody></table>`;
+  const tabela = `<table class="doc-tabela"><thead><tr><th scope="col">Sistema</th><th scope="col" class="num">Nota</th>${SEV4.map(k => `<th scope="col" class="num">${ROTULO[k]}</th>`).join('')}<th scope="col" class="num">Em relação ao início</th><th scope="col" class="num">Corrigidas</th><th scope="col" class="num">Tempo médio</th><th scope="col" class="num">Fora do prazo</th><th scope="col" class="num">Última varredura</th></tr></thead>
+<tbody>${ordenados.map(x => `<tr><th scope="row">${esc(x.s.nome)}</th><td class="num">${seloNota(notaDe(x.ult))}</td>${SEV4.map(k => `<td class="num">${x.n[k] || '<span class="doc-fraco">0</span>'}</td>`).join('')}<td class="num">${variacao(x)}</td><td class="num">${x.corrigidas.length}</td><td class="num">${x.t.media != null ? plural(x.t.media, 'dia', 'dias') : '<span class="doc-fraco">—</span>'}</td><td class="num">${x.atrasadas ? `<strong>${x.atrasadas}</strong>` : '0'}</td><td class="num">${dataCurta(x.ult.inicio)}${x.diasSemTeste > 30 ? ' <span class="doc-fraco">(antiga)</span>' : ''}</td></tr>`).join('')}</tbody></table>`;
   const semDados = r.itens.filter(x => x.semDados);
   const atencao = r.pontos.flatMap(p => p.itens.map(i => ({ ...i, sistema: p.sistema }))).sort((a, b) => b.dias - a.dias);
   return `${cabecaHtml('Relatório executivo')}
@@ -811,6 +827,7 @@ export function telaExecutivo(c, r) {
 <h1 class="doc-titulo">Situação dos sistemas</h1>
 <p class="doc-endereco">Últimos ${rotuloPeriodo(r.dias)} · ${dataCurta(r.inicio)} a ${dataCurta(new Date().toISOString())}</p>
 <dl class="doc-meta">
+  ${r.com.length ? (() => { const cont = {}; for (const x of r.com) { const l = notaDe(x.ult).letra; cont[l] = (cont[l] || 0) + 1; } return `<div><dt>Notas</dt><dd>${LETRAS.filter(l => cont[l]).map(l => `${cont[l]} ${l}`).join(' · ')}</dd></div>`; })() : ''}
   <div><dt>Sistemas acompanhados</dt><dd>${r.com.length}${semDados.length ? ` <span class="doc-fraco">(+${semDados.length} sem varredura)</span>` : ''}</dd></div>
   <div><dt>Varreduras no período</dt><dd>${r.varreduras}</dd></div>
   <div><dt>Falhas corrigidas</dt><dd>${r.corrigidas}</dd></div>
@@ -844,7 +861,7 @@ ${atencao.length ? `<h2 class="doc-secao-titulo">Pontos de atenção: fora do pr
 <ol class="doc-top5">${atencao.slice(0, 10).map(i => `<li>${gravidade(i.sev.toLowerCase())}<p><strong>${esc(i.titulo)}</strong> em ${esc(i.sistema)}: atrasada há ${plural(i.dias, 'dia', 'dias')}.</p></li>`).join('')}</ol>${atencao.length > 10 ? `<p class="doc-nota">E mais ${atencao.length - 10}.</p>` : ''}` : ''}
 ${r.com.some(x => x.diasSemTeste > 30) ? `<p class="doc-nota"><strong>Sem teste há mais de 30 dias:</strong> ${r.com.filter(x => x.diasSemTeste > 30).map(x => esc(x.s.nome)).join(', ')}. Os números desses sistemas podem estar desatualizados.</p>` : ''}`}
 <h2 class="doc-secao-titulo">Como ler</h2>
-<p class="doc-nota">Números da última varredura concluída de cada sistema, contando cada tipo de falha uma vez. Corrigida é a falha que estava numa varredura e não apareceu mais na seguinte; o tempo de correção vai da primeira vez que ela apareceu até a varredura em que sumiu. Falso positivo, risco aceito e informativas não entram na conta. Prazos de correção: ${SEV4.map(k => `${MINUSC[k][1]} ${plural(preferencias.prazos?.[k] || 0, 'dia', 'dias')}`).join(', ')}.</p>
+<p class="doc-nota">Números da última varredura concluída de cada sistema, contando cada tipo de falha uma vez. Corrigida é a falha que estava numa varredura e não apareceu mais na seguinte; o tempo de correção vai da primeira vez que ela apareceu até a varredura em que sumiu. Falso positivo, risco aceito e informativas não entram na conta. Nota: A sem falha aberta, B só baixas, C alguma média, D alguma alta, F alguma crítica; falha fora do prazo derruba uma letra (D vira E). Prazos de correção: ${SEV4.map(k => `${MINUSC[k][1]} ${plural(preferencias.prazos?.[k] || 0, 'dia', 'dias')}`).join(', ')}.</p>
 </td></tr></tbody></table>
 <div class="folha-tela-rodape"><span>Sonda · Relatório executivo de segurança</span><span></span></div>
 </section>
@@ -1300,7 +1317,7 @@ export function telaSistemas(c, sistemas, nomes, lista) {
   <td data-rotulo="Login">${s.login ? `<div class="celula-principal"><span>automático</span><span class="endereco">${esc(s.login.usuario)}</span>${formBotao(c, `/sistemas/${s.id}/testar`, `${ic('entrar')}Testar login`, 'botao botao--link pequeno')}</div>` : '<span class="texto-3">—</span>'}</td>
   <td data-rotulo="Certificado" class="sem-quebra">${s.inseguro ? '<span class="selo selo--contorno">interno aceito</span>' : 'exige válido'}</td>
   <td data-rotulo="Última varredura"><div class="celula-principal">${!ultima ? '<span class="texto-3">nunca</span>' : ultima.situacao === 'concluída' ? quando(ultima.inicio) : `<span>${selo(ultima.situacao)}<span class="situacao-detalhe">${ultima.situacao === 'rodando' ? relativa(ultima.inicio) : `${diaMes(ultima.inicio)} ${hora(ultima.inicio)}`}</span></span>`}${s.agenda ? (p => `<span class="agenda-proxima">${ic('relogio', 'icone--14')}<span>${descricaoAgenda(s.agenda)}<span class="texto-3"> · próxima ${diaMes(p)} ${hora(p)}</span></span></span>`)(proximaDoSistema(s).toISOString()) : ''}${s.bloqueio ? `<span class="agenda-proxima">${ic('proibido', 'icone--14')}<span>${textoBloqueio(s.bloqueio)}</span></span>` : ''}</div></td>
-  <td data-rotulo="Risco atual">${pior ? gravidade(pior) : `<span class="texto-3 pequeno">${conc ? 'nenhuma falha' : '—'}</span>`}</td>
+  <td data-rotulo="Nota"><div class="celula-linha">${conc ? seloNota(notaDe(conc)) : ''}${pior ? gravidade(pior) : `<span class="texto-3 pequeno">${conc ? 'nenhuma falha' : '—'}</span>`}</div></td>
   <td class="coluna-opcional" data-rotulo="Cadastrado"><div class="data"><span class="sem-quebra">${esc(nomes[s.criadoPor] || '—')}</span><span class="data-completa">${s.criadoEm ? fmt(s.criadoEm, { day: '2-digit', month: '2-digit', year: 'numeric' }) : ''}</span></div></td>
   <td class="acoes-linha"><div class="acoes"><a class="botao botao--secundario botao--pequeno" href="/sistemas/${s.id}">${ic('lapis')}Editar</a>${confirmar(c, `/sistemas/${s.id}/remover`, `${ic('lixo')}<span class="so-movel">Remover</span>`, `<strong>Remover ${esc(s.nome)}?</strong> Ninguém mais poderá iniciar varreduras nele. Os relatórios antigos continuam no histórico.`, 'Remover sistema', 'botao botao--fantasma botao--pequeno', `Remover ${s.nome}`)}</div></td>
 </tr>`;
@@ -1309,7 +1326,7 @@ export function telaSistemas(c, sistemas, nomes, lista) {
   return layout('Sistemas', `${cabecalho('Sistemas', { sub: 'Só estes endereços podem ser testados. A varredura nunca sai do caminho cadastrado.', acoes: novo })}${avisos(c)}
 ${sistemas.length ? `<div class="tabela-envoltorio"><table class="tabela tabela--lista">
   <caption class="visualmente-oculto">Sistemas cadastrados</caption>
-  <thead><tr><th scope="col" class="coluna-larga">Sistema</th><th scope="col">Login</th><th scope="col">Certificado</th><th scope="col">Última varredura</th><th scope="col">Risco atual</th><th scope="col" class="coluna-opcional">Cadastrado por</th><th scope="col"><span class="visualmente-oculto">Ações</span></th></tr></thead>
+  <thead><tr><th scope="col" class="coluna-larga">Sistema</th><th scope="col">Login</th><th scope="col">Certificado</th><th scope="col">Última varredura</th><th scope="col">Nota</th><th scope="col" class="coluna-opcional">Cadastrado por</th><th scope="col"><span class="visualmente-oculto">Ações</span></th></tr></thead>
   <tbody>${sistemas.map(linha).join('')}</tbody>
 </table></div>` : `<div class="vazio"><span class="vazio-icone">${ic('sistemas')}</span><h2 class="vazio-titulo">Nenhum sistema cadastrado</h2><p class="vazio-texto">Cadastre o endereço de cada sistema da empresa, por exemplo https://homologacao.empresa.com.br/portal. A varredura fica presa a esse caminho.</p><div class="acoes">${novo}</div></div>`}`, c, { ativo: 'sistemas' });
 }
@@ -1949,7 +1966,7 @@ export function resultadoApi(v, falharEm = '', base = '') {
   const abertas = Object.fromEntries(SEVERIDADES.map(s => [s, grupos.filter(g => g.info.sev === s).length]));
   const corte = NIVEL[falharEm];
   const r = { id: v.id, sistema: v.sistema, sistemaId: v.sistemaId, alvo: v.alvo, situacao: v.situacao, fase: v.fase || null, inicio: v.inicio, fim: v.fim || null, erro: v.erro || null,
-    abertas, relatorio: `${base}/varreduras/${v.id}`, sarif: `${base}/api/varreduras/${v.id}/sarif` };
+    abertas, nota: v.situacao === 'concluída' ? notaDe(v).letra : null, relatorio: `${base}/varreduras/${v.id}`, sarif: `${base}/api/varreduras/${v.id}/sarif` };
   if (corte != null && v.situacao !== 'rodando') {
     const acima = grupos.filter(g => NIVEL[g.info.sev] >= corte);
     Object.assign(r, { falharEm, aprovada: v.situacao === 'concluída' && !acima.length, motivo: v.situacao !== 'concluída' ? `A varredura terminou como ${v.situacao}.` : acima.length ? `${acima.length} ${acima.length === 1 ? 'falha aberta' : 'falhas abertas'} de gravidade ${falharEm} ou maior.` : '' });

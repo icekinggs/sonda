@@ -2393,7 +2393,7 @@ html.tema-escuro .documento { background: #0B0F15; }
 .doc-rotulo { font-size: 9pt; font-weight: 600; color: #566175; }
 .doc-titulo { font-size: 20pt; line-height: 1.15; letter-spacing: -0.02em; margin: 4pt 0 2pt; }
 .doc-endereco { font-family: var(--fonte-mono); font-size: 9pt; color: #2F3949; }
-.doc-meta { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8pt 14pt; margin: 14pt 0 18pt; padding: 10pt 0; border-top: 0.75pt solid #D7DCE3; border-bottom: 0.75pt solid #D7DCE3; }
+.doc-meta { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8pt 14pt; margin: 14pt 0 18pt; padding: 10pt 0; border-top: 0.75pt solid #D7DCE3; border-bottom: 0.75pt solid #D7DCE3; }
 .doc-meta dt { font-size: 7.5pt; color: #566175; }
 .doc-meta dd { font-size: 9.5pt; font-variant-numeric: tabular-nums; }
 .doc-secao-titulo { font-size: 11pt; margin: 18pt 0 8pt; letter-spacing: -0.005em; }
@@ -2975,3 +2975,13 @@ html.tema-escuro .novidades-fundo { background: rgba(0, 0, 0, 0.6); }
   .form-sso:not(:has(input[name="provedor"][value="microsoft"]:checked)) .so-microsoft,
   .form-sso:not(:has(input[name="provedor"][value="oidc"]:checked)) .so-oidc { display: none; }
 }
+
+/* Nota de A a F do sistema */
+.nota { display: inline-grid; place-items: center; flex: none; width: 22px; height: 22px; border-radius: 6px; border: 1px solid; font-size: 12px; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
+.nota--grande { width: 34px; height: 34px; border-radius: 8px; font-size: 18px; }
+.nota--a { color: var(--sucesso-texto); background: var(--sucesso-fundo); border-color: var(--sucesso-borda); }
+.nota--b { color: var(--g-baixa-texto); background: var(--g-baixa-fundo); border-color: var(--g-baixa-borda); }
+.nota--c { color: var(--g-media-texto); background: var(--g-media-fundo); border-color: var(--g-media-borda); }
+.nota--d, .nota--e { color: var(--g-alta-texto); background: var(--g-alta-fundo); border-color: var(--g-alta-borda); }
+.nota--e { border-width: 2px; }
+.nota--f { color: var(--g-critica-texto); background: var(--g-critica-fundo); border-color: var(--g-critica-borda); }
