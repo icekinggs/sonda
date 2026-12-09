@@ -1435,7 +1435,7 @@ export function auditoriaCsv(registros, usuarios = []) {
   return '﻿' + linhas.map(l => l.map(cel).join(';')).join('\r\n') + '\r\n';
 }
 
-export function telaAuditoria(c, registros, { filtro = {}, usuarios = [] } = {}) {
+export function telaAuditoria(c, registros, { filtro = {}, usuarios = [], integridade = null } = {}) {
   const agora = Date.now();
   const nomePor = Object.fromEntries(usuarios.map(u => [u.login, u.nome]));
   const mostrados = filtrarAuditoria(registros, filtro, usuarios, agora);
@@ -1493,7 +1493,14 @@ export function telaAuditoria(c, registros, { filtro = {}, usuarios = [] } = {})
   const navegar = `<nav class="paginacao" aria-label="Páginas da auditoria"><span>${mostrados.length > AUD_POR_PAGINA ? `Registros ${inicio + 1} a ${inicio + trecho.length} de ${mostrados.length}` : plural(mostrados.length, 'registro', 'registros')}${temFiltro ? ' com esses filtros' : ''}</span><span class="acoes">${pagina > 1 ? `<a class="botao botao--secundario botao--pequeno" href="${esc('/auditoria' + consulta({ pagina: pagina - 1 > 1 ? String(pagina - 1) : '' }))}">${ic('esquerda')}Mais recentes</a>` : ''}${pagina < paginas ? `<a class="botao botao--secundario botao--pequeno" href="${esc('/auditoria' + consulta({ pagina: String(pagina + 1) }))}">Mais antigos${ic('direita')}</a>` : ''}</span></nav>`;
   const baixar = mostrados.length ? `<a class="botao botao--secundario" href="${esc('/auditoria/exportar' + consulta({ pagina: '' }))}">${ic('baixar')}Baixar planilha</a>` : '';
 
+  // Corrente da auditoria: confere se algum registro foi mudado, inserido ou apagado direto no arquivo.
+  const ig = integridade;
+  const selo = !ig ? '' : !ig.ok
+    ? alerta('erro', `<strong>A auditoria foi mexida fora da Sonda.</strong> ${esc(ig.problema)}${ig.em ? ` Registro de ${esc(dataCompleta(ig.em))}.` : ''} Os registros a partir daí não são confiáveis. Compare com um backup anterior e veja quem tem acesso à pasta de dados do servidor.`)
+    : ig.total ? `<p class="integridade-auditoria">${ic('escudo')}<span><strong>Registros conferidos:</strong> os ${ig.total.toLocaleString('pt-BR')} registros desde ${esc(diaMes(ig.desde))} estão encadeados e nenhum foi alterado, inserido ou apagado.${ig.antigos ? ` Os ${ig.antigos.toLocaleString('pt-BR')} anteriores são de versões sem essa proteção.` : ''} Selo atual: <span class="mono" title="Anote para comparar depois">nº ${ig.ultimo.n} · ${esc(ig.ultimo.h.slice(0, 12))}</span></span></p>` : '';
+
   return layout('Auditoria', `${cabecalho('Auditoria', { sub: 'Tudo o que foi feito na Sonda, por quem e de onde. Os registros não podem ser apagados pela tela.', acoes: baixar })}${avisos(c)}
+${selo}
 <dl class="kpis">
   ${kpi('Logins recusados', recusados.length, recusados.length ? `nas últimas 24 horas, de ${plural(ipsRecusa, 'IP', 'IPs')}` : 'nas últimas 24 horas', link({ busca: 'Login recusado', periodo: '24h', acao: '', pessoa: '' }))}
   ${kpi('Eventos de risco', riscos7, 'nos últimos 7 dias', link({ acao: 'risco', periodo: '7d', busca: '', pessoa: '' }))}

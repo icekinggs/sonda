@@ -1278,7 +1278,7 @@ async function rotear(req, res) {
       const dia = new Date().toLocaleDateString('sv-SE');
       return responder(res, 200, P.auditoriaCsv(lista, db.usuarios), { 'content-type': 'text/csv; charset=utf-8', 'content-disposition': `attachment; filename="sonda-auditoria-${dia}.csv"`, 'cache-control': 'no-store' });
     }
-    return responder(res, 200, P.telaAuditoria(c, registros, { filtro, usuarios: db.usuarios }));
+    return responder(res, 200, P.telaAuditoria(c, registros, { filtro, usuarios: db.usuarios, integridade: await db.conferirAuditoria() }));
   }
 
   responder(res, 404, P.telaErro(c, 404, 'Página não encontrada.', 'O endereço pode ter sido digitado errado, ou a página não existe mais.'));

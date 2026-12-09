@@ -188,7 +188,8 @@ Cada falha mostra se é **nova**, desde quando está aberta e o **prazo para cor
 
   Cada sistema pode ter um **responsável**, que recebe por e-mail só o que é do sistema dele.
 - **Auditoria:** quem entrou, quem testou o quê, tentativas fora do escopo e alterações de sistemas, usuários e
-  configurações.
+  configurações. Os registros são **encadeados**: cada um leva uma impressão digital que depende do anterior. Se
+  alguém mudar, inserir ou apagar uma linha direto no arquivo, a tela de Auditoria mostra onde.
 
 ### 5. Administrar
 

@@ -296,6 +296,20 @@ try {
   const csvBytes = Buffer.from(await csv.arrayBuffer()); const csvTxt = csvBytes.toString('utf8');
   assert.ok(csv.headers.get('content-type').startsWith('text/csv') && csvBytes.subarray(0, 3).equals(Buffer.from([0xEF, 0xBB, 0xBF])) && csvTxt.includes('"Login recusado"') && !csvTxt.includes('Cadastrou sistema'), 'baixa a auditoria filtrada em planilha');
   assert.ok((await admin('/auditoria')).html.includes('Baixou a auditoria'), 'baixar a auditoria fica registrado');
+  // Auditoria encadeada: mexer no arquivo à mão aparece na tela.
+  const ARQ_AUD = join(dados, 'auditoria.jsonl');
+  assert.ok((await admin('/auditoria')).html.includes('Registros conferidos'), 'auditoria íntegra');
+  const audOriginal = await readFile(ARQ_AUD, 'utf8');
+  await writeFile(ARQ_AUD, audOriginal.replace('"acao":"sistema_add","detalhe":"', '"acao":"sistema_add","detalhe":"X'));
+  assert.match((await admin('/auditoria')).html, /A auditoria foi mexida fora da Sonda[^]*foi alterado depois de gravado/, 'percebe registro alterado');
+  const linhasAud = audOriginal.trimEnd().split('\n');
+  await writeFile(ARQ_AUD, [...linhasAud.slice(0, 3), ...linhasAud.slice(4)].join('\n') + '\n');
+  assert.match((await admin('/auditoria')).html, /Sumiram registros/, 'percebe registro apagado do meio');
+  await writeFile(ARQ_AUD, linhasAud.slice(0, -2).join('\n') + '\n');
+  assert.match((await admin('/auditoria')).html, /Os últimos 2 registros foram apagados/, 'percebe registros apagados do fim');
+  await writeFile(ARQ_AUD, audOriginal);
+  assert.ok((await admin('/auditoria')).html.includes('Registros conferidos'), 'arquivo de volta confere de novo');
+  console.log('ok: auditoria encadeada (alteração, apagado no meio e no fim)');
   console.log('ok: auditoria com busca, filtros e planilha');
   await admin(r.local + '/excluir', { csrf });
   assert.equal((await admin(r.local)).status, 404, 'admin exclui varredura');

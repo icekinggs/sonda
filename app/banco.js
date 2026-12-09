@@ -13,7 +13,7 @@ const PASTA_VARREDURAS = join(DIR, 'varreduras');
 // ---------- Backup: o que vai no arquivo ----------
 // Vai: usuários, sistemas, preferências, tratamentos, varreduras, auditoria, a chave das senhas, endereço e certificado próprio.
 // Não vai: config.json (porta e HTTPS do instalador, são desta máquina), versões baixadas e os próprios backups.
-const RAIZ_BACKUP = ['usuarios.json', 'sistemas.json', 'preferencias.json', 'tratamentos.json', 'auditoria.jsonl', 'chave.bin', 'dominio.json'];
+const RAIZ_BACKUP = ['usuarios.json', 'sistemas.json', 'preferencias.json', 'tratamentos.json', 'auditoria-selo.json', 'auditoria.jsonl', 'chave.bin', 'dominio.json'];
 const nomeDeBackupOk = n => RAIZ_BACKUP.includes(n) || /^varreduras\/[0-9a-f-]{36}\.json$/.test(n) || /^tls-sonda\/[a-z0-9_-][a-z0-9._-]{0,59}$/i.test(n) && !n.endsWith('.tmp');
 export const PASTA_BACKUPS = join(DIR, 'backups');
 const PASTA_RESTAURAR = join(DIR, 'restaurar');
@@ -112,8 +112,6 @@ export async function excluirVarredura(id) {
 }
 
 const ARQ_AUDITORIA = join(DIR, 'auditoria.jsonl');
-export const auditar = (usuario, acao, detalhe = '', ip = '') =>
-  appendFile(ARQ_AUDITORIA, JSON.stringify({ em: new Date().toISOString(), usuario, acao, detalhe, ip }) + '\n').catch(e => console.error('Falha na auditoria', e));
 export async function lerAuditoria(max = 500) {
   const txt = await readFile(ARQ_AUDITORIA, 'utf8').catch(() => '');
   return txt.trim().split('\n').filter(Boolean).slice(-max).reverse().map(l => { try { return JSON.parse(l); } catch { return null; } }).filter(Boolean);
@@ -144,6 +142,53 @@ export function decifrar(s) {
   const [iv, tag, dados] = s.split('.').map(x => Buffer.from(x, 'base64'));
   const d = createDecipheriv('aes-256-gcm', chave, iv); d.setAuthTag(tag);
   return Buffer.concat([d.update(dados), d.final()]).toString('utf8');
+}
+
+// Auditoria encadeada: cada registro leva o número (n) e uma impressão digital (h) que depende do registro
+// anterior e da chave da Sonda. Mudar, tirar ou pôr um registro no meio quebra a corrente. O selo guarda o último
+// número, para perceber registros apagados do fim. Registros de versões antigas (sem n) ficam como "antigos".
+const ARQ_SELO = join(DIR, 'auditoria-selo.json');
+const chaveAud = createHmac('sha256', chave).update('sonda-auditoria').digest();
+const marcaAud = (ant, r) => createHmac('sha256', chaveAud).update(JSON.stringify([ant, r.n, r.em, r.usuario, r.acao, r.detalhe, r.ip])).digest('hex').slice(0, 32);
+const marcaSelo = s => createHmac('sha256', chaveAud).update(`selo|${s.n}|${s.h}`).digest('hex').slice(0, 32);
+let fimAud = { n: 0, h: '' };
+{
+  let linhas = []; try { linhas = readFileSync(ARQ_AUDITORIA, 'utf8').trimEnd().split('\n'); } catch { /* sem auditoria ainda */ }
+  for (let i = linhas.length - 1; i >= 0; i--) { try { const r = JSON.parse(linhas[i]); if (r.n && r.h) { fimAud = { n: r.n, h: r.h }; break; } } catch { /* linha estragada: a conferência mostra */ } }
+  if (fimAud.n && !existsSync(ARQ_SELO)) writeFileSync(ARQ_SELO, JSON.stringify({ ...fimAud, m: marcaSelo(fimAud) }), { mode: 0o600 });
+}
+let filaAud = Promise.resolve();
+export function auditar(usuario, acao, detalhe = '', ip = '') {
+  const r = { em: new Date().toISOString(), usuario, acao, detalhe, ip, n: fimAud.n + 1 };
+  r.h = marcaAud(fimAud.h, r);
+  fimAud = { n: r.n, h: r.h };
+  const selo = JSON.stringify({ ...fimAud, m: marcaSelo(fimAud) });
+  return filaAud = filaAud.then(async () => {
+    await appendFile(ARQ_AUDITORIA, JSON.stringify(r) + '\n');
+    await writeFile(ARQ_SELO + '.tmp', selo, { mode: 0o600 }); await trocarArquivo(ARQ_SELO + '.tmp', ARQ_SELO);
+  }).catch(e => console.error('Falha na auditoria', e));
+}
+// Confere a corrente inteira. ok: tudo confere; senão, o primeiro problema achado.
+export async function conferirAuditoria() {
+  await filaAud;
+  const linhas = (await readFile(ARQ_AUDITORIA, 'utf8').catch(() => '')).split('\n'); if (linhas.at(-1) === '') linhas.pop();
+  let ant = ''; let n = 0; let antigos = 0; let desde = null; const hashes = [''];
+  const res = (problema, r) => ({ ok: !problema, problema, em: r?.em || null, total: n, antigos, desde, ultimo: n ? { n, h: ant } : null });
+  for (let i = 0; i < linhas.length; i++) {
+    let r; try { r = JSON.parse(linhas[i]); } catch { return res(`A linha ${i + 1} do arquivo foi estragada ou editada à mão.`); }
+    if (r.n == null && r.h == null) { if (n) return res(`Há um registro sem selo depois do nº ${n}: alguém inseriu uma linha.`, r); antigos++; continue; }
+    if (r.n !== n + 1) return res(r.n > n + 1 ? `Sumiram registros: depois do nº ${n} vem o nº ${r.n}.` : `O registro nº ${r.n} está repetido ou fora de ordem.`, r);
+    if (r.h !== marcaAud(ant, r)) return res(`O registro nº ${r.n} foi alterado depois de gravado.`, r);
+    desde ||= r.em; ant = r.h; n = r.n; hashes.push(r.h);
+  }
+  let selo = null; try { selo = JSON.parse(await readFile(ARQ_SELO, 'utf8')); } catch { /* sem selo */ }
+  if (n && !selo) return res('O selo da auditoria sumiu: não dá para garantir que nada foi apagado do fim.');
+  if (selo) {
+    if (selo.m !== marcaSelo(selo)) return res('O selo da auditoria foi alterado.');
+    if (selo.n > n) return res(`${selo.n - n === 1 ? 'O último registro foi apagado' : `Os últimos ${selo.n - n} registros foram apagados`} (o selo diz ${selo.n}, o arquivo termina no ${n}).`);
+    if (hashes[selo.n] !== selo.h) return res(`O registro nº ${selo.n} não bate com o selo.`);
+  }
+  return res(null);
 }
 
 // Verificação em duas etapas: código de 6 dígitos de um app autenticador (TOTP, RFC 6238)
