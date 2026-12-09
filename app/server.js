@@ -927,6 +927,19 @@ async function rotear(req, res) {
     if (typeof v !== 'string') return ir(res, '/varreduras/' + v.id);
     return responder(res, 400, P.telaVarreduras({ ...c, erro: v }, { lista: lista(), sistemas: db.sistemas, nomes: nomes(), form: { sistema: f.get('sistema'), caminho: f.get('caminho'), perfil: f.get('perfil') } }));
   }
+  // Planilha das falhas (qualquer usuário que vê os relatórios)
+  if (caminho === '/falhas.csv' && !f) {
+    const q = url.searchParams; const vid = q.get('varredura');
+    const varredura = vid ? db.varreduras.get(vid) : null;
+    if (vid && !varredura) return responder(res, 404, P.telaErro(c, 404, 'Varredura não encontrada.', 'O relatório pode ter sido excluído.'));
+    const filtro = { sistema: q.get('sistema') || '', gravidade: ['crítica', 'alta', 'média', 'baixa'].includes(q.get('gravidade')) ? q.get('gravidade') : 'baixa', situacao: q.get('situacao') === 'todas' ? 'todas' : '' };
+    const csv = P.falhasCsv({ sistemas: db.sistemas, lista: lista(), base: db.preferencias.avisos?.endereco || baseDe(req), varredura, filtro });
+    const linhas = csv.split('\r\n').length - 2;
+    const nomeSis = varredura?.sistema || db.sistemas.find(x => x.id === filtro.sistema)?.nome || '';
+    db.auditar(s.u.login, 'falhas_exportadas', `${linhas} ${linhas === 1 ? 'falha' : 'falhas'}${nomeSis ? ` de ${nomeSis}` : ' de todos os sistemas'}${varredura ? ` (varredura de ${new Date(varredura.inicio).toLocaleDateString('pt-BR')})` : ''}${filtro.gravidade !== 'baixa' ? `, a partir de ${filtro.gravidade}` : ''}`, ip);
+    const dia = new Date().toLocaleDateString('sv-SE');
+    return responder(res, 200, csv, { 'content-type': 'text/csv; charset=utf-8', 'content-disposition': `attachment; filename="sonda-falhas-${dia}.csv"`, 'cache-control': 'no-store' });
+  }
   const mv = /^\/varreduras\/([0-9a-f-]{36})(\.json|\/imprimir|\/cancelar|\/excluir|\/tratar|\/retestar|\/chamado|\/conformidade|\/compartilhar|\/compartilhar\/revogar)?$/.exec(caminho);
   const v = mv && db.varreduras.get(mv[1]);
   if (mv && !v) return responder(res, 404, P.telaErro(c, 404, 'Varredura não encontrada.', 'O endereço pode ter sido digitado errado, ou o relatório foi excluído. Exclusões aparecem na auditoria.'));

@@ -366,6 +366,18 @@ try {
     assert.ok((await readFile(join(dados, 'auditoria.jsonl'), 'utf8')).includes('link_aberto'), 'cada abertura vai para a auditoria');
     console.log('ok: link do relatório para quem não tem conta');
   }
+  // Planilha das falhas
+  {
+    const planilha = await fetch(BASE + '/falhas.csv?gravidade=alta', { headers: { cookie: ana.cookie() } });
+    const texto = await planilha.text();
+    assert.ok(planilha.headers.get('content-type').startsWith('text/csv') && /attachment; filename="sonda-falhas-/.test(planilha.headers.get('content-disposition')), 'baixa como arquivo CSV');
+    assert.ok(texto.includes('"App de teste"') && texto.includes('Possível SQL Injection') && !texto.includes('"Média"'), 'analista baixa as falhas a partir de alta');
+    const daVarredura = await (await fetch(BASE + '/falhas.csv?varredura=' + r.local.split('/').pop(), { headers: { cookie: ana.cookie() } })).text();
+    assert.ok(daVarredura.includes('"App de teste"'), 'planilha de uma varredura só');
+    assert.ok((await admin('/')).html.includes('action="/falhas.csv"') && (await admin(r.local)).html.includes('/falhas.csv?varredura='), 'botões na visão geral e no relatório');
+    assert.ok((await readFile(join(dados, 'auditoria.jsonl'), 'utf8')).includes('falhas_exportadas'), 'exportação vai para a auditoria');
+    console.log('ok: planilha das falhas');
+  }
   await admin(r.local + '/tratar', { csrf, falha: 'sqli', estado: 'aberta' });
   await admin('/chamados', { csrf, tipo: '' });
   assert.ok(!(await admin(r.local)).html.includes('Abrir chamado no'), 'desligar tira o botão');

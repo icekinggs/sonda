@@ -25,7 +25,7 @@ const ACOES = {
   avisos_configurados: 'Configurou avisos', aviso_falhou: 'Aviso não enviado', aviso_teste: 'Enviou aviso de teste',
   chamados_configurados: 'Configurou chamados', chamado_aberto: 'Abriu chamado', chamado_comentado: 'Comentou no chamado', chamado_falhou: 'Chamado não aberto',
   auditoria_exportada: 'Baixou a auditoria', certificado_vencendo: 'Certificado perto de vencer',
-  descoberta: 'Procurou nomes do domínio', integracao_criada: 'Criou chave de integração', integracao_revogada: 'Revogou chave de integração', link_criado: 'Criou link de relatório', link_revogado: 'Revogou link de relatório', link_aberto: 'Link de relatório aberto',
+  descoberta: 'Procurou nomes do domínio', integracao_criada: 'Criou chave de integração', integracao_revogada: 'Revogou chave de integração', falhas_exportadas: 'Exportou planilha de falhas', link_criado: 'Criou link de relatório', link_revogado: 'Revogou link de relatório', link_aberto: 'Link de relatório aberto',
 };
 const GRUPOS_AUDITORIA = {
   acessos: ['Acessos', ['login', 'login_falhou', 'sair', 'senha_trocada', 'instalar', 'auditoria_exportada', 'duas_etapas_ligada', 'duas_etapas_desligada', 'duas_etapas_redefinida', 'codigos_recuperacao_gerados', 'codigo_recuperacao_usado']],
@@ -688,7 +688,15 @@ export function telaVisaoGeral(c, { sistemas, lista, nomes }) {
   const comDados = linhas.filter(l => l.n);
   const rodando = lista.filter(v => v.situacao === 'rodando');
   const novaVarredura = `<a class="botao botao--primario" href="/varreduras">${ic('play')}Nova varredura</a>`;
-  const topo = cabecalho('Visão geral', { sub: 'Situação de cada sistema pela última varredura concluída.', acoes: `<a class="botao botao--secundario" href="/executivo">${ic('imprimir')}Relatório executivo</a>${novaVarredura}` });
+  const exportar = `<details class="confirmar menu-acoes exportar-falhas"><summary class="botao botao--secundario">Planilha de falhas${ic('baixo', 'icone--14')}</summary>
+<div class="confirmar-caixa menu-acoes-caixa"><form class="formulario formulario--compacto" method="get" action="/falhas.csv">
+  <div class="campo"><label class="campo-rotulo" for="exp-sistema">Sistema</label><span class="selecao"><select class="entrada" id="exp-sistema" name="sistema"><option value="">Todos</option>${sistemas.map(s => `<option value="${s.id}">${esc(s.nome)}</option>`).join('')}</select>${ic('baixo')}</span></div>
+  <div class="campo"><label class="campo-rotulo" for="exp-grav">Gravidade</label><span class="selecao"><select class="entrada" id="exp-grav" name="gravidade">${SEV4.map(k => `<option value="${k}"${k === 'baixa' ? ' selected' : ''}>${ROTULO[k]}${k === 'baixa' ? ' (todas)' : ' ou mais grave'}</option>`).join('')}</select>${ic('baixo')}</span></div>
+  <label class="caixa-selecao"><input type="checkbox" name="situacao" value="todas"><span class="caixa-selecao-texto">Incluir falso positivo e risco aceito</span></label>
+  <button class="botao botao--primario botao--bloco" type="submit">${ic('baixar')}Baixar planilha</button>
+  <p class="minimo texto-3">Abre no Excel. Uma linha por tipo de falha, da última varredura de cada sistema.</p>
+</form></div></details>`;
+  const topo = cabecalho('Visão geral', { sub: 'Situação de cada sistema pela última varredura concluída.', acoes: `${exportar}<a class="botao botao--secundario" href="/executivo">${ic('imprimir')}Relatório executivo</a>${novaVarredura}` });
   if (!comDados.length) {
     return layout('Visão geral', `${topo}${avisos(c)}<div class="vazio"><span class="vazio-icone">${ic('painel')}</span>
 <h2 class="vazio-titulo">${sistemas.length ? 'Nenhuma varredura concluída ainda' : 'Nenhum sistema cadastrado'}</h2>
@@ -1134,7 +1142,7 @@ export function telaRelatorio(c, v, quem, { anterior = null, sistema = null, lin
   const cabeca = `<header class="relatorio-cabecalho">
   <div class="relatorio-topo">
     <div class="titulo-bloco"><p class="sobretitulo">${migalha('/varreduras', 'Varreduras', 'Relatório de varredura')}</p><h1 class="titulo-pagina">${titulo}</h1><p class="relatorio-endereco">${esc(v.alvo)}</p></div>
-    <div class="acoes nao-imprimir"><a class="botao botao--secundario" href="/varreduras/${v.id}/imprimir">${ic('imprimir')}Versão para imprimir</a><a class="botao botao--secundario" href="/varreduras/${v.id}/conformidade">${ic('escudo')}Mapa de conformidade</a>${v.sistemaId ? `<a class="botao botao--secundario" href="/evolucao/${v.sistemaId}">${ic('sobe')}Evolução do sistema</a>` : ''}<a class="botao botao--secundario" href="/varreduras/${v.id}.json" download>${ic('json')}Baixar JSON</a>${excluir}</div>
+    <div class="acoes nao-imprimir"><a class="botao botao--secundario" href="/varreduras/${v.id}/imprimir">${ic('imprimir')}Versão para imprimir</a><a class="botao botao--secundario" href="/varreduras/${v.id}/conformidade">${ic('escudo')}Mapa de conformidade</a>${v.sistemaId ? `<a class="botao botao--secundario" href="/evolucao/${v.sistemaId}">${ic('sobe')}Evolução do sistema</a>` : ''}<a class="botao botao--secundario" href="/falhas.csv?varredura=${v.id}" download>${ic('baixar')}Planilha</a><a class="botao botao--secundario" href="/varreduras/${v.id}.json" download>${ic('json')}Baixar JSON</a>${excluir}</div>
   </div>
   <dl class="metadados">${meta.map(([k, x]) => `<div class="metadado"><dt>${k}</dt><dd>${x}</dd></div>`).join('')}</dl>
   ${faixaLogin(v, sistema, admin)}
@@ -1590,6 +1598,31 @@ export function resumoFiltroAuditoria(filtro = {}, usuarios = []) {
 }
 
 // Planilha para o Excel em português: separador ";", BOM para acentos e nada que vire fórmula.
+// Planilha das falhas (CSV com ; e BOM, abre direto no Excel em português). Uma linha por tipo de falha, da última
+// varredura concluída de cada sistema (ou de uma varredura só). Fórmulas são neutralizadas (CSV injection).
+const celCsv = v => { let s = String(v ?? ''); if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; return '"' + s.replace(/"/g, '""') + '"'; };
+export function falhasCsv({ sistemas, lista, base = '', varredura = null, filtro = {} }) {
+  const data = iso => iso ? fmt(iso, { day: '2-digit', month: '2-digit', year: 'numeric' }) : '';
+  const linhas = [['Sistema', 'Endereço', 'Responsável', 'Nota do sistema', 'Gravidade', 'Falha', 'Código', 'Situação', 'Observação do tratamento', 'Chamado', 'Aberta desde', 'Prazo', 'Dias de atraso', 'Locais', 'Exemplo de local', 'CWE', 'OWASP', 'Varredura', 'Link']];
+  const minimo = NIVEL[filtro.gravidade] ?? NIVEL.baixa;
+  const alvos = varredura ? [varredura] : sistemas.filter(s => !filtro.sistema || s.id === filtro.sistema).map(s => concluidas(lista, s.id).at(-1)).filter(Boolean);
+  for (const v of alvos) {
+    const s = sistemas.find(x => x.id === v.sistemaId) || {};
+    const hist = historicoAte(v); const nt = v.situacao === 'concluída' ? notaDe(v) : null;
+    for (const g of agrupar(v.achados)) {
+      if (!SEV4.includes(g.info.sev) || NIVEL[g.info.sev] < minimo) continue;
+      const t = tratamentoDe(v.sistemaId, g.id); const estado = t?.estado || 'aberta';
+      if (filtro.situacao !== 'todas' && ['risco_aceito', 'falso_positivo'].includes(estado)) continue;
+      const desde = abertaDesde(hist, v, g.id); const p = prazoDe(g.info.sev, desde);
+      const l = lerLocal(g.itens[0].url);
+      linhas.push([v.sistema, s.url || v.alvo, s.responsavel ? s.responsavel.nome || s.responsavel.emails.join(', ') : '', nt?.letra || '', ROTULO[g.info.sev], g.info.titulo, g.id, ESTADOS[estado] || estado, t?.nota || '', t?.chamado ? `${t.chamado.chave}${t.chamado.url ? ' ' + t.chamado.url : ''}` : '',
+        data(desde), p ? data(p.vence) : '', p && p.dias < 0 && !['risco_aceito', 'falso_positivo'].includes(estado) ? -p.dias : '', g.itens.length,
+        `${l.metodo ? l.metodo + ' ' : ''}${l.url}${l.param ? ` (parâmetro ${l.param})` : ''}`, refsGrupo(g).cwes.map(k => 'CWE-' + k).join(' '), normasGrupo(g).owasp || '', data(v.inicio), base ? `${base}/varreduras/${v.id}` : '']);
+    }
+  }
+  return '\ufeff' + linhas.map(l => l.map(celCsv).join(';')).join('\r\n') + '\r\n';
+}
+
 export function auditoriaCsv(registros, usuarios = []) {
   const nomePor = Object.fromEntries(usuarios.map(u => [u.login, u.nome]));
   const cel = v => { let s = String(v ?? ''); if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; return '"' + s.replace(/"/g, '""') + '"'; };

@@ -47,6 +47,19 @@ assert.match(P.notaDe(varreduras.get('alta-velha')).motivo, /Pior falha aberta: 
 assert.equal(P.resultadoApi(varreduras.get('media')).nota, 'C', 'a API devolve a nota');
 for (const id of ['nada', 'media', 'alta-nova', 'alta-velha']) varreduras.delete(id);
 assert.ok(html.includes('nota--f') && html.includes('<dt>Notas</dt>'), 'executivo mostra a nota de cada sistema e o resumo das notas');
+// Planilha das falhas
+{
+  const csv = P.falhasCsv({ sistemas: [sis], lista: [...varreduras.values()], base: 'https://sonda.exemplo.com.br' });
+  assert.ok(csv.startsWith('\ufeff"Sistema";"Endereço"'), 'planilha com BOM e ; para o Excel');
+  const linhasCsv = csv.trim().split('\r\n');
+  assert.equal(linhasCsv.length, 3, 'cabeçalho + SQLi + CSRF da última varredura');
+  const sqli = linhasCsv.find(l => l.includes('"sqli"'));
+  assert.ok(sqli.includes('"Portal";"https://exemplo.com";"Equipe do Portal";"F";"Crítica"') && sqli.includes('"CWE-89"') && sqli.includes('"A03"') && sqli.includes('https://sonda.exemplo.com.br/varreduras/c'), 'linha da SQLi com nota, CWE, OWASP e link');
+  assert.match(sqli, /"Aberta";"";"";"\d{2}\/\d{2}\/\d{4}";"\d{2}\/\d{2}\/\d{4}";"\d+"/, 'situação, desde, prazo e dias de atraso');
+  assert.equal(P.falhasCsv({ sistemas: [sis], lista: [...varreduras.values()], filtro: { gravidade: 'crítica' } }).trim().split('\r\n').length, 2, 'filtro de gravidade');
+  const venenosa = { ...varreduras.get('c'), id: 'v-veneno', achados: [{ id: 'xss_refletido', url: '=HYPERLINK("http://mal")', evidencia: '' }] };
+  assert.ok(P.falhasCsv({ sistemas: [sis], lista: [], varredura: venenosa }).includes('"\'=HYPERLINK(""http://mal"")"'), 'fórmula vira texto (CSV injection)');
+}
 const semDono = P.correcaoPorResponsavel([{ s: { nome: 'A' }, corrigidas: [{ sev: 'baixa', dias: 5 }], atrasadas: 0 }, ...r.com]);
 assert.deepEqual(semDono.map(g => g.nome), ['Equipe do Portal', ''], 'sem responsável fica por último');
 assert.equal(semDono[1].t.noPrazo, 1, 'baixa em 5 dias está no prazo');
