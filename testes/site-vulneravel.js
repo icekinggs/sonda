@@ -74,6 +74,25 @@ const srv = http.createServer(async (req, res) => {
     if (f.has('passwd')) return f.get('passwd') === 'sso123' && conta === 'teste@exemplo.com.br' ? html(`<p>Digite o código do app</p><form method="post" action="/idp/login">${oculto}<input type="text" name="otc" placeholder="Código"><input type="submit" value="Verificar"></form>`) : html(`<p>Senha incorreta</p><form method="post" action="/idp/login">${oculto}<input type="password" name="passwd"><input type="submit" value="Entrar"></form>`);
     return html(`<h1>Digite a senha</h1><form method="post" action="/idp/login">${oculto}<input type="password" name="passwd" placeholder="Senha"><input type="submit" value="Entrar"></form>`);
   }
+  // Área que revela quem tem conta: no login e no "esqueci a senha".
+  if (u.pathname.startsWith('/enum/')) {
+    let corpo = ''; for await (const p of req) corpo += p;
+    const f = new URLSearchParams(corpo); const tok = Math.random().toString(36).slice(2) + '9x';
+    const form = msg => html(`${msg ? `<p>${msg}</p>` : ''}<form method="post" action="/enum/login"><input type="hidden" name="tok" value="${tok}"><input type="text" name="usuario"><input type="password" name="senha"><button>Entrar</button></form><a href="/enum/esqueci-senha">esqueci</a>`);
+    if (u.pathname === '/enum/login') {
+      if (req.method !== 'POST') return form();
+      if (f.get('usuario') !== 'teste') return form('Usuário não encontrado.');
+      if (f.get('senha') !== 'segredo123') return form('Senha incorreta.');
+      const t = Math.random().toString(36).slice(2); sessoes.set(t, 'teste');
+      res.writeHead(302, { location: '/enum/painel', 'set-cookie': `sid=${t}; Path=/enum; HttpOnly` }); return res.end();
+    }
+    if (u.pathname === '/enum/esqueci-senha') {
+      if (req.method !== 'POST') return html('<form method="post" action="/enum/esqueci-senha"><input type="text" name="login"><button>Recuperar</button></form>');
+      return html(f.get('login') === 'teste' ? '<p>Enviamos o link para o seu e-mail.</p>' : '<p>Não há conta com esse login.</p>');
+    }
+    if (!sessoes.has(sid)) { res.writeHead(302, { location: '/enum/login' }); return res.end(); }
+    return html('<a href="/enum/esqueci-senha">esqueci a senha</a><a href="/enum/sair">sair</a>');
+  }
   // Esqueceram de exigir login nesta página: abre para qualquer um, com o conteúdo da área logada.
   if (u.pathname === '/app/extrato') return html('Extrato da conta 12345: saldo R$ 1.000,00 <a href="/app/sair">sair</a>');
   if (u.pathname === '/app' || u.pathname.startsWith('/app/')) {

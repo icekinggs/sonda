@@ -175,6 +175,23 @@ assert.ok(r6.achados?.some(a => a.id === 'forca_bruta'), 'acusa login sem limite
 assert.ok(s6.logins.errado >= 6, 'testou várias senhas erradas');
 assert.ok(s6.logins.ok >= 1, 'depois da força bruta, entrou com a senha certa');
 console.log('ok: força bruta com usuário inexistente');
+assert.ok(!r6.achados.some(a => a.id === 'enumeracao_login'), 'login que diz sempre "senha incorreta" não revela usuários');
+
+// Login e "esqueci a senha" que revelam quem tem conta (A07 e A04).
+{
+  const s = await criarSite();
+  const r = await varrer({ alvo: s.url + 'enum/painel', base: s.url + 'enum', login: { url: s.url + 'enum/login', usuario: 'teste', senha: 'segredo123' }, testarForca: true, testarPost: true, maxPaginas: 10 });
+  const enu = r.achados.find(a => a.id === 'enumeracao_login');
+  assert.ok(enu && /Usuário não encontrado/.test(enu.evidencia) && /Senha incorreta/.test(enu.evidencia), 'login revela quem tem conta: ' + enu?.evidencia);
+  const rec = r.achados.find(a => a.id === 'recuperacao_revela');
+  assert.ok(rec && /Não há conta/.test(rec.evidencia) && /Enviamos/.test(rec.evidencia), 'esqueci a senha revela quem tem conta: ' + rec?.evidencia);
+  const sem = await varrer({ alvo: s.url + 'enum/painel', base: s.url + 'enum', login: { url: s.url + 'enum/login', usuario: 'teste', senha: 'segredo123' }, maxPaginas: 10 });
+  assert.ok(!sem.achados.some(a => ['enumeracao_login', 'recuperacao_revela'].includes(a.id)), 'sem as opções, não mexe no login nem na recuperação');
+  const de = await varrer({ alvo: s.url, login: { url: s.url + 'enum/login', usuario: 'teste', senha: 'segredo123' }, reteste: { id: 'recuperacao_revela', itens: [rec] } });
+  assert.ok(de.achados.length === 1, 'testar de novo a recuperação de senha');
+  s.fechar();
+  console.log('ok: login e recuperação de senha que revelam quem tem conta');
+}
 
 // HTTPS moderno (ECDSA, TLS 1.2/1.3, só ECDHE): nenhum alerta falso de cifra, chave ou sigilo. Prazo do certificado por faixa.
 {

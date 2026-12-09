@@ -829,7 +829,7 @@ ${admin ? `<div class="acoes"><a class="botao botao--primario" href="/sistemas/n
         ${campo('cabecalhos', 'Cabeçalhos extras', '<textarea class="entrada entrada--mono" name="cabecalhos" rows="3" spellcheck="false" placeholder="Cookie: sessao=…&#10;Authorization: Bearer …" aria-describedby="cabecalhos-dica"></textarea>', { dica: 'Um por linha, em vez do login automático: cole o Cookie ou Authorization de uma sessão aberta. Não fica salvo.', opc: true })}
         ${campo('max-paginas', 'Máximo de páginas', '<input class="entrada num" name="max" type="number" min="1" max="500" value="80">', { dica: 'Vale para os perfis Padrão e Só configuração. Os outros têm o seu.' })}
         <div class="largura-total"><label class="caixa-selecao"><input type="checkbox" name="post" value="1" aria-describedby="post-aviso"><span class="caixa-selecao-texto">Testar formulários POST</span>
-          <span class="aviso-campo" id="post-aviso">${ic('aviso')}Pode criar registros no sistema: prefira homologação.</span></label></div>
+          <span class="aviso-campo" id="post-aviso">${ic('aviso')}Pode criar registros no sistema e pedir a recuperação de senha do usuário de teste: prefira homologação.</span></label></div>
         <div class="largura-total"><label class="caixa-selecao"><input type="checkbox" name="forca" value="1" aria-describedby="forca-aviso"><span class="caixa-selecao-texto">Testar limite de tentativas de login</span>
           <span class="aviso-campo" id="forca-aviso">${ic('aviso')}Erra a senha 6 vezes com um usuário inexistente (não bloqueia conta real). Só com login configurado.</span></label></div>
       </div>

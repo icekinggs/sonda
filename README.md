@@ -42,9 +42,10 @@ Organizado pelas categorias do **OWASP Top 10 (2021)**, a lista das falhas web m
 | A01 | **Controle de acesso** | Página da área logada que abre sem login · usuário comum que abre página de administrador · rota de API que deveria exigir token · CSRF · CORS aberto · leitura de arquivos do servidor · redirecionamento aberto |
 | A02 | **Criptografia** | Site sem HTTPS · certificado inválido ou vencendo · TLS 1.0/1.1 · formulário de senha sem HTTPS · token JWT fraco |
 | A03 | **Injeção** | SQL Injection (com erro e cego) · XSS · injeção de comando · injeção em template · injeção de cabeçalho |
+| A04 | **Design inseguro** | "Esqueci a senha" que responde diferente para quem tem conta e para quem não tem (com "Testar formulários POST") |
 | A05 | **Configuração** | `.env`, `.git` e backups esquecidos · senhas e chaves no JavaScript · painéis de diagnóstico · listagem de pastas · cabeçalhos de segurança · cookies · mensagens de erro detalhadas |
 | A06 | **Componentes** | Versão de bibliotecas (jQuery, Bootstrap, AngularJS, Lodash, Vue e outras) e de servidores (Apache, nginx, PHP, IIS, OpenSSL) com falha conhecida (CVE) ou sem suporte. Com o [Nuclei](https://github.com/projectdiscovery/nuclei), muito mais produtos |
-| A07 | **Autenticação** | Login sem limite de tentativas · sessão que não troca depois do login |
+| A07 | **Autenticação** | Login sem limite de tentativas · login que revela quais usuários existem · sessão que não troca depois do login |
 | A08 | **Integridade** | Script de outro site sem verificação de integridade (SRI) |
 | A10 | **SSRF** | Parâmetro que recebe endereço (url, link, callback, webhook, imagem) e faz o servidor buscar um endereço da própria Sonda, mostrando o conteúdo ou não |
 

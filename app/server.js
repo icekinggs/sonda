@@ -788,7 +788,7 @@ async function rotear(req, res) {
       const em = new Date().toISOString();
       let resultado;
       try {
-        const r = await varrer({ alvo: sis.url, base: sis.url, login: sis.login ? loginDe(sis) : null, inseguro: !!sis.inseguro, testarPost: true, reteste: { id: fid, itens }, sinal: AbortSignal.timeout(150000) });
+        const r = await varrer({ alvo: sis.url, base: sis.url, login: sis.login ? loginDe(sis) : null, inseguro: !!sis.inseguro, testarPost: true, testarForca: ['forca_bruta', 'enumeracao_login'].includes(fid), reteste: { id: fid, itens }, sinal: AbortSignal.timeout(150000) });
         resultado = r.sessao && !r.sessao.ok ? { em, por: s.u.login, nome: s.u.nome, erro: `não consegui entrar no sistema (${r.sessao.detalhe})` }
           : { em, por: s.u.login, nome: s.u.nome, continua: r.achados.length > 0, locais: r.achados.length };
       } catch (e) {

@@ -32,6 +32,8 @@ export const CATALOGO = {
   sem_clickjacking: c('média', 'Página pode ser embutida em outro site (clickjacking)', 'Um site falso coloca sua página num iframe invisível e engana o usuário para clicar em botões.', 'Enviar Content-Security-Policy: frame-ancestors \'self\' (ou X-Frame-Options: DENY).'),
   cookie_sem_secure: c('média', 'Cookie sem a flag Secure', 'O cookie pode vazar em alguma requisição HTTP.', 'Marcar o cookie com Secure.'),
   cookie_sem_httponly: c('média', 'Cookie de sessão acessível por JavaScript', 'Sem HttpOnly, um XSS rouba a sessão do usuário.', 'Marcar o cookie de sessão com HttpOnly.'),
+  enumeracao_login: c('média', 'O login revela quais usuários existem', 'A mensagem de erro muda quando o usuário existe ("senha incorreta") e quando não existe ("usuário não encontrado"). Quem ataca descobre os logins válidos e concentra as tentativas de senha neles.', 'Responder sempre a mesma mensagem, como "Usuário ou senha incorretos", com o mesmo código HTTP e o mesmo tempo de resposta.'),
+  recuperacao_revela: c('média', 'O "esqueci a senha" revela quais usuários existem', 'A recuperação de senha responde diferente para quem tem conta e para quem não tem. Quem ataca descobre os e-mails cadastrados e usa a lista em phishing ou em tentativas de senha.', 'Responder sempre "Se o endereço estiver cadastrado, você vai receber um e-mail", tenha conta ou não, no mesmo tempo.'),
   ssrf: c('alta', 'O servidor busca endereços que mandarem (SSRF)', 'Dá para usar o servidor do sistema para alcançar a rede interna da empresa, painéis administrativos que não aparecem na internet e as credenciais da nuvem (endereço de metadados 169.254.169.254).', 'Não buscar endereços vindos do usuário. Se precisar, aceite só uma lista fixa de domínios e bloqueie endereços internos (127.0.0.0/8, 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16 e 169.254.0.0/16), também depois de redirecionamentos.'),
   open_redirect: c('média', 'Redirecionamento aberto', 'Dá para criar um link com o domínio da empresa que leva para um site falso (muito usado em phishing).', 'Só redirecionar para caminhos internos ou uma lista fixa de domínios.'),
   erro_detalhado: c('média', 'Mensagem de erro detalhada', 'Stack trace / erro de banco mostra tecnologia, caminhos e trechos de código para o atacante.', 'Desligar modo debug em produção e mostrar uma página de erro genérica.'),
@@ -81,7 +83,7 @@ export const OWASP = {
   A01: { nome: 'Quebra de controle de acesso', alcance: 'testado' },
   A02: { nome: 'Falhas de criptografia', alcance: 'testado' },
   A03: { nome: 'Injeção', alcance: 'testado' },
-  A04: { nome: 'Design inseguro', alcance: 'parcial', nota: 'Depende das regras do negócio: só uma revisão do projeto e do código cobre de verdade.' },
+  A04: { nome: 'Design inseguro', alcance: 'parcial', nota: 'Confere se a recuperação de senha revela quem tem conta (com "Testar formulários POST" e login automático). O resto depende das regras do negócio: só uma revisão do projeto e do código cobre de verdade.' },
   A05: { nome: 'Configuração insegura', alcance: 'testado' },
   A06: { nome: 'Componentes vulneráveis e desatualizados', alcance: 'testado', nota: 'Compara a versão de bibliotecas JavaScript (jQuery, Bootstrap, AngularJS, Lodash e outras) e de servidores (Apache, nginx, PHP, IIS, OpenSSL) com uma lista de falhas conhecidas (CVE) e de versões sem suporte. Com o Nuclei, muito mais produtos.' },
   A07: { nome: 'Falhas de identificação e autenticação', alcance: 'testado', nota: 'Precisa do login automático para testar a sessão e o limite de tentativas.' },
@@ -123,7 +125,7 @@ export const NORMAS = {
   sem_referrer: n('A05', ['2.2.6']), versao_exposta: n('A05', ['2.2.6']), erro_detalhado: n('A05', ['2.2.6']), sourcemap_exposto: n('A05', ['2.2.6']),
   metodos_perigosos: n('A05', ['2.2.4']), documentacao_api: n('A05', ['2.2.4']), api_doc_exposta: n('A05', ['2.2.4']), graphql_introspection: n('A05', ['2.2.4']),
   lib_desatualizada: n('A06', ['6.3.3']),
-  forca_bruta: n('A07', ['8.3.4'], true), sessao_fixa: n('A07', ['6.2.4'], true),
+  forca_bruta: n('A07', ['8.3.4'], true), enumeracao_login: n('A07', ['8.3.4']), recuperacao_revela: n('A04', ['8.3.4']), sessao_fixa: n('A07', ['6.2.4'], true),
   sem_sri: n('A08', ['6.4.3']),
 };
 // Falhas do Nuclei: pela etiqueta (tag) do template.
@@ -137,7 +139,7 @@ const TAGS_NUCLEI = [
 // um software específico (essas têm CVE).
 export const CWE = {
   sqli: 89, sqli_cego: 89, sqli_cego_bool: 89, cmd_injection: 78, ssti: 1336, xss_refletido: 79, crlf_injection: 93, host_header: 644,
-  path_traversal: 22, cors_aberto: 942, cors_null: 942, open_redirect: 601, sem_csrf: 352, ssrf: 918,
+  path_traversal: 22, cors_aberto: 942, cors_null: 942, open_redirect: 601, sem_csrf: 352, ssrf: 918, enumeracao_login: 204, recuperacao_revela: 640,
   sem_autenticacao: 306, api_sem_autenticacao: 306, acesso_indevido: 285,
   tls_invalido: 295, tls_antigo: 327, tls_expirando: 298, tls_cifra_fraca: 327, tls_sem_pfs: 327, tls_chave_fraca: 326, sem_https: 319, senha_sem_https: 319, conteudo_misto: 311, jwt_fraco: 347,
   segredo_exposto: 798, segredo_js: 798, arquivo_sensivel: 538, painel_diagnostico: 215, listagem_diretorio: 548, cache_logado: 525,
@@ -232,6 +234,21 @@ const ARQUIVOS = [
   ['/swagger-ui/', /swagger-ui/i, 'documentacao_api'],
 ];
 const NOMES_REDIR = /^(url|uri|redirect|redirect_?ur[il]|next|return|return_?to|returnurl|goto|dest|destination|continue|redir|r|u|target|callback|to)$/i;
+// Texto visível de uma resposta, sem tokens (CSRF, ids) nem os valores enviados: para comparar duas respostas.
+function textoComparavel(r, ...enviados) {
+  let t = String(r?.corpo || '').replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>|<input[^>]*>/gi, ' ').replace(/<[^>]+>/g, ' ').replace(/&[a-z#0-9]+;/gi, ' ');
+  for (const v of enviados) if (v) t = t.split(v).join(' ');
+  return t.replace(/\b(?=[a-z0-9_-]*\d)[a-z0-9_-]{8,}\b/gi, ' ').replace(/\s+/g, ' ').trim();
+}
+// Frases que só aparecem numa das duas respostas. null se as duas dizem a mesma coisa.
+function respostasDiferentes(a, b, ...enviados) {
+  const frases = r => textoComparavel(r, ...enviados).split(/(?<=[.!?:])\s+|\s{2,}/).map(x => x.trim()).filter(x => x.length > 2);
+  const fa = frases(a); const fb = frases(b);
+  const soA = fa.filter(x => !fb.includes(x)); const soB = fb.filter(x => !fa.includes(x));
+  if (!soA.length && !soB.length && a?.status === b?.status) return null;
+  const corta = x => x ? `"${x.slice(0, 120)}"` : '(sem mensagem)';
+  return { a: soA.length ? corta(soA[0]) : `HTTP ${a?.status}`, b: soB.length ? corta(soB[0]) : `HTTP ${b?.status}` };
+}
 const NOMES_SSRF = /url|uri|link|href|src|callback|webhook|hook|feed|rss|imagem|image|img|avatar|icon|logo|foto|photo|proxy|fetch|remote|remoto|endpoint|servidor|server|host|site|dominio|domain|endereco|address|dest|import/i;
 const NOMES_ARQ = /file|arquivo|path|caminho|page|pagina|template|doc|include|dir|download|folder|view|img|image/i;
 
@@ -920,7 +937,7 @@ export async function varrer({ perfil = 'padrao', alvo, base = alvo, login = nul
     const f = pg && formularios(pg.corpo, pg.url).find(x => x.temSenha);
     if (!f || !f.usuario) return;
     const usuarioFalso = 'naoexiste_' + MARCA;
-    let bloqueou = false, ultimo;
+    let bloqueou = false, ultimo, primeiro;
     for (let i = 0; i < 6 && !bloqueou; i++) {
       const dados = new URLSearchParams({ ...f.campos, [f.usuario]: usuarioFalso, [f.senha]: 'ErradaSnd' + i });
       const t = Date.now();
@@ -928,11 +945,20 @@ export async function varrer({ perfil = 'padrao', alvo, base = alvo, login = nul
         ? await seguir(Object.assign(new URL(f.acao), { search: dados }).href)
         : await seguir(f.acao, { method: 'POST', body: dados, headers: { origin: origem, referer: pg.url } });
       if (!r) return;
-      ultimo = r;
+      ultimo = r; primeiro ||= r;
       if (r.status === 429 || Date.now() - t > 4000 || /bloque|muitas tentativas|aguarde|captcha|too many|locked|limite de tentativas/i.test(r.corpo)) bloqueou = true;
     }
     if (!bloqueou && formularios(ultimo.corpo, ultimo.url).some(x => x.temSenha))
       add('forca_bruta', login.url, '6 tentativas de senha errada sem bloqueio, atraso nem captcha');
+    // O usuário de teste com uma senha errada (uma tentativa só): a mensagem muda em relação ao usuário que não existe?
+    if (!bloqueou && primeiro && formularios(primeiro.corpo, primeiro.url).some(x => x.temSenha)) {
+      const pg2 = await seguir(login.url); const f2 = pg2 && formularios(pg2.corpo, pg2.url).find(x => x.temSenha);
+      if (!f2?.usuario) return;
+      const dados = new URLSearchParams({ ...f2.campos, [f2.usuario]: login.usuario, [f2.senha]: 'ErradaSnd' + MARCA });
+      const r = f2.metodo === 'GET' ? await seguir(Object.assign(new URL(f2.acao), { search: dados }).href) : await seguir(f2.acao, { method: 'POST', body: dados, headers: { origin: origem, referer: pg2.url } });
+      const dif = r && formularios(r.corpo, r.url).some(x => x.temSenha) && respostasDiferentes(primeiro, r, usuarioFalso, login.usuario);
+      if (dif) add('enumeracao_login', login.url, `Usuário que não existe: ${dif.a} · usuário que existe, com senha errada: ${dif.b}`);
+    }
   }
 
   if (login) {
@@ -1380,6 +1406,20 @@ export async function varrer({ perfil = 'padrao', alvo, base = alvo, login = nul
   let feitas = 0;
   fase(`Testando parâmetros (0 de ${tarefas.length})`);
   await Promise.all(tarefas.map(async ([p, n]) => { await testar(p, n); fase(`Testando parâmetros (${++feitas} de ${tarefas.length})`); }));
+  // Recuperação de senha que revela quem tem conta. Só com "Testar formulários POST": pede de verdade a recuperação
+  // do usuário de teste (ele recebe o e-mail) e a de um endereço que não existe, e compara as respostas.
+  if (login?.usuario && (reteste ? so === 'recuperacao_revela' : testarPost)) {
+    const CAMPO_CONTA = /mail|user|login|usuario|cpf|conta|account/i;
+    const rec = reteste ? reteste.itens.find(a => a.ponto)?.ponto
+      : [...pontos.values()].find(p => p.metodo === 'POST' && /esquec|recuper|forgot|reset|redefin|lost|recovery/i.test(p.url) && Object.keys(p.params).some(n => CAMPO_CONTA.test(n)));
+    const campoConta = rec && (rec.nome || Object.keys(rec.params).find(n => CAMPO_CONTA.test(n)));
+    if (campoConta) {
+      const falso = login.usuario.includes('@') ? `naoexiste.${MARCA}@exemplo.com.br` : 'naoexiste_' + MARCA;
+      const a = await enviar(rec, campoConta, falso); const b = await enviar(rec, campoConta, login.usuario);
+      const dif = a && b && respostasDiferentes(a, b, falso, login.usuario);
+      if (dif) add('recuperacao_revela', rec.url, `Conta que não existe: ${dif.a} · conta que existe: ${dif.b}`, undefined, { metodo: rec.metodo, url: rec.url, params: rec.params, nome: campoConta, ...(rec.json && { json: true, corpo: rec.corpo }) });
+    }
+  }
   // SSRF cego: o sistema buscou o endereço da Sonda, mas não mostrou o conteúdo. Espera os pedidos atrasados chegarem.
   if (escuta) {
     const e = await escuta;
