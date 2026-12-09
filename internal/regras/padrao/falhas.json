@@ -1,0 +1,366 @@
+{
+ "versao": 1,
+ "gravidades": [
+  "crítica",
+  "alta",
+  "média",
+  "baixa",
+  "info"
+ ],
+ "catalogo": {
+  "sqli": {
+   "sev": "crítica",
+   "titulo": "Possível SQL Injection",
+   "risco": "Um caractere especial no parâmetro fez o banco de dados devolver erro. Normalmente dá para manipular a consulta e ler ou apagar dados do banco.",
+   "correcao": "Usar consultas parametrizadas (prepared statements / ORM) em vez de montar SQL juntando texto. Nunca mostrar erro do banco para o usuário."
+  },
+  "path_traversal": {
+   "sev": "crítica",
+   "titulo": "Leitura de arquivos do servidor (path traversal)",
+   "risco": "Trocando o nome do arquivo por ../../ foi possível ler arquivos do sistema operacional.",
+   "correcao": "Não usar o valor recebido como caminho de arquivo. Usar uma lista fixa de arquivos permitidos ou um ID que aponta para o arquivo."
+  },
+  "ssti": {
+   "sev": "crítica",
+   "titulo": "Injeção em template (SSTI)",
+   "risco": "O servidor calculou uma conta enviada no parâmetro. Em geral isso permite executar comandos no servidor.",
+   "correcao": "Nunca montar o template com texto do usuário; passar o valor como variável para o template."
+  },
+  "segredo_exposto": {
+   "sev": "crítica",
+   "titulo": "Segredo exposto no código da página",
+   "risco": "Uma chave ou senha aparece no HTML/JavaScript que qualquer visitante baixa.",
+   "correcao": "Revogar a chave agora e gerar outra. Segredo fica só no servidor (variável de ambiente / cofre), nunca no front-end."
+  },
+  "arquivo_sensivel": {
+   "sev": "crítica",
+   "titulo": "Arquivo sensível acessível publicamente",
+   "risco": "Arquivo de configuração, backup ou repositório está sendo servido para qualquer um. Costuma ter senha de banco e chaves.",
+   "correcao": "Tirar o arquivo da pasta pública e bloquear o caminho no servidor web. Trocar toda senha que estava nele."
+  },
+  "xss_refletido": {
+   "sev": "alta",
+   "titulo": "XSS refletido",
+   "risco": "O texto enviado no parâmetro volta na página sem tratamento. Um link malicioso roda JavaScript no navegador da vítima e pode roubar a sessão.",
+   "correcao": "Escapar toda saída no HTML (o template engine faz isso se não for desligado) e ativar Content-Security-Policy."
+  },
+  "cors_aberto": {
+   "sev": "alta",
+   "titulo": "CORS aceita qualquer site com credenciais",
+   "risco": "Qualquer site pode fazer requisições como o usuário logado e ler as respostas.",
+   "correcao": "Responder Access-Control-Allow-Origin só para uma lista fixa de domínios da empresa."
+  },
+  "tls_invalido": {
+   "sev": "alta",
+   "titulo": "Certificado HTTPS inválido",
+   "risco": "O navegador mostra alerta, os usuários se acostumam a ignorar e isso facilita interceptação.",
+   "correcao": "Instalar certificado válido (Let's Encrypt é grátis) com renovação automática."
+  },
+  "senha_sem_https": {
+   "sev": "alta",
+   "titulo": "Formulário de senha sem HTTPS",
+   "risco": "A senha sai do navegador em texto puro.",
+   "correcao": "Servir a página e o destino do formulário somente por HTTPS."
+  },
+  "painel_diagnostico": {
+   "sev": "alta",
+   "titulo": "Página de diagnóstico exposta",
+   "risco": "Páginas como phpinfo, server-status ou actuator mostram configuração interna e às vezes senhas.",
+   "correcao": "Desativar em produção ou restringir por IP/login."
+  },
+  "sem_https": {
+   "sev": "média",
+   "titulo": "Site sem HTTPS",
+   "risco": "Tudo trafega em texto puro: senhas e cookies podem ser lidos por quem estiver na mesma rede.",
+   "correcao": "Ativar HTTPS e redirecionar todo HTTP para HTTPS."
+  },
+  "tls_antigo": {
+   "sev": "média",
+   "titulo": "Aceita TLS 1.0/1.1",
+   "risco": "Versões antigas do TLS têm falhas conhecidas.",
+   "correcao": "Aceitar somente TLS 1.2 e 1.3."
+  },
+  "sem_hsts": {
+   "sev": "média",
+   "titulo": "Falta HSTS",
+   "risco": "Sem Strict-Transport-Security, o primeiro acesso pode ser rebaixado para HTTP por um atacante na rede.",
+   "correcao": "Enviar Strict-Transport-Security: max-age=31536000; includeSubDomains"
+  },
+  "sem_csp": {
+   "sev": "média",
+   "titulo": "Falta Content-Security-Policy",
+   "risco": "Sem CSP, qualquer falha de XSS vira execução de script livre.",
+   "correcao": "Definir Content-Security-Policy começando por default-src 'self' e ir liberando só o necessário."
+  },
+  "sem_clickjacking": {
+   "sev": "média",
+   "titulo": "Página pode ser embutida em outro site (clickjacking)",
+   "risco": "Um site falso coloca sua página num iframe invisível e engana o usuário para clicar em botões.",
+   "correcao": "Enviar Content-Security-Policy: frame-ancestors 'self' (ou X-Frame-Options: DENY)."
+  },
+  "cookie_sem_secure": {
+   "sev": "média",
+   "titulo": "Cookie sem a flag Secure",
+   "risco": "O cookie pode vazar em alguma requisição HTTP.",
+   "correcao": "Marcar o cookie com Secure."
+  },
+  "cookie_sem_httponly": {
+   "sev": "média",
+   "titulo": "Cookie de sessão acessível por JavaScript",
+   "risco": "Sem HttpOnly, um XSS rouba a sessão do usuário.",
+   "correcao": "Marcar o cookie de sessão com HttpOnly."
+  },
+  "enumeracao_login": {
+   "sev": "média",
+   "titulo": "O login revela quais usuários existem",
+   "risco": "A mensagem de erro muda quando o usuário existe (\"senha incorreta\") e quando não existe (\"usuário não encontrado\"). Quem ataca descobre os logins válidos e concentra as tentativas de senha neles.",
+   "correcao": "Responder sempre a mesma mensagem, como \"Usuário ou senha incorretos\", com o mesmo código HTTP e o mesmo tempo de resposta."
+  },
+  "recuperacao_revela": {
+   "sev": "média",
+   "titulo": "O \"esqueci a senha\" revela quais usuários existem",
+   "risco": "A recuperação de senha responde diferente para quem tem conta e para quem não tem. Quem ataca descobre os e-mails cadastrados e usa a lista em phishing ou em tentativas de senha.",
+   "correcao": "Responder sempre \"Se o endereço estiver cadastrado, você vai receber um e-mail\", tenha conta ou não, no mesmo tempo."
+  },
+  "ssrf": {
+   "sev": "alta",
+   "titulo": "O servidor busca endereços que mandarem (SSRF)",
+   "risco": "Dá para usar o servidor do sistema para alcançar a rede interna da empresa, painéis administrativos que não aparecem na internet e as credenciais da nuvem (endereço de metadados 169.254.169.254).",
+   "correcao": "Não buscar endereços vindos do usuário. Se precisar, aceite só uma lista fixa de domínios e bloqueie endereços internos (127.0.0.0/8, 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16 e 169.254.0.0/16), também depois de redirecionamentos."
+  },
+  "open_redirect": {
+   "sev": "média",
+   "titulo": "Redirecionamento aberto",
+   "risco": "Dá para criar um link com o domínio da empresa que leva para um site falso (muito usado em phishing).",
+   "correcao": "Só redirecionar para caminhos internos ou uma lista fixa de domínios."
+  },
+  "erro_detalhado": {
+   "sev": "média",
+   "titulo": "Mensagem de erro detalhada",
+   "risco": "Stack trace / erro de banco mostra tecnologia, caminhos e trechos de código para o atacante.",
+   "correcao": "Desligar modo debug em produção e mostrar uma página de erro genérica."
+  },
+  "listagem_diretorio": {
+   "sev": "média",
+   "titulo": "Listagem de diretório ativada",
+   "risco": "Qualquer um vê todos os arquivos da pasta, inclusive os que não têm link.",
+   "correcao": "Desativar autoindex / Options -Indexes no servidor web."
+  },
+  "conteudo_misto": {
+   "sev": "média",
+   "titulo": "Script carregado por HTTP numa página HTTPS",
+   "risco": "Quem estiver na rede pode trocar o script e controlar a página.",
+   "correcao": "Carregar todo recurso por HTTPS."
+  },
+  "cors_null": {
+   "sev": "média",
+   "titulo": "CORS aceita a origem \"null\"",
+   "risco": "Iframes com sandbox e arquivos locais enviam origem null, então um atacante consegue ler respostas.",
+   "correcao": "Nunca liberar a origem null."
+  },
+  "servico_sem_senha": {
+   "sev": "crítica",
+   "titulo": "Serviço aberto na internet sem senha",
+   "risco": "Um banco de dados ou serviço interno responde a comandos sem pedir senha. Qualquer pessoa na internet pode ler, apagar ou alterar os dados e, em alguns casos, assumir o servidor.",
+   "correcao": "Fechar a porta no firewall agora, ligar a senha do serviço e trocar as credenciais que estavam guardadas nele."
+  },
+  "porta_exposta": {
+   "sev": "alta",
+   "titulo": "Serviço interno exposto na internet",
+   "risco": "O servidor do sistema aceita conexão numa porta de banco de dados, acesso remoto ou compartilhamento de arquivos. Esses serviços não deveriam ser alcançáveis de fora: viram alvo de tentativa de senha e de falhas conhecidas.",
+   "correcao": "Fechar a porta no firewall, liberando só os IPs que precisam, ou deixar o serviço acessível apenas pela VPN."
+  },
+  "subdominio_tomavel": {
+   "sev": "alta",
+   "titulo": "Subdomínio pode ser tomado",
+   "risco": "O nome aponta (CNAME) para um serviço de nuvem que não existe mais. Qualquer pessoa pode criar esse serviço na própria conta e passar a responder pelo nome da empresa: páginas falsas, roubo de cookies e de logins.",
+   "correcao": "Apagar o registro CNAME do DNS agora. Se o serviço ainda for necessário, recriá-lo na conta da empresa antes de apontar o nome de novo."
+  },
+  "email_sem_spf": {
+   "sev": "média",
+   "titulo": "Domínio sem proteção contra e-mail falso (SPF)",
+   "risco": "O domínio não diz quais servidores podem mandar e-mail em nome dele. Qualquer pessoa consegue mandar uma mensagem que parece vir da empresa: é a base do golpe de phishing.",
+   "correcao": "Publicar no DNS um registro TXT \"v=spf1 include:<seu provedor> -all\" com os servidores de e-mail da empresa. Domínio que não manda e-mail: \"v=spf1 -all\"."
+  },
+  "email_sem_dmarc": {
+   "sev": "média",
+   "titulo": "Domínio sem política DMARC",
+   "risco": "Sem DMARC (ou com p=none), Gmail, Outlook e outros entregam e-mail falso em nome do domínio em vez de recusar, e a empresa nem fica sabendo.",
+   "correcao": "Publicar o TXT _dmarc.<domínio> com \"v=DMARC1; p=quarantine; rua=mailto:<e-mail para relatórios>\" e, depois de conferir os relatórios, passar para p=reject."
+  },
+  "tls_expirando": {
+   "sev": "baixa",
+   "titulo": "Certificado HTTPS perto de vencer",
+   "risco": "Quando o certificado vence, o navegador bloqueia o site com um alerta de segurança e os usuários ficam sem acesso. Sistemas que conversam com ele (APIs, aplicativos) param de funcionar.",
+   "correcao": "Renovar o certificado agora e automatizar a renovação (o Let's Encrypt renova sozinho a cada 60 dias)."
+  },
+  "tls_cifra_fraca": {
+   "sev": "média",
+   "titulo": "Aceita cifra fraca no HTTPS",
+   "risco": "O servidor ainda aceita cifras quebradas (3DES, RC4, NULL ou EXPORT). Um atacante na rede pode forçar o uso delas e decifrar parte do tráfego.",
+   "correcao": "Desativar essas cifras na configuração do servidor e deixar só as modernas (AES-GCM e ChaCha20 com ECDHE). O gerador da Mozilla (ssl-config.mozilla.org) dá a configuração pronta."
+  },
+  "tls_sem_pfs": {
+   "sev": "baixa",
+   "titulo": "HTTPS sem sigilo de encaminhamento",
+   "risco": "O servidor aceita troca de chave RSA, sem ECDHE. Quem gravar o tráfego hoje e conseguir a chave do certificado amanhã consegue decifrar tudo o que foi gravado.",
+   "correcao": "Priorizar e, se possível, exigir cifras com ECDHE. O gerador da Mozilla (ssl-config.mozilla.org) dá a configuração pronta."
+  },
+  "tls_chave_fraca": {
+   "sev": "média",
+   "titulo": "Certificado com chave curta",
+   "risco": "A chave RSA do certificado tem menos de 2048 bits, tamanho que já é considerado quebrável.",
+   "correcao": "Gerar um certificado novo com chave RSA de 2048 bits ou mais (ou ECDSA P-256)."
+  },
+  "sem_nosniff": {
+   "sev": "baixa",
+   "titulo": "Falta X-Content-Type-Options",
+   "risco": "O navegador pode interpretar um arquivo enviado como script.",
+   "correcao": "Enviar X-Content-Type-Options: nosniff"
+  },
+  "sem_referrer": {
+   "sev": "baixa",
+   "titulo": "Falta Referrer-Policy",
+   "risco": "Endereços internos (com tokens na URL) podem vazar para outros sites.",
+   "correcao": "Enviar Referrer-Policy: strict-origin-when-cross-origin"
+  },
+  "versao_exposta": {
+   "sev": "baixa",
+   "titulo": "Versão do servidor exposta",
+   "risco": "Facilita achar uma falha conhecida para aquela versão exata.",
+   "correcao": "Esconder a versão (server_tokens off, expose_php Off, remover X-Powered-By)."
+  },
+  "cookie_sem_samesite": {
+   "sev": "baixa",
+   "titulo": "Cookie sem SameSite",
+   "risco": "Ajuda ataques CSRF (ação feita em nome do usuário a partir de outro site).",
+   "correcao": "Definir SameSite=Lax ou Strict no cookie."
+  },
+  "metodos_perigosos": {
+   "sev": "baixa",
+   "titulo": "Métodos HTTP desnecessários liberados",
+   "risco": "PUT/DELETE/TRACE abertos ampliam a superfície de ataque.",
+   "correcao": "Liberar só GET, POST (e o que a API realmente usa)."
+  },
+  "documentacao_api": {
+   "sev": "baixa",
+   "titulo": "Documentação da API pública",
+   "risco": "Entrega o mapa completo da API para quem quiser atacar.",
+   "correcao": "Proteger com login ou desativar em produção, se não for uma API pública."
+  },
+  "sqli_cego": {
+   "sev": "crítica",
+   "titulo": "SQL Injection cego (por tempo)",
+   "risco": "O banco não mostra erro, mas um comando enviado no parâmetro fez a resposta demorar o tempo pedido. Dá para ler o banco inteiro caractere por caractere, mesmo sem ver nenhuma mensagem.",
+   "correcao": "Usar consultas parametrizadas (prepared statements). Nunca montar SQL concatenando texto recebido."
+  },
+  "cmd_injection": {
+   "sev": "crítica",
+   "titulo": "Execução de comando no servidor",
+   "risco": "Um comando de sistema enviado no parâmetro fez a resposta demorar o tempo pedido: o servidor executou o comando. Em geral permite assumir o servidor por completo.",
+   "correcao": "Nunca passar valor recebido para o shell. Usar APIs que recebem argumentos em lista, com lista fixa do que é permitido."
+  },
+  "jwt_fraco": {
+   "sev": "crítica",
+   "titulo": "Token de sessão (JWT) falsificável",
+   "risco": "O token que identifica o usuário aceita assinatura em branco ou usa um segredo fácil de adivinhar. Dá para forjar um token e entrar como qualquer usuário, inclusive administrador.",
+   "correcao": "Usar um segredo longo e aleatório, recusar o algoritmo \"none\" e fixar o algoritmo esperado na validação."
+  },
+  "segredo_js": {
+   "sev": "crítica",
+   "titulo": "Segredo exposto em arquivo JavaScript",
+   "risco": "Uma chave ou senha aparece num arquivo .js que qualquer visitante baixa.",
+   "correcao": "Revogar a chave e gerar outra. Segredo nunca vai para o código que roda no navegador; fica só no servidor."
+  },
+  "sqli_cego_bool": {
+   "sev": "alta",
+   "titulo": "SQL Injection cego (verdadeiro/falso)",
+   "risco": "A página responde de um jeito para uma condição verdadeira e de outro para uma falsa enviadas no parâmetro: dá para extrair o banco deduzindo bit a bit.",
+   "correcao": "Usar consultas parametrizadas (prepared statements)."
+  },
+  "forca_bruta": {
+   "sev": "alta",
+   "titulo": "Login sem limite de tentativas",
+   "risco": "Foi possível errar a senha várias vezes seguidas sem bloqueio nem atraso: um atacante testa milhões de senhas até acertar.",
+   "correcao": "Bloquear a conta ou o IP após poucas tentativas, atrasar as respostas e exigir captcha depois de alguns erros."
+  },
+  "sessao_fixa": {
+   "sev": "alta",
+   "titulo": "Sessão não troca após o login (session fixation)",
+   "risco": "O cookie de sessão continua o mesmo de antes de entrar. Um atacante que fixe um cookie na vítima assume a sessão dela depois que ela faz login.",
+   "correcao": "Gerar um novo identificador de sessão no momento do login e descartar o anterior."
+  },
+  "host_header": {
+   "sev": "alta",
+   "titulo": "Host header injection",
+   "risco": "O servidor confia no cabeçalho Host enviado pelo cliente e o reflete em links. Muito usado para envenenar o link de redefinição de senha e levar a vítima a um site do atacante.",
+   "correcao": "Validar o Host contra uma lista fixa de domínios e montar os links com um domínio configurado, não com o Host recebido."
+  },
+  "graphql_introspection": {
+   "sev": "média",
+   "titulo": "GraphQL com introspecção aberta",
+   "risco": "A API GraphQL entrega o esquema inteiro (todos os tipos, campos e operações) para qualquer um, revelando funções internas.",
+   "correcao": "Desativar a introspecção em produção e exigir autenticação no endpoint."
+  },
+  "crlf_injection": {
+   "sev": "média",
+   "titulo": "Injeção de cabeçalho (CRLF)",
+   "risco": "Foi possível injetar uma quebra de linha no parâmetro e criar um cabeçalho de resposta novo. Permite envenenar cache e forjar cookies.",
+   "correcao": "Rejeitar quebras de linha nos valores que vão para cabeçalhos de resposta."
+  },
+  "sem_autenticacao": {
+   "sev": "crítica",
+   "titulo": "Página da área logada abre sem login",
+   "risco": "Uma página que deveria exigir login abre para qualquer pessoa, com o conteúdo da área logada. Basta saber o endereço.",
+   "correcao": "Exigir sessão válida em todas as páginas da área logada, de preferência num filtro central (middleware), e não página por página."
+  },
+  "acesso_indevido": {
+   "sev": "alta",
+   "titulo": "Usuário comum abre página restrita",
+   "risco": "Um usuário sem privilégios abriu, digitando o endereço, uma página que só aparece no menu de um usuário com mais permissões. Esconder o link não protege: a página precisa conferir o perfil.",
+   "correcao": "Conferir no servidor, em cada página e em cada ação, se o perfil do usuário logado pode acessá-la (controle de acesso no backend, negando por padrão)."
+  },
+  "api_doc_exposta": {
+   "sev": "info",
+   "titulo": "Documentação da API publicada",
+   "risco": "A especificação Swagger/OpenAPI está aberta: lista todas as rotas da API e os campos de cada uma. Ajuda quem ataca a encontrar o que testar.",
+   "correcao": "Se a API não é pública, exigir login para ver a documentação ou publicá-la só no ambiente de desenvolvimento."
+  },
+  "api_sem_autenticacao": {
+   "sev": "alta",
+   "titulo": "Rota da API responde sem autenticação",
+   "risco": "A especificação da API diz que esta rota exige autenticação, mas ela respondeu normalmente sem credencial nenhuma.",
+   "correcao": "Exigir o token ou a sessão em todas as rotas protegidas, num filtro central da API, negando por padrão."
+  },
+  "sem_csrf": {
+   "sev": "média",
+   "titulo": "Formulário sem proteção contra CSRF",
+   "risco": "Um formulário que altera dados não tem token anti-CSRF nem cookie SameSite. Outro site consegue disparar a ação em nome do usuário logado.",
+   "correcao": "Incluir um token CSRF em cada formulário que altera dados e marcar o cookie de sessão com SameSite=Lax ou Strict."
+  },
+  "cache_logado": {
+   "sev": "média",
+   "titulo": "Página com dados do usuário pode ser cacheada",
+   "risco": "Uma página da área logada não proíbe o cache: pode ficar guardada no navegador ou num proxy e ser vista por outra pessoa.",
+   "correcao": "Enviar Cache-Control: no-store (ou private, no-cache) nas páginas autenticadas."
+  },
+  "lib_desatualizada": {
+   "sev": "média",
+   "titulo": "Biblioteca JavaScript desatualizada",
+   "risco": "O site carrega uma biblioteca com falha de segurança conhecida (CVE).",
+   "correcao": "Atualizar a biblioteca para a versão corrigida mais recente."
+  },
+  "sourcemap_exposto": {
+   "sev": "média",
+   "titulo": "Source map exposto",
+   "risco": "Um arquivo .map está acessível e reconstrói o código-fonte original (antes de minificar), entregando a lógica interna e às vezes comentários e segredos.",
+   "correcao": "Não publicar os arquivos .map em produção, ou protegê-los por login."
+  },
+  "sem_sri": {
+   "sev": "baixa",
+   "titulo": "Script de outro site sem verificação de integridade (SRI)",
+   "risco": "Um script vem de outro domínio sem o atributo integrity. Se aquele domínio for invadido, código malicioso roda no seu site.",
+   "correcao": "Adicionar integrity (hash SRI) e crossorigin nas tags de script e link externas."
+  }
+ }
+}

@@ -1,0 +1,30 @@
+{
+ "versao": 1,
+ "perfis": {
+  "padrao": {
+   "nome": "Padrão",
+   "descricao": "Até 80 páginas (ou o que for escolhido) e todos os testes inofensivos."
+  },
+  "rapida": {
+   "nome": "Rápida",
+   "descricao": "Até 20 páginas, sem navegador e sem Nuclei. Boa para conferir uma correção ou rodar no pipeline.",
+   "max": 20,
+   "navegador": false,
+   "nuclei": false
+  },
+  "completa": {
+   "nome": "Completa",
+   "descricao": "Até 300 páginas, com formulários POST e Nuclei. Demora mais e pode gravar dados de teste: prefira homologação.",
+   "max": 300,
+   "post": true
+  },
+  "configuracao": {
+   "nome": "Só configuração",
+   "descricao": "HTTPS, cabeçalhos, cookies, arquivos expostos e bibliotecas. Não testa parâmetros nem formulários.",
+   "parametros": false,
+   "nuclei": false,
+   "post": false,
+   "forca": false
+  }
+ }
+}

@@ -1,0 +1,648 @@
+{
+ "versao": 1,
+ "owasp": {
+  "A01": {
+   "nome": "Quebra de controle de acesso",
+   "alcance": "testado"
+  },
+  "A02": {
+   "nome": "Falhas de criptografia",
+   "alcance": "testado"
+  },
+  "A03": {
+   "nome": "Injeção",
+   "alcance": "testado"
+  },
+  "A04": {
+   "nome": "Design inseguro",
+   "alcance": "parcial",
+   "nota": "Confere se a recuperação de senha revela quem tem conta (com \"Testar formulários POST\" e login automático). O resto depende das regras do negócio: só uma revisão do projeto e do código cobre de verdade."
+  },
+  "A05": {
+   "nome": "Configuração insegura",
+   "alcance": "testado"
+  },
+  "A06": {
+   "nome": "Componentes vulneráveis e desatualizados",
+   "alcance": "testado",
+   "nota": "Compara a versão de bibliotecas JavaScript (jQuery, Bootstrap, AngularJS, Lodash e outras) e de servidores (Apache, nginx, PHP, IIS, OpenSSL) com uma lista de falhas conhecidas (CVE) e de versões sem suporte. Com o Nuclei, muito mais produtos."
+  },
+  "A07": {
+   "nome": "Falhas de identificação e autenticação",
+   "alcance": "testado",
+   "nota": "Precisa do login automático para testar a sessão e o limite de tentativas."
+  },
+  "A08": {
+   "nome": "Falhas de integridade de software e dados",
+   "alcance": "parcial",
+   "nota": "Vê scripts de outros sites sem verificação de integridade; o processo de publicação não aparece de fora."
+  },
+  "A09": {
+   "nome": "Falhas de registro e monitoramento",
+   "alcance": "fora",
+   "nota": "Não dá para ver de fora se o sistema registra e alerta os ataques. Confira nos registros se a varredura da Sonda apareceu."
+  },
+  "A10": {
+   "nome": "Falsificação de requisição do lado do servidor (SSRF)",
+   "alcance": "testado",
+   "nota": "Testa os parâmetros que recebem endereços (url, link, callback, webhook, imagem...) com um endereço da própria Sonda. Se o servidor do sistema não alcança a Sonda pela rede, só o Nuclei acha."
+  }
+ },
+ "pci": {
+  "1.3.1": "Tráfego de entrada limitado ao que é necessário",
+  "2.2.4": "Só os serviços, protocolos e funções necessários ficam ligados",
+  "2.2.6": "Parâmetros de segurança configurados para evitar uso indevido",
+  "4.2.1": "Criptografia forte e certificados válidos na transmissão pela rede",
+  "6.2.4": "Técnicas de desenvolvimento contra ataques comuns (injeção, XSS, CSRF, quebra de acesso)",
+  "6.3.3": "Componentes protegidos contra vulnerabilidades conhecidas (atualizações)",
+  "6.4.3": "Scripts da página autorizados e com integridade garantida",
+  "7.2": "Acesso só para quem precisa, conforme o perfil",
+  "8.3.2": "Senhas e fatores de autenticação protegidos com criptografia forte",
+  "8.3.4": "Bloqueio depois de no máximo 10 tentativas de login erradas",
+  "8.6.2": "Senhas e chaves de sistemas fora do código e dos arquivos de configuração"
+ },
+ "lgpd": {
+  "art46": "Art. 46: medidas de segurança para proteger dados pessoais",
+  "art48": "Art. 48: comunicar à ANPD e aos titulares o incidente que puder causar risco ou dano"
+ },
+ "porFalha": {
+  "sqli": {
+   "owasp": "A03",
+   "pci": [
+    "6.2.4"
+   ],
+   "dados": true
+  },
+  "sqli_cego": {
+   "owasp": "A03",
+   "pci": [
+    "6.2.4"
+   ],
+   "dados": true
+  },
+  "sqli_cego_bool": {
+   "owasp": "A03",
+   "pci": [
+    "6.2.4"
+   ],
+   "dados": true
+  },
+  "cmd_injection": {
+   "owasp": "A03",
+   "pci": [
+    "6.2.4"
+   ],
+   "dados": true
+  },
+  "ssti": {
+   "owasp": "A03",
+   "pci": [
+    "6.2.4"
+   ],
+   "dados": true
+  },
+  "xss_refletido": {
+   "owasp": "A03",
+   "pci": [
+    "6.2.4"
+   ],
+   "dados": true
+  },
+  "crlf_injection": {
+   "owasp": "A03",
+   "pci": [
+    "6.2.4"
+   ],
+   "dados": false
+  },
+  "host_header": {
+   "owasp": "A03",
+   "pci": [
+    "6.2.4"
+   ],
+   "dados": false
+  },
+  "path_traversal": {
+   "owasp": "A01",
+   "pci": [
+    "6.2.4"
+   ],
+   "dados": true
+  },
+  "cors_aberto": {
+   "owasp": "A01",
+   "pci": [
+    "6.2.4"
+   ],
+   "dados": true
+  },
+  "cors_null": {
+   "owasp": "A01",
+   "pci": [
+    "6.2.4"
+   ],
+   "dados": true
+  },
+  "open_redirect": {
+   "owasp": "A01",
+   "pci": [
+    "6.2.4"
+   ],
+   "dados": false
+  },
+  "sem_csrf": {
+   "owasp": "A01",
+   "pci": [
+    "6.2.4"
+   ],
+   "dados": false
+  },
+  "ssrf": {
+   "owasp": "A10",
+   "pci": [
+    "6.2.4"
+   ],
+   "dados": true
+  },
+  "sem_autenticacao": {
+   "owasp": "A01",
+   "pci": [
+    "7.2",
+    "6.2.4"
+   ],
+   "dados": true
+  },
+  "acesso_indevido": {
+   "owasp": "A01",
+   "pci": [
+    "7.2",
+    "6.2.4"
+   ],
+   "dados": true
+  },
+  "api_sem_autenticacao": {
+   "owasp": "A01",
+   "pci": [
+    "7.2",
+    "6.2.4"
+   ],
+   "dados": true
+  },
+  "servico_sem_senha": {
+   "owasp": "A05",
+   "pci": [
+    "1.3.1",
+    "2.2.6"
+   ],
+   "dados": true
+  },
+  "porta_exposta": {
+   "owasp": "A05",
+   "pci": [
+    "1.3.1",
+    "2.2.4"
+   ],
+   "dados": false
+  },
+  "subdominio_tomavel": {
+   "owasp": "A05",
+   "pci": [
+    "2.2.6"
+   ],
+   "dados": false
+  },
+  "email_sem_spf": {
+   "owasp": "A05",
+   "pci": [],
+   "dados": false
+  },
+  "email_sem_dmarc": {
+   "owasp": "A05",
+   "pci": [],
+   "dados": false
+  },
+  "tls_invalido": {
+   "owasp": "A02",
+   "pci": [
+    "4.2.1"
+   ],
+   "dados": true
+  },
+  "tls_antigo": {
+   "owasp": "A02",
+   "pci": [
+    "4.2.1"
+   ],
+   "dados": true
+  },
+  "tls_expirando": {
+   "owasp": "A02",
+   "pci": [
+    "4.2.1"
+   ],
+   "dados": false
+  },
+  "tls_cifra_fraca": {
+   "owasp": "A02",
+   "pci": [
+    "4.2.1"
+   ],
+   "dados": true
+  },
+  "tls_sem_pfs": {
+   "owasp": "A02",
+   "pci": [
+    "4.2.1"
+   ],
+   "dados": false
+  },
+  "tls_chave_fraca": {
+   "owasp": "A02",
+   "pci": [
+    "4.2.1"
+   ],
+   "dados": true
+  },
+  "sem_https": {
+   "owasp": "A02",
+   "pci": [
+    "4.2.1",
+    "8.3.2"
+   ],
+   "dados": true
+  },
+  "senha_sem_https": {
+   "owasp": "A02",
+   "pci": [
+    "4.2.1",
+    "8.3.2"
+   ],
+   "dados": true
+  },
+  "conteudo_misto": {
+   "owasp": "A02",
+   "pci": [
+    "4.2.1",
+    "6.4.3"
+   ],
+   "dados": true
+  },
+  "jwt_fraco": {
+   "owasp": "A02",
+   "pci": [
+    "6.2.4",
+    "8.3.2"
+   ],
+   "dados": true
+  },
+  "segredo_exposto": {
+   "owasp": "A05",
+   "pci": [
+    "8.6.2"
+   ],
+   "dados": true
+  },
+  "segredo_js": {
+   "owasp": "A05",
+   "pci": [
+    "8.6.2"
+   ],
+   "dados": true
+  },
+  "arquivo_sensivel": {
+   "owasp": "A05",
+   "pci": [
+    "2.2.6"
+   ],
+   "dados": true
+  },
+  "painel_diagnostico": {
+   "owasp": "A05",
+   "pci": [
+    "2.2.4"
+   ],
+   "dados": true
+  },
+  "listagem_diretorio": {
+   "owasp": "A05",
+   "pci": [
+    "2.2.4"
+   ],
+   "dados": true
+  },
+  "cache_logado": {
+   "owasp": "A05",
+   "pci": [
+    "2.2.6"
+   ],
+   "dados": true
+  },
+  "cookie_sem_secure": {
+   "owasp": "A05",
+   "pci": [
+    "2.2.6"
+   ],
+   "dados": true
+  },
+  "cookie_sem_httponly": {
+   "owasp": "A05",
+   "pci": [
+    "6.2.4"
+   ],
+   "dados": true
+  },
+  "cookie_sem_samesite": {
+   "owasp": "A05",
+   "pci": [
+    "6.2.4"
+   ],
+   "dados": false
+  },
+  "sem_hsts": {
+   "owasp": "A05",
+   "pci": [
+    "2.2.6"
+   ],
+   "dados": false
+  },
+  "sem_csp": {
+   "owasp": "A05",
+   "pci": [
+    "2.2.6"
+   ],
+   "dados": false
+  },
+  "sem_clickjacking": {
+   "owasp": "A05",
+   "pci": [
+    "6.2.4"
+   ],
+   "dados": false
+  },
+  "sem_nosniff": {
+   "owasp": "A05",
+   "pci": [
+    "2.2.6"
+   ],
+   "dados": false
+  },
+  "sem_referrer": {
+   "owasp": "A05",
+   "pci": [
+    "2.2.6"
+   ],
+   "dados": false
+  },
+  "versao_exposta": {
+   "owasp": "A05",
+   "pci": [
+    "2.2.6"
+   ],
+   "dados": false
+  },
+  "erro_detalhado": {
+   "owasp": "A05",
+   "pci": [
+    "2.2.6"
+   ],
+   "dados": false
+  },
+  "sourcemap_exposto": {
+   "owasp": "A05",
+   "pci": [
+    "2.2.6"
+   ],
+   "dados": false
+  },
+  "metodos_perigosos": {
+   "owasp": "A05",
+   "pci": [
+    "2.2.4"
+   ],
+   "dados": false
+  },
+  "documentacao_api": {
+   "owasp": "A05",
+   "pci": [
+    "2.2.4"
+   ],
+   "dados": false
+  },
+  "api_doc_exposta": {
+   "owasp": "A05",
+   "pci": [
+    "2.2.4"
+   ],
+   "dados": false
+  },
+  "graphql_introspection": {
+   "owasp": "A05",
+   "pci": [
+    "2.2.4"
+   ],
+   "dados": false
+  },
+  "lib_desatualizada": {
+   "owasp": "A06",
+   "pci": [
+    "6.3.3"
+   ],
+   "dados": false
+  },
+  "forca_bruta": {
+   "owasp": "A07",
+   "pci": [
+    "8.3.4"
+   ],
+   "dados": true
+  },
+  "enumeracao_login": {
+   "owasp": "A07",
+   "pci": [
+    "8.3.4"
+   ],
+   "dados": false
+  },
+  "recuperacao_revela": {
+   "owasp": "A04",
+   "pci": [
+    "8.3.4"
+   ],
+   "dados": false
+  },
+  "sessao_fixa": {
+   "owasp": "A07",
+   "pci": [
+    "6.2.4"
+   ],
+   "dados": true
+  },
+  "sem_sri": {
+   "owasp": "A08",
+   "pci": [
+    "6.4.3"
+   ],
+   "dados": false
+  }
+ },
+ "tagsNuclei": [
+  {
+   "expressao": "\\b(sqli|xss|injection|rce|ssti|lfi|rfi|xxe|crlf)\\b",
+   "owasp": "A03",
+   "pci": [
+    "6.2.4"
+   ],
+   "dados": true
+  },
+  {
+   "expressao": "\\bssrf\\b",
+   "owasp": "A10",
+   "pci": [
+    "6.2.4"
+   ],
+   "dados": true
+  },
+  {
+   "expressao": "\\b(default-login|auth-bypass|weak-auth|brute)\\b",
+   "owasp": "A07",
+   "pci": [
+    "8.3.2"
+   ],
+   "dados": true
+  },
+  {
+   "expressao": "\\b(idor|unauth|redirect)\\b",
+   "owasp": "A01",
+   "pci": [
+    "6.2.4",
+    "7.2"
+   ],
+   "dados": true
+  },
+  {
+   "expressao": "\\b(cve|vulnerable|outdated|eol)\\b",
+   "owasp": "A06",
+   "pci": [
+    "6.3.3"
+   ],
+   "dados": false
+  },
+  {
+   "expressao": "\\b(ssl|tls)\\b",
+   "owasp": "A02",
+   "pci": [
+    "4.2.1"
+   ],
+   "dados": false
+  },
+  {
+   "expressao": "\\b(exposure|exposed|config|misconfig|panel|debug|disclosure|takeover|backup|logs)\\b",
+   "owasp": "A05",
+   "pci": [
+    "2.2.6"
+   ],
+   "dados": false
+  }
+ ],
+ "cwe": {
+  "sqli": 89,
+  "sqli_cego": 89,
+  "sqli_cego_bool": 89,
+  "cmd_injection": 78,
+  "ssti": 1336,
+  "xss_refletido": 79,
+  "crlf_injection": 93,
+  "host_header": 644,
+  "path_traversal": 22,
+  "cors_aberto": 942,
+  "cors_null": 942,
+  "open_redirect": 601,
+  "sem_csrf": 352,
+  "ssrf": 918,
+  "enumeracao_login": 204,
+  "recuperacao_revela": 640,
+  "sem_autenticacao": 306,
+  "api_sem_autenticacao": 306,
+  "acesso_indevido": 285,
+  "servico_sem_senha": 306,
+  "porta_exposta": 284,
+  "subdominio_tomavel": 672,
+  "email_sem_spf": 290,
+  "email_sem_dmarc": 290,
+  "tls_invalido": 295,
+  "tls_antigo": 327,
+  "tls_expirando": 298,
+  "tls_cifra_fraca": 327,
+  "tls_sem_pfs": 327,
+  "tls_chave_fraca": 326,
+  "sem_https": 319,
+  "senha_sem_https": 319,
+  "conteudo_misto": 311,
+  "jwt_fraco": 347,
+  "segredo_exposto": 798,
+  "segredo_js": 798,
+  "arquivo_sensivel": 538,
+  "painel_diagnostico": 215,
+  "listagem_diretorio": 548,
+  "cache_logado": 525,
+  "cookie_sem_secure": 614,
+  "cookie_sem_httponly": 1004,
+  "cookie_sem_samesite": 1275,
+  "sem_hsts": 523,
+  "sem_csp": 693,
+  "sem_clickjacking": 1021,
+  "sem_nosniff": 693,
+  "sem_referrer": 200,
+  "versao_exposta": 200,
+  "erro_detalhado": 209,
+  "sourcemap_exposto": 540,
+  "metodos_perigosos": 650,
+  "documentacao_api": 200,
+  "api_doc_exposta": 200,
+  "graphql_introspection": 200,
+  "lib_desatualizada": 1395,
+  "forca_bruta": 307,
+  "sessao_fixa": 384,
+  "sem_sri": 353
+ },
+ "cweNomes": {
+  "22": "Path traversal",
+  "78": "Injeção de comando do sistema",
+  "79": "Cross-site scripting (XSS)",
+  "89": "SQL injection",
+  "93": "Injeção de CRLF",
+  "200": "Exposição de informação",
+  "209": "Mensagem de erro com informação sensível",
+  "215": "Informação de depuração exposta",
+  "285": "Autorização incorreta",
+  "295": "Validação incorreta de certificado",
+  "298": "Certificado vencido ou não conferido",
+  "306": "Função crítica sem autenticação",
+  "307": "Sem limite de tentativas de login",
+  "311": "Dado sensível sem criptografia",
+  "319": "Dado sensível em texto puro",
+  "326": "Força de criptografia insuficiente",
+  "327": "Criptografia fraca ou quebrada",
+  "347": "Assinatura criptográfica não conferida",
+  "352": "Falsificação de requisição (CSRF)",
+  "353": "Sem verificação de integridade",
+  "384": "Fixação de sessão",
+  "523": "Credenciais trafegando sem proteção",
+  "525": "Navegador guarda informação sensível em cache",
+  "538": "Arquivo com informação sensível acessível",
+  "540": "Código-fonte com informação sensível",
+  "548": "Listagem de diretório",
+  "601": "Redirecionamento aberto",
+  "614": "Cookie de sessão sem Secure",
+  "644": "Cabeçalho HTTP mal tratado",
+  "650": "Métodos HTTP perigosos liberados",
+  "693": "Falta de mecanismo de proteção",
+  "798": "Senha ou chave fixa no código",
+  "942": "CORS permissivo demais",
+  "1004": "Cookie sensível sem HttpOnly",
+  "1021": "Página pode ser embutida (clickjacking)",
+  "1275": "Cookie sem SameSite",
+  "1336": "Injeção em template",
+  "1395": "Componente de terceiros com falha conhecida"
+ }
+}

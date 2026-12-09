@@ -98,4 +98,3 @@ func jsLista(vals ...any) []byte {
 	jsValor(&b, vals)
 	return b.Bytes()
 }
-

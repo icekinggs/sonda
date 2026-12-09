@@ -31,10 +31,10 @@ import (
 var RaizBackup = []string{"usuarios.json", "sistemas.json", "preferencias.json", "tratamentos.json", "auditoria-selo.json", "auditoria.jsonl", "chave.bin", "dominio.json"}
 
 var (
-	reVarredura   = regexp.MustCompile(`^varreduras/[0-9a-f-]{36}\.json$`)
-	reTLS         = regexp.MustCompile(`(?i)^tls-sonda/[a-z0-9_-][a-z0-9._-]{0,59}$`)
-	NomeBackup    = regexp.MustCompile(`^sonda-\d{4}-\d{2}-\d{2}-\d{4}\.sonda-backup$`)
-	magica        = []byte("SONDABK1")
+	reVarredura    = regexp.MustCompile(`^varreduras/[0-9a-f-]{36}\.json$`)
+	reTLS          = regexp.MustCompile(`(?i)^tls-sonda/[a-z0-9_-][a-z0-9._-]{0,59}$`)
+	NomeBackup     = regexp.MustCompile(`^sonda-\d{4}-\d{2}-\d{2}-\d{4}\.sonda-backup$`)
+	magica         = []byte("SONDABK1")
 	SenhaBackupMin = 12
 )
 
