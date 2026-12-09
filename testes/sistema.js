@@ -418,6 +418,63 @@ try {
   assert.ok((await readFile(join(dados, 'auditoria.jsonl'), 'utf8')).includes('porta_alterada'), 'auditoria registra a troca de porta');
   console.log('ok: troca de porta (testa antes, sobe na nova e volta sozinha se não abrir)');
 
+  // --- Verificação em duas etapas ---
+  {
+    const { createHmac } = await import('node:crypto');
+    const totp = (seg, passo) => {
+      const B = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'; let bits = 0, v = 0; const k = [];
+      for (const ch of seg) { v = (v << 5) | B.indexOf(ch); bits += 5; if (bits >= 8) { k.push((v >>> (bits - 8)) & 255); bits -= 8; } }
+      const c = Buffer.alloc(8); c.writeBigUInt64BE(BigInt(passo));
+      const h = createHmac('sha1', Buffer.from(k)).update(c).digest(); const o = h[19] & 15;
+      return String((h.readUInt32BE(o) & 0x7fffffff) % 1e6).padStart(6, '0');
+    };
+    const senhaBiaProv = /<code class="senha-valor"[^>]*>([^<]+)</.exec((await admin('/usuarios', { csrf, nome: 'Bia Segura', login: 'bia', papel: 'analista' })).html)[1];
+    const bia = navegador(); await bia('/login', { login: 'bia', senha: senhaBiaProv });
+    const csrfBia = /name="csrf" value="([a-f0-9]+)"/.exec((await bia('/conta')).html)[1];
+    const SENHA_BIA = 'bia-senha-bem-forte-1';
+    await bia('/conta', { csrf: csrfBia, atual: senhaBiaProv, senha: SENHA_BIA, senha2: SENHA_BIA });
+    const telaDe = (await bia('/conta/duas-etapas')).html;
+    assert.ok(telaDe.includes('<svg class="qr"'), 'mostra o QR code');
+    const segredo = /class="chave-segredo"[^>]*>([^<]+)</.exec(telaDe)[1].replace(/\s/g, '');
+    assert.match(segredo, /^[A-Z2-7]{32}$/, 'mostra a chave para digitar');
+    assert.equal((await bia('/conta/duas-etapas', { csrf: csrfBia, acao: 'ligar', codigo: '12345' })).status, 400, 'código errado não liga');
+    const p = Math.floor(Date.now() / 30e3);
+    const ligou = await bia('/conta/duas-etapas', { csrf: csrfBia, acao: 'ligar', codigo: totp(segredo, p) });
+    const recup = [...ligou.html.matchAll(/<li><code>([A-Z2-7]{4}-[A-Z2-7]{4})<\/code><\/li>/g)].map(m => m[1]);
+    assert.equal(recup.length, 8, 'mostra 8 códigos de recuperação');
+    assert.ok(!(await readFile(join(dados, 'usuarios.json'), 'utf8')).includes(segredo) && !(await readFile(join(dados, 'usuarios.json'), 'utf8')).includes(recup[0]), 'segredo cifrado e códigos só com hash');
+    const entrar = async codigo => { const b = navegador(); const r1 = await b('/login', { login: 'bia', senha: SENHA_BIA }); return { r1, r2: await b('/login/codigo', { codigo }), b }; };
+    const e1 = await entrar(totp(segredo, p + 1));
+    assert.ok(e1.r1.status === 200 && e1.r1.html.includes('Código de verificação'), 'senha certa leva à tela do código');
+    assert.equal(e1.r2.local, '/', 'código certo entra');
+    assert.equal((await e1.b('/')).status, 200);
+    assert.equal((await entrar(totp(segredo, p + 1))).r2.status, 401, 'código já usado não vale de novo');
+    assert.equal((await entrar('000000' === totp(segredo, p + 1) ? '111111' : '000000')).r2.status, 401, 'código errado não entra');
+    assert.equal((await entrar(recup[0].toLowerCase())).r2.local, '/', 'código de recuperação entra');
+    assert.equal((await entrar(recup[0])).r2.status, 401, 'código de recuperação vale uma vez só');
+    assert.equal((await bia('/login/codigo', { codigo: '123456' })).status, 401, 'sem passar pela senha não há o que confirmar');
+    // Exigir de todos: só quem já ligou pode exigir; quem não ligou fica preso na tela de ligar.
+    const cfg = { csrf, empresa: '', exigirDuasEtapas: '1', 'prazo-critica': '3', 'prazo-alta': '30', 'prazo-media': '90', 'prazo-baixa': '180' };
+    assert.match((await admin('/configuracoes', cfg)).html, /Ligue a verificação em duas etapas na sua conta/, 'não deixa exigir sem ter ligado');
+    const idBia = /\/usuarios\/([0-9a-f-]{36})\/duasetapas/.exec((await admin('/usuarios')).html)?.[1];
+    assert.ok(idBia && (await admin('/usuarios')).html.includes('duas etapas'), 'lista de usuários mostra quem tem duas etapas');
+    await admin(`/usuarios/${idBia}/papel`, { csrf });
+    await bia('/configuracoes', { ...cfg, csrf: csrfBia });
+    assert.equal((await admin('/')).local, '/conta/duas-etapas', 'exigida: quem não ligou vai para a tela de ligar');
+    assert.match((await admin('/conta/duas-etapas')).html, /O administrador exige/);
+    await bia('/configuracoes', { ...cfg, csrf: csrfBia, exigirDuasEtapas: '' });
+    assert.equal((await admin('/')).status, 200, 'opcional de novo');
+    await admin(`/usuarios/${idBia}/papel`, { csrf });
+    // Perdeu o celular: o administrador desliga.
+    assert.equal((await admin(`/usuarios/${idBia}/duasetapas`, { csrf })).local, '/usuarios?ok=alterado');
+    assert.equal((await bia('/')).local, '/login', 'desligar derruba a sessão da pessoa');
+    const semCodigo = navegador();
+    assert.equal((await semCodigo('/login', { login: 'bia', senha: SENHA_BIA })).local, '/', 'depois de desligada, entra só com a senha');
+    const aud = await readFile(join(dados, 'auditoria.jsonl'), 'utf8');
+    for (const a of ['duas_etapas_ligada', 'codigo_recuperacao_usado', 'duas_etapas_redefinida']) assert.ok(aud.includes(a), 'auditoria registra ' + a);
+    console.log('ok: verificação em duas etapas (QR, código, recuperação, exigir de todos e desligar)');
+  }
+
   // --- Endereço e HTTPS ---
   const end = { csrf, nome: 'sonda.empresa.com.br', ip: 'outro', ipOutro: '127.0.0.1', dnsTipo: 'manual', dnsServidor: '', certTipo: 'proprio', validacao: 'manual' };
   assert.match((await admin('/endereco', { ...end, nome: 'sonda' })).html, /nome completo/, 'nome sem domínio é recusado');

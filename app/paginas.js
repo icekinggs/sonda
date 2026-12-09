@@ -18,7 +18,7 @@ const ACOES = {
   login: 'Entrou', login_falhou: 'Login recusado', sair: 'Saiu', instalar: 'Instalou o sistema', varredura_iniciada: 'Iniciou varredura',
   varredura_cancelada: 'Cancelou varredura', varredura_excluida: 'Excluiu varredura', varredura_recusada: 'Tentou alvo fora do escopo',
   sistema_add: 'Cadastrou sistema', sistema_alterado: 'Alterou sistema', sistema_remove: 'Removeu sistema', login_testado: 'Testou login de sistema',
-  usuario_criado: 'Criou usuário', usuario_alterado: 'Alterou usuário', senha_redefinida: 'Redefiniu senha', senha_trocada: 'Trocou a própria senha',
+  usuario_criado: 'Criou usuário', usuario_alterado: 'Alterou usuário', senha_redefinida: 'Redefiniu senha', senha_trocada: 'Trocou a própria senha', duas_etapas_ligada: 'Ligou a verificação em duas etapas', duas_etapas_desligada: 'Desligou a verificação em duas etapas', duas_etapas_redefinida: 'Desligou as duas etapas de outra pessoa', codigos_recuperacao_gerados: 'Gerou códigos de recuperação', codigo_recuperacao_usado: 'Entrou com código de recuperação',
   falha_tratada: 'Tratou falha', atualizacao_config: 'Configurou atualização', atualizacao_aplicada: 'Atualizou o sistema', config_alterada: 'Alterou configurações',
   endereco_configurado: 'Configurou endereço e HTTPS', dns_apontado: 'Apontou o nome no DNS', certificado_instalado: 'Instalou certificado HTTPS', certificado_falhou: 'Certificado HTTPS falhou', porta_alterada: 'Mudou a porta', so_cloudflare: 'Mudou o acesso só pela Cloudflare', falha_retestada: 'Testou falha de novo',
   avisos_configurados: 'Configurou avisos', aviso_falhou: 'Aviso não enviado', aviso_teste: 'Enviou aviso de teste',
@@ -26,7 +26,7 @@ const ACOES = {
   auditoria_exportada: 'Baixou a auditoria', certificado_vencendo: 'Certificado perto de vencer',
 };
 const GRUPOS_AUDITORIA = {
-  acessos: ['Acessos', ['login', 'login_falhou', 'sair', 'senha_trocada', 'instalar', 'auditoria_exportada']],
+  acessos: ['Acessos', ['login', 'login_falhou', 'sair', 'senha_trocada', 'instalar', 'auditoria_exportada', 'duas_etapas_ligada', 'duas_etapas_desligada', 'duas_etapas_redefinida', 'codigos_recuperacao_gerados', 'codigo_recuperacao_usado']],
   varreduras: ['Varreduras', ['varredura_iniciada', 'varredura_cancelada', 'varredura_excluida', 'varredura_recusada', 'falha_tratada', 'falha_retestada']],
   sistemas: ['Sistemas', ['sistema_add', 'sistema_alterado', 'sistema_remove', 'login_testado']],
   usuarios: ['Usuários', ['usuario_criado', 'usuario_alterado', 'senha_redefinida']],
@@ -36,7 +36,7 @@ const GRUPOS_AUDITORIA = {
   chamados: ['Chamados', ['chamados_configurados', 'chamado_aberto', 'chamado_falhou']],
   endereco: ['Endereço e HTTPS', ['endereco_configurado', 'dns_apontado', 'certificado_instalado', 'certificado_falhou', 'certificado_vencendo', 'porta_alterada', 'so_cloudflare']],
 };
-const RISCO = ['login_falhou', 'varredura_recusada', 'certificado_falhou', 'aviso_falhou', 'chamado_falhou'];
+const RISCO = ['login_falhou', 'varredura_recusada', 'certificado_falhou', 'aviso_falhou', 'chamado_falhou', 'duas_etapas_desligada', 'duas_etapas_redefinida', 'codigo_recuperacao_usado'];
 const curto = sha => sha ? sha.slice(0, 7) : 'desenvolvimento';
 const plural = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
 const semProtocolo = u => String(u || '').replace(/^https?:\/\//, '');
@@ -414,6 +414,62 @@ export const telaLogin = c => acesso('Entrar', `${marcaAcesso}
   </form>
 </div>`);
 
+// Segunda etapa do login: o código do app autenticador (ou um código de recuperação).
+export const telaCodigo = c => acesso('Código de verificação', `${marcaAcesso}
+<div class="acesso-cartao">
+  <h1 class="acesso-titulo">Código de verificação</h1>
+  <p class="acesso-texto">Abra o app autenticador no celular e digite o código de 6 dígitos da Sonda.</p>
+  ${c.erro ? alerta('erro', esc(c.erro)) : ''}
+  <form class="formulario formulario--compacto" method="post" action="/login/codigo">
+    ${campo('campo-codigo', 'Código', '<input class="entrada entrada--mono entrada-codigo" name="codigo" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="20" required autofocus spellcheck="false">', { dica: 'Sem o celular? Digite um dos códigos de recuperação (ex.: ABCD-EFGH). Cada um vale uma vez.' })}
+    <button class="botao botao--primario botao--bloco" type="submit">Confirmar</button>
+  </form>
+  <p class="mt-4 pequeno texto-2"><a href="/login">Voltar e entrar com outro usuário</a></p>
+</div>`);
+
+// Minha conta: ligar, conferir e desligar a verificação em duas etapas.
+export function telaDuasEtapas(c, { ativo, desde, restantes, exigida, segredo, qr }) {
+  const codigos = c.codigos ? `<section class="codigos-recuperacao" role="status" aria-labelledby="t-codigos">
+  <h2 class="secao-titulo" id="t-codigos">${ic('cadeado')}Códigos de recuperação</h2>
+  <p>Guarde em lugar seguro (gerenciador de senhas ou papel na gaveta). Se perder o celular, cada código deixa entrar <strong>uma vez</strong>. Eles <strong>não aparecem de novo</strong>.</p>
+  <ul class="codigos-lista">${c.codigos.map(x => `<li><code>${esc(x)}</code></li>`).join('')}</ul>
+</section>` : '';
+  const forcada = exigida && !ativo && !c.u.duasEtapas?.ativo;
+  const corpo = ativo ? `${codigos}
+<div class="grade-lateral">
+  <div>
+    <div class="duas-etapas-estado">${ic('check')}<div><strong>Ligada</strong> desde ${esc(dataCompleta(desde))}.<span class="texto-2"> Ao entrar, a Sonda pede a senha e o código do app.</span></div></div>
+    <dl class="duas-etapas-info"><div><dt>Códigos de recuperação</dt><dd>${restantes === 0 ? '<span class="texto-aviso">Nenhum sobrando. Gere novos.</span>' : `${restantes} de 8 sobrando`}</dd></div></dl>
+    <section class="ajuste" aria-labelledby="t-novos"><div class="ajuste-texto"><h2 class="ajuste-titulo" id="t-novos">Novos códigos de recuperação</h2><p>Os antigos param de valer na hora. Use se perdeu a lista ou se alguém pode ter visto.</p></div>
+      <div class="ajuste-campos"><form class="formulario formulario--compacto" method="post" action="/conta/duas-etapas">${campoCsrf(c)}<input type="hidden" name="acao" value="codigos">
+        ${campo('senha-codigos', 'Sua senha', '<input class="entrada" name="senha" type="password" autocomplete="current-password" required>')}
+        <div class="formulario-acoes"><button class="botao botao--secundario" type="submit">Gerar novos códigos</button></div></form></div></section>
+    ${exigida ? alerta('info', 'O administrador exige a verificação em duas etapas. Para trocar de celular, peça para ele desligar a sua em Usuários e ligue de novo com o celular novo.') : `<section class="ajuste" aria-labelledby="t-desligar"><div class="ajuste-texto"><h2 class="ajuste-titulo" id="t-desligar">Desligar</h2><p>A conta volta a depender só da senha. Use para trocar de celular: desligue e ligue de novo com o celular novo.</p></div>
+      <div class="ajuste-campos"><form class="formulario formulario--compacto" method="post" action="/conta/duas-etapas">${campoCsrf(c)}<input type="hidden" name="acao" value="desligar">
+        ${campo('senha-desligar', 'Sua senha', '<input class="entrada" name="senha" type="password" autocomplete="current-password" required>')}
+        ${campo('codigo-desligar', 'Código do app', '<input class="entrada entrada--mono" name="codigo" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="20" required spellcheck="false">', { dica: 'Ou um código de recuperação.' })}
+        <div class="formulario-acoes"><button class="botao botao--perigo" type="submit">Desligar verificação</button></div></form></div></section>`}
+  </div>
+  <aside class="prosa pequeno"><h2 class="lado-titulo">Por que usar</h2><p>Mesmo que alguém descubra sua senha, não entra sem o celular. A Sonda guarda relatórios com as falhas dos sistemas da empresa: é exatamente o que um atacante quer ler.</p></aside>
+</div>` : `
+${forcada ? alerta('aviso', '<strong>O administrador exige a verificação em duas etapas.</strong> Ligue agora para continuar usando a Sonda.') : ''}
+<div class="grade-lateral">
+  <ol class="duas-etapas-passos">
+    <li><h2 class="passo-titulo">Instale um app autenticador no celular</h2><p class="texto-2">Google Authenticator, Microsoft Authenticator, Authy ou o do seu gerenciador de senhas. Qualquer um serve.</p></li>
+    <li><h2 class="passo-titulo">Leia o QR code com o app</h2>
+      <div class="duas-etapas-qr">${qr}<div><p class="texto-2">Não consegue ler? No app, escolha digitar a chave e use esta:</p><code class="chave-segredo" tabindex="0" aria-label="Chave para digitar no app">${esc(segredo.replace(/(.{4})/g, '$1 ').trim())}</code><p class="minimo texto-3">Tipo: baseado em tempo. Conta: ${esc(c.u.login)}.</p></div></div></li>
+    <li><h2 class="passo-titulo">Digite o código que aparece no app</h2>
+      <form class="formulario formulario--compacto duas-etapas-confirmar" method="post" action="/conta/duas-etapas">${campoCsrf(c)}<input type="hidden" name="acao" value="ligar">
+        ${campo('codigo-ligar', 'Código de 6 dígitos', '<input class="entrada entrada--mono entrada-codigo" name="codigo" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 ]{6,7}" maxlength="7" required spellcheck="false">')}
+        <div class="formulario-acoes"><button class="botao botao--primario" type="submit">${ic('cadeado')}Ligar verificação</button></div>
+      </form></li>
+  </ol>
+  <aside class="prosa pequeno"><h2 class="lado-titulo">Como funciona</h2><p>Depois de ligar, para entrar na Sonda você digita a senha e o código de 6 dígitos que o app mostra. O código muda a cada 30 segundos e funciona sem internet no celular.</p><p>Ao ligar, você recebe 8 códigos de recuperação, para o caso de perder o celular.</p></aside>
+</div>`;
+  return layout('Verificação em duas etapas', `${cabecalho('Verificação em duas etapas', { sub: `${esc(c.u.nome)} · ${esc(c.u.login)}`, acoes: forcada ? '' : `<a class="botao botao--secundario" href="/conta">${ic('cadeado')}Trocar senha</a>` })}
+${avisos(c)}${corpo}`, c);
+}
+
 export const telaInstalar = (c, arquivoToken) => acesso('Primeiro acesso', `${marcaAcesso}
 <div class="acesso-cartao acesso-cartao--largo">
   <h1 class="acesso-titulo">Primeiro acesso</h1>
@@ -457,7 +513,8 @@ ${avisos(c)}
     ${campos(false)}
     <div class="formulario-acoes"><button class="botao botao--primario" type="submit">Salvar nova senha</button><a class="botao botao--fantasma" href="/">Cancelar</a></div>
   </form>
-  <aside class="prosa pequeno"><h2 class="lado-titulo">Ao trocar</h2><p>Suas outras sessões abertas, em outros navegadores ou computadores, são encerradas na hora.</p></aside>
+  <aside class="prosa pequeno"><h2 class="lado-titulo">Ao trocar</h2><p>Suas outras sessões abertas, em outros navegadores ou computadores, são encerradas na hora.</p>
+    <h2 class="lado-titulo">Verificação em duas etapas</h2><p>${c.u.duasEtapas?.ativo ? 'Ligada: ao entrar, a Sonda pede também o código do app no celular.' : 'Desligada. Com ela, quem descobrir sua senha não entra sem o seu celular.'}</p><p><a class="botao botao--secundario botao--pequeno" href="/conta/duas-etapas">${ic('cadeado')}${c.u.duasEtapas?.ativo ? 'Gerenciar' : 'Ligar agora'}</a></p></aside>
 </div>`, c);
 }
 
@@ -1225,6 +1282,7 @@ export function telaUsuarios(c, lista, senhaNova) {
     [ativos.filter(u => u.papel === 'admin').length, 'administradores'],
     [ativos.filter(u => u.trocarSenha).length, 'aguardando 1º acesso'],
     [parados.length, `sem entrar há ${DIAS_PARADO}+ dias`, parados.length > 0],
+    [ativos.filter(u => !u.duasEtapas?.ativo).length, 'sem duas etapas', preferencias.exigirDuasEtapas ? false : ativos.some(u => u.papel === 'admin' && !u.duasEtapas?.ativo)],
   ];
   // Você no topo; depois administradores e analistas por nome.
   const ordenar = l => [...l].sort((a, b) => (b.id === c.u.id) - (a.id === c.u.id) || (a.papel === 'admin' ? 0 : 1) - (b.papel === 'admin' ? 0 : 1) || a.nome.localeCompare(b.nome, 'pt-BR'));
@@ -1243,6 +1301,7 @@ export function telaUsuarios(c, lista, senhaNova) {
 <div class="confirmar-caixa menu-acoes-caixa" role="menu">
   ${itemMenu(`/usuarios/${u.id}/papel`, `${ic('usuarios')}${u.papel === 'admin' ? 'Tornar analista' : 'Tornar administrador'}`)}
   ${itemMenu(`/usuarios/${u.id}/senha`, `${ic('cadeado')}Redefinir senha`)}
+  ${u.duasEtapas?.ativo ? itemMenu(`/usuarios/${u.id}/duasetapas`, `${ic('cadeado')}Desligar duas etapas (perdeu o celular)`) : ''}
   <hr>
   <p><strong>Desativar ${esc(u.nome)}?</strong> A pessoa sai na hora e não consegue mais entrar. O histórico continua na auditoria.</p>
   ${itemMenu(`/usuarios/${u.id}/ativo`, 'Desativar', 'botao botao--perigo-cheio botao--pequeno')}
@@ -1250,7 +1309,7 @@ export function telaUsuarios(c, lista, senhaNova) {
     return `<tr${eu ? ' class="linha-propria"' : u.ativo ? '' : ' class="linha-inativa"'}>
   <td class="celula-topo"><div class="celula-linha"><span class="avatar" aria-hidden="true">${esc(iniciais(u.nome))}</span><div class="celula-principal"><div class="celula-linha"><span class="nome sem-quebra">${esc(u.nome)}</span>${eu ? '<span class="selo selo--marca">você</span>' : ''}</div><span class="endereco">${esc(u.login)}</span></div></div></td>
   <td data-rotulo="Papel">${u.papel === 'admin' ? `<span class="papel papel--admin">${ic('cadeado', 'icone--14')}Administrador</span>` : '<span class="papel">Analista</span>'}</td>
-  <td data-rotulo="Situação"><div class="usuario-situacao">${situacao}<span class="minimo texto-3">${u.ultimoAcesso ? `entrou <time datetime="${esc(u.ultimoAcesso)}" title="${esc(dataCompleta(u.ultimoAcesso))}">${relativa(u.ultimoAcesso)}</time>` : 'nunca entrou'}</span></div></td>
+  <td data-rotulo="Situação"><div class="usuario-situacao">${situacao}${u.ativo && u.duasEtapas?.ativo ? `<span class="minimo texto-sucesso">${ic('cadeado', 'icone--14')}duas etapas</span>` : ''}<span class="minimo texto-3">${u.ultimoAcesso ? `entrou <time datetime="${esc(u.ultimoAcesso)}" title="${esc(dataCompleta(u.ultimoAcesso))}">${relativa(u.ultimoAcesso)}</time>` : 'nunca entrou'}</span></div></td>
   <td class="acoes-linha"><div class="acoes">${acoes}</div></td>
 </tr>`;
   };
@@ -1444,6 +1503,8 @@ export function telaConfiguracoes(c, resumo = {}) {
     campo('campo-empresa', 'Nome', `<input class="entrada" name="empresa" type="text" maxlength="60" autocomplete="organization" placeholder="Ex.: Minha Empresa Ltda" value="${esc(empresa)}">`, { opc: true, dica: 'Deixe em branco para não mostrar nome nenhum.' }))}
   ${bloco('t-fuso', 'Fuso horário', 'Vale para as horas das telas, dos relatórios, da auditoria e da agenda das varreduras.',
     `<div class="campo"><label class="campo-rotulo" for="campo-fuso">Fuso</label><span class="selecao"><select class="entrada" id="campo-fuso" name="fuso" aria-describedby="campo-fuso-dica">${opcoesFuso.map(([v, t]) => `<option value="${esc(v)}"${v === fusoAtual ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select>${ic('baixo')}</span><p class="campo-dica" id="campo-fuso-dica">Agora são ${agora} neste fuso.</p></div>`)}
+  ${bloco('t-duas-etapas', 'Verificação em duas etapas', 'Além da senha, pede o código de 6 dígitos de um app autenticador no celular. Quem descobrir a senha de alguém não entra sem o celular da pessoa.',
+    `<label class="caixa-selecao"><input type="checkbox" name="exigirDuasEtapas" value="1"${(f ? f.exigirDuasEtapas === '1' : preferencias.exigirDuasEtapas) ? ' checked' : ''}><span class="caixa-selecao-texto">Exigir de todos</span><span class="campo-dica">Quem ainda não ligou fica preso na tela de ligar até ligar. Para exigir, ligue primeiro na sua conta. ${c.u.duasEtapas?.ativo ? 'A sua já está ligada.' : '<a href="/conta/duas-etapas">Ligar na minha conta</a>.'}</span></label>`)}
   ${bloco('t-prazos', 'Prazo para corrigir', 'Contado da primeira varredura que encontrou a falha. Passou do prazo, ela aparece como atrasada no relatório e na visão geral. Falha em correção continua contando; falso positivo e risco aceito não têm prazo.',
     `<fieldset class="formulario-grupo"><legend class="visualmente-oculto">Prazo para corrigir, em dias</legend>
       <div class="prazos-linha">${SEV4.map(k => `<div class="campo"><label class="campo-rotulo" for="prazo-${CL[k]}">${gravidade(k)}</label><span class="entrada-sufixo"><input class="entrada num" id="prazo-${CL[k]}" name="prazo-${CL[k]}" type="number" inputmode="numeric" min="1" max="3650" required value="${esc(prazo(k))}"><span class="entrada-sufixo-texto" aria-hidden="true">dias</span></span></div>`).join('')}</div>

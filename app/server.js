@@ -92,11 +92,22 @@ function sessaoDe(req) {
   if (!u?.ativo) { sessoes.delete(t); return null; } // desativar o usuário derruba a sessão na hora
   return { ...s, token: t, u };
 }
-function abrirSessao(res, u, aviso) {
+function abrirSessao(res, u, aviso, outroCookie) {
   const token = randomBytes(32).toString('hex');
   sessoes.set(token, { usuarioId: u.id, csrf: randomBytes(16).toString('hex'), expira: Date.now() + 8 * 3600e3 });
-  ir(res, aviso ? '/?ok=' + aviso : '/', { 'set-cookie': `${COOKIE}=${token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=28800${HTTPS ? '; Secure' : ''}` });
+  const cookie = `${COOKIE}=${token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=28800${HTTPS ? '; Secure' : ''}`;
+  ir(res, aviso ? '/?ok=' + aviso : '/', { 'set-cookie': outroCookie ? [cookie, outroCookie] : cookie });
 }
+// Login completo (senha e, se ligada, o código): zera as tentativas e registra.
+async function entrou(res, u, ip, login, outroCookie, detalhe = '') {
+  tentativas.delete('u:' + login);
+  u.ultimoAcesso = new Date().toISOString(); await db.salvarUsuarios();
+  db.auditar(u.login, 'login', detalhe, ip);
+  return abrirSessao(res, u, null, outroCookie);
+}
+// Segunda etapa do login: quem acertou a senha e ainda precisa digitar o código.
+const etapas = new Map();
+const COOKIE_ETAPA = HTTPS ? '__Secure-sonda-etapa' : 'sonda-etapa';
 // Limite de tentativas por IP e por usuário: 8 erros em 15 minutos bloqueiam.
 function bloqueado(...chaves) {
   const agora = Date.now();
@@ -349,10 +360,35 @@ async function rotear(req, res) {
       errou(ip, 'u:' + login); db.auditar(login.slice(0, 40), 'login_falhou', !login ? 'usuário em branco' : !u ? 'usuário não existe' : !u.ativo ? 'conta desativada' : 'senha incorreta', ip);
       return responder(res, 401, P.telaLogin({ erro: 'Usuário ou senha incorretos.', login }));
     }
-    tentativas.delete('u:' + login);
-    u.ultimoAcesso = new Date().toISOString(); await db.salvarUsuarios();
-    db.auditar(u.login, 'login', '', ip);
-    return abrirSessao(res, u);
+    // Com duas etapas ligadas, a senha certa só leva à tela do código (vale 5 minutos).
+    if (u.duasEtapas?.ativo) {
+      const t = randomBytes(32).toString('hex');
+      for (const [k, x] of etapas) if (x.expira < Date.now()) etapas.delete(k);
+      etapas.set(t, { usuarioId: u.id, expira: Date.now() + 5 * 60e3, erros: 0 });
+      return responder(res, 200, P.telaCodigo({}), { 'set-cookie': `${COOKIE_ETAPA}=${t}; HttpOnly; SameSite=Strict; Path=/login; Max-Age=300${HTTPS ? '; Secure' : ''}` });
+    }
+    return entrou(res, u, ip, login);
+  }
+  if (caminho === '/login/codigo') {
+    if (req.method !== 'POST') return ir(res, '/login');
+    const t = new RegExp(`(?:^|;\\s*)${COOKIE_ETAPA}=([a-f0-9]{64})`).exec(req.headers.cookie || '')?.[1];
+    const e = t && etapas.get(t); const u = e && e.expira > Date.now() && db.usuarios.find(x => x.id === e.usuarioId);
+    if (!u?.ativo || !u.duasEtapas?.ativo) { if (t) etapas.delete(t); return responder(res, 401, P.telaLogin({ erro: 'O tempo para digitar o código acabou. Entre de novo.' })); }
+    const f = await lerForm(req);
+    if (bloqueado(ip, 'u:' + u.login)) { etapas.delete(t); return responder(res, 429, P.telaLogin({ erro: 'Muitas tentativas. Espere 15 minutos.', login: u.login })); }
+    const codigo = String(f.get('codigo') || '').trim().slice(0, 20);
+    const de = u.duasEtapas;
+    const passo = db.conferirCodigo(db.decifrar(de.segredo), codigo, de.ultimo || 0);
+    const resto = passo ? null : db.usarRecuperacao(de.recuperacao, codigo);
+    if (!passo && !resto) {
+      errou(ip, 'u:' + u.login); db.auditar(u.login, 'login_falhou', 'código de verificação incorreto', ip);
+      if (++e.erros >= 5) { etapas.delete(t); return responder(res, 401, P.telaLogin({ erro: 'Código errado muitas vezes. Entre de novo.', login: u.login })); }
+      return responder(res, 401, P.telaCodigo({ erro: 'Código incorreto. Confira no app e digite o que está aparecendo agora.' }));
+    }
+    etapas.delete(t);
+    if (passo) de.ultimo = passo;
+    else { de.recuperacao = resto; db.auditar(u.login, 'codigo_recuperacao_usado', `Sobraram ${resto.length}`, ip); }
+    return entrou(res, u, ip, u.login, `${COOKIE_ETAPA}=; Max-Age=0; Path=/login${HTTPS ? '; Secure' : ''}`, passo ? 'com verificação em duas etapas' : 'com código de recuperação');
   }
 
   const s = sessaoDe(req);
@@ -389,6 +425,52 @@ async function rotear(req, res) {
     return ir(res, '/?ok=senha');
   }
   if (s.u.trocarSenha) return ir(res, '/conta');
+  // Verificação em duas etapas da própria conta: ligar (QR + primeiro código), gerar novos códigos de recuperação, desligar.
+  if (caminho === '/conta/duas-etapas') {
+    const exigida = !!db.preferencias.exigirDuasEtapas;
+    const viva = sessoes.get(s.token);
+    const tela = (extra = {}, status = 200) => {
+      const de = s.u.duasEtapas;
+      if (!de?.ativo) viva.novoSegredo ||= db.novoSegredo();
+      const conta = s.u.login; const emissor = db.preferencias.empresa ? `Sonda (${db.preferencias.empresa})` : 'Sonda';
+      return responder(res, status, P.telaDuasEtapas({ ...c, ...extra }, { ativo: !!de?.ativo, desde: de?.desde, restantes: de?.recuperacao?.length ?? 0, exigida,
+        segredo: de?.ativo ? '' : viva.novoSegredo, qr: de?.ativo ? '' : db.qrSvg(db.enderecoApp({ segredo: viva.novoSegredo, conta, emissor }), 'QR code para o app autenticador') }));
+    };
+    if (!f) return tela();
+    const acao = f.get('acao');
+    const senhaOk = async () => db.confereSenha(f.get('senha') || '', s.u);
+    if (acao === 'ligar' && !s.u.duasEtapas?.ativo) {
+      const passo = db.conferirCodigo(viva.novoSegredo, f.get('codigo'));
+      if (!passo) return tela({ erro: 'O código não confere. Confira se o relógio do celular está certo e digite o código que aparece agora no app.' }, 400);
+      const r = db.novosCodigosRecuperacao();
+      s.u.duasEtapas = { ativo: true, segredo: db.cifrar(viva.novoSegredo), desde: new Date().toISOString(), ultimo: passo, recuperacao: r.hashes };
+      delete viva.novoSegredo;
+      await db.salvarUsuarios();
+      for (const [t, x] of sessoes) if (x.usuarioId === s.u.id && t !== s.token) sessoes.delete(t);
+      db.auditar(s.u.login, 'duas_etapas_ligada', '', ip);
+      return tela({ codigos: r.codigos, aviso: 'Verificação em duas etapas ligada.' });
+    }
+    if (acao === 'codigos' && s.u.duasEtapas?.ativo) {
+      if (!await senhaOk()) return tela({ erro: 'Senha incorreta.' }, 400);
+      const r = db.novosCodigosRecuperacao();
+      s.u.duasEtapas.recuperacao = r.hashes; await db.salvarUsuarios();
+      db.auditar(s.u.login, 'codigos_recuperacao_gerados', '', ip);
+      return tela({ codigos: r.codigos, aviso: 'Códigos novos gerados. Os antigos não valem mais.' });
+    }
+    if (acao === 'desligar' && s.u.duasEtapas?.ativo) {
+      if (exigida) return tela({ erro: 'O administrador exige a verificação em duas etapas para todos. Para trocar de celular, peça para ele desligar a sua e ligue de novo.' }, 400);
+      if (!await senhaOk()) return tela({ erro: 'Senha incorreta.' }, 400);
+      const de = s.u.duasEtapas;
+      const passo = db.conferirCodigo(db.decifrar(de.segredo), f.get('codigo'), de.ultimo || 0);
+      if (!passo && !db.usarRecuperacao(de.recuperacao, f.get('codigo'))) return tela({ erro: 'Código incorreto.' }, 400);
+      delete s.u.duasEtapas; await db.salvarUsuarios();
+      db.auditar(s.u.login, 'duas_etapas_desligada', '', ip);
+      return tela({ aviso: 'Verificação em duas etapas desligada.' });
+    }
+    return ir(res, '/conta/duas-etapas');
+  }
+  // Exigida pelo administrador: quem ainda não ligou só usa a Sonda depois de ligar.
+  if (db.preferencias.exigirDuasEtapas && !s.u.duasEtapas?.ativo) return ir(res, '/conta/duas-etapas');
 
   // --- Varreduras (qualquer usuário logado) ---
   if (caminho === '/' && !f) return responder(res, 200, P.telaVisaoGeral(c, { sistemas: db.sistemas, lista: lista(), nomes: nomes() }));
@@ -652,7 +734,7 @@ async function rotear(req, res) {
     await db.salvarUsuarios(); db.auditar(s.u.login, 'usuario_criado', `${login} (${papel})`, ip);
     return responder(res, 200, P.telaUsuarios(c, db.usuarios, { login, senha }));
   }
-  const mu = /^\/usuarios\/([0-9a-f-]{36})\/(papel|senha|ativo)$/.exec(caminho);
+  const mu = /^\/usuarios\/([0-9a-f-]{36})\/(papel|senha|ativo|duasetapas)$/.exec(caminho);
   if (mu && f) {
     const alvo = db.usuarios.find(u => u.id === mu[1]);
     if (!alvo || alvo.id === s.u.id) return ir(res, '/usuarios');
@@ -663,6 +745,12 @@ async function rotear(req, res) {
       for (const [t, x] of sessoes) if (x.usuarioId === alvo.id) sessoes.delete(t);
       await db.salvarUsuarios(); db.auditar(s.u.login, 'senha_redefinida', alvo.login, ip);
       return responder(res, 200, P.telaUsuarios(c, db.usuarios, { login: alvo.login, senha }));
+    }
+    if (mu[2] === 'duasetapas') {
+      delete alvo.duasEtapas;
+      for (const [t, x] of sessoes) if (x.usuarioId === alvo.id) sessoes.delete(t);
+      await db.salvarUsuarios(); db.auditar(s.u.login, 'duas_etapas_redefinida', alvo.login, ip);
+      return ir(res, '/usuarios?ok=alterado');
     }
     if (mu[2] === 'papel') {
       if (alvo.papel === 'admin' && !outrosAdmins) return responder(res, 400, P.telaUsuarios({ ...c, erro: 'Precisa sobrar pelo menos um administrador ativo.' }, db.usuarios));
@@ -849,7 +937,7 @@ async function rotear(req, res) {
       db.auditar(s.u.login, 'config_alterada', `Prazos (dias) de volta aos sugeridos: ${Object.entries(db.preferencias.prazos).map(([k, d]) => `${k} ${d}`).join(', ')}`, ip);
       return tela({ aviso: 'Prazos de volta aos sugeridos.' });
     }
-    const form = Object.fromEntries(['empresa', 'fuso', 'prazo-critica', 'prazo-alta', 'prazo-media', 'prazo-baixa'].map(k => [k, String(f.get(k) ?? '').slice(0, 100)]));
+    const form = Object.fromEntries(['empresa', 'fuso', 'exigirDuasEtapas', 'prazo-critica', 'prazo-alta', 'prazo-media', 'prazo-baixa'].map(k => [k, String(f.get(k) ?? '').slice(0, 100)]));
     const antes = db.preferencias.empresa;
     const prazosAntes = JSON.stringify(db.preferencias.prazos);
     const prazos = {};
@@ -857,11 +945,17 @@ async function rotear(req, res) {
       prazos[k] = Number(f.get('prazo-' + nomeCampo));
       if (!Number.isInteger(prazos[k]) || prazos[k] < 1 || prazos[k] > 3650) return tela({ erro: 'Cada prazo precisa ser um número inteiro de dias, entre 1 e 3650.', form }, 400);
     }
+    const exigir = f.get('exigirDuasEtapas') === '1';
+    if (exigir && !db.preferencias.exigirDuasEtapas && !s.u.duasEtapas?.ativo) return tela({ erro: 'Ligue a verificação em duas etapas na sua conta antes de exigir dos outros.', form }, 400);
     const fuso = f.get('fuso') || '';
     if (fuso && !Object.hasOwn(db.FUSOS, fuso) && fuso !== db.FUSO_SERVIDOR) return tela({ erro: 'Escolha um fuso horário da lista.', form }, 400);
     if (fuso !== (db.preferencias.fuso || '')) {
       if (fuso) db.preferencias.fuso = fuso; else delete db.preferencias.fuso;
       db.aplicarFuso(); db.auditar(s.u.login, 'config_alterada', `Fuso horário: ${db.fusoAtual()}`, ip);
+    }
+    if (exigir !== !!db.preferencias.exigirDuasEtapas) {
+      db.preferencias.exigirDuasEtapas = exigir;
+      db.auditar(s.u.login, 'config_alterada', `Verificação em duas etapas ${exigir ? 'exigida de todos' : 'opcional'}`, ip);
     }
     Object.assign(db.preferencias.prazos, prazos);
     db.preferencias.empresa = nomeEmpresa(f.get('empresa')); await db.salvarPreferencias();

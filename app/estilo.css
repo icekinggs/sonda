@@ -1748,6 +1748,30 @@ a.linha-item:hover { text-decoration: none; background: var(--fundo-sutil); marg
   border-radius: var(--r-3);
   background: var(--sucesso-fundo);
 }
+/* Verificação em duas etapas */
+.entrada-codigo { font-size: var(--t-18, 18px); letter-spacing: .2em; max-width: 14ch; }
+.codigos-recuperacao { display: grid; gap: var(--e-3); padding: var(--e-4) var(--e-5); margin-bottom: var(--e-8); border: 1px solid var(--sucesso-borda); border-radius: var(--r-3); background: var(--sucesso-fundo); }
+.codigos-recuperacao .secao-titulo { display: flex; align-items: center; gap: 10px; color: var(--sucesso-texto); }
+.codigos-recuperacao p { margin: 0; }
+.codigos-lista { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(12ch, 1fr)); gap: var(--e-2); }
+.codigos-lista code { display: block; font-family: var(--fonte-mono); font-size: var(--t-14, 14px); padding: 6px var(--e-3); background: var(--fundo); border: 1px solid var(--borda); border-radius: var(--r-1); user-select: all; text-align: center; }
+.duas-etapas-estado { display: flex; gap: var(--e-3); align-items: flex-start; padding: var(--e-4); border: 1px solid var(--sucesso-borda); background: var(--sucesso-fundo); border-radius: var(--r-3); margin-bottom: var(--e-5); }
+.duas-etapas-estado > .icone { color: var(--sucesso-texto); flex: none; margin-top: 2px; }
+.duas-etapas-info { margin: 0 0 var(--e-6); display: grid; gap: var(--e-2); font-size: var(--t-13); }
+.duas-etapas-info div { display: flex; gap: var(--e-3); }
+.duas-etapas-info dt { color: var(--texto-2); }
+.duas-etapas-info dd { margin: 0; }
+.duas-etapas-passos { margin: 0; padding: 0; list-style: none; counter-reset: passo; display: grid; gap: var(--e-6); }
+.duas-etapas-passos > li { counter-increment: passo; display: grid; grid-template-columns: 28px 1fr; column-gap: var(--e-3); row-gap: var(--e-2); }
+.duas-etapas-passos > li::before { content: counter(passo); grid-row: span 3; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font-size: var(--t-13); font-weight: var(--peso-forte); color: var(--marca-texto); border: 1px solid var(--borda-forte, var(--borda)); }
+.duas-etapas-passos > li > * { grid-column: 2; margin: 0; }
+.passo-titulo { font-size: var(--t-15, 15px); font-weight: var(--peso-forte); margin: 3px 0 0; }
+.duas-etapas-qr { display: flex; gap: var(--e-5); align-items: flex-start; flex-wrap: wrap; }
+.duas-etapas-qr > div { flex: 1 1 220px; display: grid; gap: var(--e-2); }
+.duas-etapas-qr p { margin: 0; }
+.qr { width: 196px; height: 196px; flex: none; border-radius: var(--r-2); border: 1px solid var(--borda); }
+.chave-segredo { font-family: var(--fonte-mono); font-size: var(--t-14, 14px); word-spacing: .3em; padding: var(--e-2) var(--e-3); background: var(--fundo-sutil); border: 1px solid var(--borda); border-radius: var(--r-1); user-select: all; overflow-wrap: anywhere; }
+.duas-etapas-confirmar { max-width: 320px; }
 .senha-provisoria-topo { display: flex; align-items: center; gap: 10px; color: var(--sucesso-texto); font-weight: var(--peso-forte); }
 .senha-valor-linha { display: flex; align-items: center; gap: var(--e-3); flex-wrap: wrap; }
 .senha-valor {
