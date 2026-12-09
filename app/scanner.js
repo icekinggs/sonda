@@ -40,6 +40,8 @@ export const CATALOGO = {
   listagem_diretorio: c('média', 'Listagem de diretório ativada', 'Qualquer um vê todos os arquivos da pasta, inclusive os que não têm link.', 'Desativar autoindex / Options -Indexes no servidor web.'),
   conteudo_misto: c('média', 'Script carregado por HTTP numa página HTTPS', 'Quem estiver na rede pode trocar o script e controlar a página.', 'Carregar todo recurso por HTTPS.'),
   cors_null: c('média', 'CORS aceita a origem "null"', 'Iframes com sandbox e arquivos locais enviam origem null, então um atacante consegue ler respostas.', 'Nunca liberar a origem null.'),
+  email_sem_spf: c('média', 'Domínio sem proteção contra e-mail falso (SPF)', 'O domínio não diz quais servidores podem mandar e-mail em nome dele. Qualquer pessoa consegue mandar uma mensagem que parece vir da empresa: é a base do golpe de phishing.', 'Publicar no DNS um registro TXT "v=spf1 include:<seu provedor> -all" com os servidores de e-mail da empresa. Domínio que não manda e-mail: "v=spf1 -all".'),
+  email_sem_dmarc: c('média', 'Domínio sem política DMARC', 'Sem DMARC (ou com p=none), Gmail, Outlook e outros entregam e-mail falso em nome do domínio em vez de recusar, e a empresa nem fica sabendo.', 'Publicar o TXT _dmarc.<domínio> com "v=DMARC1; p=quarantine; rua=mailto:<e-mail para relatórios>" e, depois de conferir os relatórios, passar para p=reject.'),
   tls_expirando: c('baixa', 'Certificado HTTPS perto de vencer', 'Quando o certificado vence, o navegador bloqueia o site com um alerta de segurança e os usuários ficam sem acesso. Sistemas que conversam com ele (APIs, aplicativos) param de funcionar.', 'Renovar o certificado agora e automatizar a renovação (o Let\'s Encrypt renova sozinho a cada 60 dias).'),
   tls_cifra_fraca: c('média', 'Aceita cifra fraca no HTTPS', 'O servidor ainda aceita cifras quebradas (3DES, RC4, NULL ou EXPORT). Um atacante na rede pode forçar o uso delas e decifrar parte do tráfego.', 'Desativar essas cifras na configuração do servidor e deixar só as modernas (AES-GCM e ChaCha20 com ECDHE). O gerador da Mozilla (ssl-config.mozilla.org) dá a configuração pronta.'),
   tls_sem_pfs: c('baixa', 'HTTPS sem sigilo de encaminhamento', 'O servidor aceita troca de chave RSA, sem ECDHE. Quem gravar o tráfego hoje e conseguir a chave do certificado amanhã consegue decifrar tudo o que foi gravado.', 'Priorizar e, se possível, exigir cifras com ECDHE. O gerador da Mozilla (ssl-config.mozilla.org) dá a configuração pronta.'),
@@ -114,6 +116,7 @@ export const NORMAS = {
   path_traversal: n('A01', ['6.2.4'], true), cors_aberto: n('A01', ['6.2.4'], true), cors_null: n('A01', ['6.2.4'], true),
   open_redirect: n('A01', ['6.2.4']), sem_csrf: n('A01', ['6.2.4']), ssrf: n('A10', ['6.2.4'], true),
   sem_autenticacao: n('A01', ['7.2', '6.2.4'], true), acesso_indevido: n('A01', ['7.2', '6.2.4'], true), api_sem_autenticacao: n('A01', ['7.2', '6.2.4'], true),
+  email_sem_spf: n('A05', []), email_sem_dmarc: n('A05', []),
   tls_invalido: n('A02', ['4.2.1'], true), tls_antigo: n('A02', ['4.2.1'], true), tls_expirando: n('A02', ['4.2.1']),
   tls_cifra_fraca: n('A02', ['4.2.1'], true), tls_sem_pfs: n('A02', ['4.2.1']), tls_chave_fraca: n('A02', ['4.2.1'], true),
   sem_https: n('A02', ['4.2.1', '8.3.2'], true), senha_sem_https: n('A02', ['4.2.1', '8.3.2'], true), conteudo_misto: n('A02', ['4.2.1', '6.4.3'], true),
@@ -141,7 +144,7 @@ export const CWE = {
   sqli: 89, sqli_cego: 89, sqli_cego_bool: 89, cmd_injection: 78, ssti: 1336, xss_refletido: 79, crlf_injection: 93, host_header: 644,
   path_traversal: 22, cors_aberto: 942, cors_null: 942, open_redirect: 601, sem_csrf: 352, ssrf: 918, enumeracao_login: 204, recuperacao_revela: 640,
   sem_autenticacao: 306, api_sem_autenticacao: 306, acesso_indevido: 285,
-  tls_invalido: 295, tls_antigo: 327, tls_expirando: 298, tls_cifra_fraca: 327, tls_sem_pfs: 327, tls_chave_fraca: 326, sem_https: 319, senha_sem_https: 319, conteudo_misto: 311, jwt_fraco: 347,
+  email_sem_spf: 290, email_sem_dmarc: 290, tls_invalido: 295, tls_antigo: 327, tls_expirando: 298, tls_cifra_fraca: 327, tls_sem_pfs: 327, tls_chave_fraca: 326, sem_https: 319, senha_sem_https: 319, conteudo_misto: 311, jwt_fraco: 347,
   segredo_exposto: 798, segredo_js: 798, arquivo_sensivel: 538, painel_diagnostico: 215, listagem_diretorio: 548, cache_logado: 525,
   cookie_sem_secure: 614, cookie_sem_httponly: 1004, cookie_sem_samesite: 1275,
   sem_hsts: 523, sem_csp: 693, sem_clickjacking: 1021, sem_nosniff: 693, sem_referrer: 200, versao_exposta: 200, erro_detalhado: 209,
@@ -828,6 +831,50 @@ export async function descobrirNomes(dominio, { sinal } = {}) {
   return todos;
 }
 
+// ---------- E-mail do domínio (SPF e DMARC) ----------
+// Domínio "da empresa" a partir do nome do site: portal.empresa.com.br → empresa.com.br. Sem lista pública de sufixos:
+// sufixo de 2 partes (com.br, co.uk, gov.br...) quando o penúltimo rótulo é curto e o último tem 2 letras.
+const SEGUNDO_NIVEL = /^(com|net|org|gov|edu|mil|co|ac|or|ne|go|nom|art|eng|adv|med|ind|inf|sp|rj|mg|ltd|plc)$/;
+export function dominioDeEmail(host) {
+  host = String(host || '').toLowerCase().replace(/\.$/, '');
+  if (!host.includes('.') || net.isIP(host.replace(/^\[|\]$/g, '')) || /\.(local|localhost|internal|intranet|lan|home|corp|test|example|invalid)$/.test(host)) return '';
+  const p = host.split('.');
+  const n = p.length >= 3 && p.at(-1).length === 2 && SEGUNDO_NIVEL.test(p.at(-2)) ? 3 : 2;
+  return p.length >= n ? p.slice(-n).join('.') : '';
+}
+// Avalia os registros (TXT do domínio, TXT de _dmarc, MX). Devolve [{ id, evidencia, sev? }].
+// Domínio sem MX (não recebe e-mail) ainda pode ser usado para golpe, mas o risco é menor: baixa.
+export function avaliarEmail(dominio, { txt = [], dmarc = [], mx = [] }) {
+  const achados = []; const semMx = !mx.length; const sev = semMx ? 'baixa' : undefined;
+  const spfs = txt.map(t => [].concat(t).join('')).filter(t => /^v=spf1(\s|$)/i.test(t.trim()));
+  const ev = t => `${dominio}: ${t}${semMx ? ' (o domínio não recebe e-mail, mas pode ser usado como remetente falso)' : ''}`;
+  if (!spfs.length) achados.push({ id: 'email_sem_spf', evidencia: ev('nenhum registro SPF'), sev });
+  else if (spfs.length > 1) achados.push({ id: 'email_sem_spf', evidencia: ev(`${spfs.length} registros SPF: os provedores tratam como inválido`), sev });
+  else {
+    const todos = /(^|\s)([+?~-]?)all(\s|$)/i.exec(spfs[0]); const q = todos ? todos[2] || '+' : '';
+    if (q === '+') achados.push({ id: 'email_sem_spf', evidencia: ev(`SPF "${spfs[0].slice(0, 120)}" termina em +all: autoriza qualquer servidor`), sev: 'alta' });
+    else if (q === '?' || (!todos && !/redirect=/i.test(spfs[0]))) achados.push({ id: 'email_sem_spf', evidencia: ev(`SPF "${spfs[0].slice(0, 120)}" não recusa ninguém (falta -all ou ~all)`), sev });
+  }
+  const d = dmarc.map(t => [].concat(t).join('')).filter(t => /^v=DMARC1/i.test(t.trim()));
+  if (!d.length) achados.push({ id: 'email_sem_dmarc', evidencia: ev(`nenhum registro em _dmarc.${dominio}`), sev });
+  else {
+    const p = /(?:^|;)\s*p\s*=\s*(\w+)/i.exec(d[0])?.[1]?.toLowerCase();
+    if (!p || p === 'none') achados.push({ id: 'email_sem_dmarc', evidencia: ev(`DMARC "${d[0].slice(0, 120)}" só monitora (p=none): e-mail falso continua sendo entregue`), sev: 'baixa' });
+  }
+  return achados;
+}
+// Consulta o DNS (resolvedor injetável no teste). Domínio que não existe ou DNS fora: não conclui nada.
+export async function conferirEmail(host, dns = null) {
+  const dominio = dominioDeEmail(host); if (!dominio) return [];
+  dns ||= await import('node:dns/promises');
+  const pedir = async f => { try { return await Promise.race([f(), new Promise((_, n) => setTimeout(() => n(new Error('tempo')), 5000))]); } catch (e) { if (/ENODATA|ENOTFOUND/.test(e.code)) return []; throw e; } };
+  try {
+    const [txt, dmarc, mx] = await Promise.all([pedir(() => dns.resolveTxt(dominio)), pedir(() => dns.resolveTxt('_dmarc.' + dominio)), pedir(() => dns.resolveMx(dominio))]);
+    if (!txt.length && !mx.length && !(await pedir(() => dns.resolveNs(dominio))).length) return []; // domínio que não existe no DNS público
+    return avaliarEmail(dominio, { txt, dmarc, mx });
+  } catch { return []; }
+}
+
 // Código de 6 dígitos do app autenticador (TOTP, RFC 6238) a partir do segredo em base32.
 function codigoTotp(segredo, agora = Date.now()) {
   const b32 = String(segredo).toUpperCase().replace(/[^A-Z2-7]/g, ''); let bits = ''; const bytes = [];
@@ -847,7 +894,7 @@ export const PERFIS = {
   completa: { nome: 'Completa', descricao: 'Até 300 páginas, com formulários POST e Nuclei. Demora mais e pode gravar dados de teste: prefira homologação.', max: 300, post: true },
   configuracao: { nome: 'Só configuração', descricao: 'HTTPS, cabeçalhos, cookies, arquivos expostos e bibliotecas. Não testa parâmetros nem formulários.', parametros: false, nuclei: false, post: false, forca: false },
 };
-export async function varrer({ perfil = 'padrao', alvo, base = alvo, login = null, cabecalhos = {}, maxPaginas = 80, testarPost = false, testarForca = false, inseguro = false, soLogin = false, reteste = null, login2 = null, openapi = null, navegador = 'auto', sinal, aoProgredir = () => {} }) {
+export async function varrer({ perfil = 'padrao', alvo, base = alvo, login = null, cabecalhos = {}, maxPaginas = 80, testarPost = false, testarForca = false, inseguro = false, soLogin = false, reteste = null, login2 = null, openapi = null, navegador = 'auto', dns = null, sinal, aoProgredir = () => {} }) {
   const inicio = new URL(alvo); const origem = inicio.origin; const https = inicio.protocol === 'https:';
   const caminhoBase = new URL(base).pathname;
   const prefixo = caminhoBase.endsWith('/') ? caminhoBase : caminhoBase + '/';
@@ -1036,6 +1083,12 @@ export async function varrer({ perfil = 'padrao', alvo, base = alvo, login = nul
     // Sem sigilo de encaminhamento: só troca de chave RSA (quem roubar a chave do certificado decifra o tráfego gravado).
     const semPfs = await conectarTls(host, port, { maxVersion: 'TLSv1.2', ciphers: 'AES128-GCM-SHA256:AES256-GCM-SHA384:AES128-SHA:AES256-SHA:AES128-SHA256:AES256-SHA256' });
     if (semPfs) add('tls_sem_pfs', origem, `Aceitou ${semPfs.cifra || 'troca de chave RSA'}`);
+  }
+
+  // E-mail do domínio: SPF e DMARC (só consulta DNS; nada vai para o sistema)
+  if (quer('email_sem_spf', 'email_sem_dmarc')) {
+    fase('Conferindo o e-mail do domínio');
+    for (const a of await conferirEmail(inicio.hostname, dns)) if (quer(a.id)) add(a.id, origem, a.evidencia, a.sev ? { ...CATALOGO[a.id], sev: a.sev } : undefined);
   }
 
   // 2. Rastreamento

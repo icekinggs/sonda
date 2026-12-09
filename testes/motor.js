@@ -1,6 +1,6 @@
 // Confere se a varredura acha cada falha do site vulnerável de mentira.
 import assert from 'node:assert/strict';
-import { varrer, acharNavegador, componentesEm, normasDe, referenciasDe } from '../app/scanner.js';
+import { varrer, acharNavegador, componentesEm, normasDe, referenciasDe, dominioDeEmail, avaliarEmail, conferirEmail } from '../app/scanner.js';
 import { criarSite, SEGREDO_2FA } from './site-vulneravel.js';
 
 const site = await criarSite();
@@ -209,4 +209,24 @@ assert.ok(!r6.achados.some(a => a.id === 'enumeracao_login'), 'login que diz sem
   const vence = dias => ({ valid_to: new Date(Date.now() + dias * 864e5 + 3600e3).toUTCString(), issuer: { O: 'Teste' } });
   assert.deepEqual([40, 30, 15, 7, 0].map(d => prazoCertificado(vence(d)).sev), [null, 'baixa', 'média', 'alta', 'alta'], 'gravidade do prazo: 30 baixa, 15 média, 7 alta');
   console.log('ok: HTTPS (cifras, chave, sigilo de encaminhamento e prazo do certificado)');
+}
+
+// --- E-mail do domínio: SPF e DMARC ---
+{
+  assert.deepEqual(['portal.empresa.com.br', 'app.exemplo.com', 'a.b.empresa.co.uk', 'exemplo.com.br', '127.0.0.1', 'intranet', 'app.empresa.local', 'sub.gov.br'].map(dominioDeEmail),
+    ['empresa.com.br', 'exemplo.com', 'empresa.co.uk', 'exemplo.com.br', '', '', '', 'sub.gov.br'], 'domínio do e-mail a partir do nome do site');
+  const ids = r => r.map(a => `${a.id}:${a.sev || 'média'}`).sort();
+  const mx = [{ exchange: 'mx.exemplo.com.br', priority: 10 }];
+  assert.deepEqual(ids(avaliarEmail('exemplo.com.br', { txt: [['v=spf1 include:_spf.exemplo.net -all']], dmarc: [['v=DMARC1; p=reject']], mx })), [], 'SPF com -all e DMARC reject: nada');
+  assert.deepEqual(ids(avaliarEmail('exemplo.com.br', { txt: [['outro texto']], dmarc: [], mx })), ['email_sem_dmarc:média', 'email_sem_spf:média'], 'sem SPF e sem DMARC');
+  assert.deepEqual(ids(avaliarEmail('exemplo.com.br', { txt: [['v=spf1 +all']], dmarc: [['v=DMARC1; p=none; rua=mailto:x@exemplo.com.br']], mx })), ['email_sem_dmarc:baixa', 'email_sem_spf:alta'], '+all é alta; p=none é baixa');
+  assert.deepEqual(ids(avaliarEmail('exemplo.com.br', { txt: [['v=spf1 ', 'include:a ?all']], dmarc: [['v=DMARC1;p=quarantine']], mx })), ['email_sem_spf:média'], '?all não recusa ninguém (TXT em pedaços é juntado)');
+  assert.deepEqual(ids(avaliarEmail('exemplo.com.br', { txt: [['v=spf1 -all'], ['v=spf1 include:b ~all']], dmarc: [['v=DMARC1; p=reject']], mx })), ['email_sem_spf:média'], 'dois registros SPF é inválido');
+  assert.deepEqual(ids(avaliarEmail('exemplo.com.br', { txt: [], dmarc: [], mx: [] })), ['email_sem_dmarc:baixa', 'email_sem_spf:baixa'], 'domínio sem MX: baixa');
+  const erro = c => Object.assign(new Error(c), { code: c });
+  const dnsFalso = tabela => ({ resolveTxt: async n => { if (tabela[n]) return tabela[n]; throw erro('ENODATA'); }, resolveMx: async () => tabela.mx || [], resolveNs: async () => tabela.ns || [] });
+  assert.deepEqual(ids(await conferirEmail('portal.exemplo.com.br', dnsFalso({ 'exemplo.com.br': [['v=spf1 mx ~all']], mx }))), ['email_sem_dmarc:média'], 'consulta o domínio da empresa e o _dmarc');
+  assert.deepEqual(await conferirEmail('portal.naoexiste.com.br', dnsFalso({})), [], 'domínio fora do DNS público: não acusa');
+  assert.deepEqual(await conferirEmail('portal.exemplo.com.br', { resolveTxt: async () => { throw erro('ETIMEOUT'); }, resolveMx: async () => [], resolveNs: async () => [] }), [], 'DNS fora do ar: não acusa');
+  console.log('ok: e-mail do domínio (SPF e DMARC)');
 }
