@@ -251,7 +251,7 @@ const abrindoChamado = new Set();
 const loginDe2 = s => s.login && s.login2 && { usuario: s.login2.usuario, senha: db.decifrar(s.login2.senha) };
 
 // ---------- Avisos ----------
-const NOME_CANAL = { email: 'E-mail', teams: 'Teams', telegram: 'Telegram' };
+const NOME_CANAL = { email: 'E-mail', teams: 'Teams', telegram: 'Telegram', slack: 'Slack', webhook: 'Webhook' };
 const dataHora = iso => new Date(iso).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).replace(',', '');
 // Manda a mensagem pelos canais ligados (ou só pelo canal "so", no teste). Guarda o resultado de cada canal.
 async function avisar(msg, so = null) {
@@ -261,6 +261,8 @@ async function avisar(msg, so = null) {
     email: () => A.enviarEmail({ ...av.email, senha: av.email.senha ? db.decifrar(av.email.senha) : '' }, msg),
     teams: () => A.enviarTeams(db.decifrar(av.teams.url), msg),
     telegram: () => A.enviarTelegram({ token: db.decifrar(av.telegram.token), chat: av.telegram.chat }, msg),
+    slack: () => A.enviarSlack(db.decifrar(av.slack.url), msg),
+    webhook: () => A.enviarWebhook({ url: db.decifrar(av.webhook.url), segredo: av.webhook.segredo ? db.decifrar(av.webhook.segredo) : '' }, msg),
   };
   av.estado ||= {};
   for (const canal of Object.keys(envios)) {
@@ -1270,7 +1272,7 @@ async function rotear(req, res) {
     const tela = (extra = {}, status = 200) => responder(res, status, P.telaAvisos({ ...c, ...extra }, { av: db.preferencias.avisos || {}, sugestao, responsaveis: db.sistemas.filter(x => x.responsavel).length }));
     if (!f) return tela(A ? {} : { erro: 'Falta um arquivo desta versão (avisos.js). A Sonda está buscando no GitHub e reinicia sozinha; recarregue em um minuto.' });
     if (!A) return tela({ erro: 'Falta um arquivo desta versão (avisos.js). Recarregue em um minuto.' }, 409);
-    const CAMPOS = ['minimo', 'manuais', 'atrasadas', 'executivo', 'certificados', 'endereco', 'emailAtivo', 'smtpServidor', 'smtpPorta', 'smtpSeguranca', 'smtpUsuario', 'smtpDe', 'smtpPara', 'smtpInseguro', 'teamsAtivo', 'telegramAtivo', 'telegramChat'];
+    const CAMPOS = ['minimo', 'manuais', 'atrasadas', 'executivo', 'certificados', 'endereco', 'emailAtivo', 'smtpServidor', 'smtpPorta', 'smtpSeguranca', 'smtpUsuario', 'smtpDe', 'smtpPara', 'smtpInseguro', 'teamsAtivo', 'telegramAtivo', 'telegramChat', 'slackAtivo', 'webhookAtivo'];
     const form = Object.fromEntries(CAMPOS.map(k => [k, umaLinha(f.get(k), 1000)]));
     const erro = m => tela({ erro: m, form }, 400);
     const testar = Object.hasOwn(NOME_CANAL, f.get('testar') || '') ? f.get('testar') : null;
@@ -1317,9 +1319,20 @@ async function rotear(req, res) {
       if (!telegram.token) return erro('Informe o token do bot do Telegram.');
       if (!A.chatTelegramValido(telegram.chat)) return erro('Chat do Telegram inválido. Use o número (grupo começa com -) ou @nome_do_canal.');
     }
-    db.preferencias.avisos = { ...ant, minimo, manuais: form.manuais === '1', atrasadas: form.atrasadas === '1', executivo: form.executivo === '1', certificados: form.certificados === '1', endereco, email, teams, telegram, desde: ant.desde || new Date().toISOString(), estado: ant.estado || {} };
+    // Slack
+    const urlSlack = (f.get('slackUrl') || '').trim();
+    if (urlSlack && !A.urlSlackValida(urlSlack)) return erro('Endereço do webhook do Slack inválido. Ele começa com https://hooks.slack.com/services/.');
+    const slack = { ativo: form.slackAtivo === '1', url: urlSlack ? db.cifrar(urlSlack) : ant.slack?.url };
+    if ((slack.ativo || testar === 'slack') && !slack.url) return erro('Cole o endereço do webhook do Slack.');
+    // Webhook genérico
+    const urlHook = (f.get('webhookUrl') || '').trim(); const segredoHook = f.get('webhookSegredo') || '';
+    if (urlHook && !A.urlWebhookValida(urlHook)) return erro('Endereço do webhook inválido. Use http:// ou https://, sem usuário e senha no endereço.');
+    if (segredoHook.length > 200) return erro('Segredo do webhook grande demais.');
+    const webhook = { ativo: form.webhookAtivo === '1', url: urlHook ? db.cifrar(urlHook) : ant.webhook?.url, segredo: f.get('webhookSemSegredo') === '1' ? undefined : segredoHook ? db.cifrar(segredoHook) : ant.webhook?.segredo };
+    if ((webhook.ativo || testar === 'webhook') && !webhook.url) return erro('Informe o endereço do webhook.');
+    db.preferencias.avisos = { ...ant, minimo, manuais: form.manuais === '1', atrasadas: form.atrasadas === '1', executivo: form.executivo === '1', certificados: form.certificados === '1', endereco, email, teams, telegram, slack, webhook, desde: ant.desde || new Date().toISOString(), estado: ant.estado || {} };
     await db.salvarPreferencias();
-    const ligados = Object.keys(NOME_CANAL).filter(k => db.preferencias.avisos[k].ativo).map(k => NOME_CANAL[k]);
+    const ligados = Object.keys(NOME_CANAL).filter(k => db.preferencias.avisos[k]?.ativo).map(k => NOME_CANAL[k]);
     db.auditar(s.u.login, 'avisos_configurados', `Canais: ${ligados.join(', ') || 'nenhum'}; falhas novas a partir de ${minimo}`, ip);
     if (testar) {
       await avisar({ titulo: 'Sonda: aviso de teste', linhas: ['Se esta mensagem chegou, os avisos da Sonda estão funcionando por aqui.', `Enviado por ${s.u.nome}.`], link: endereco ? `${endereco}/avisos` : '' }, testar);

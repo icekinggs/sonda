@@ -2820,7 +2820,7 @@ html.tema-escuro .novidades-fundo { background: rgba(0, 0, 0, 0.6); }
 .estado-aviso { display: flex; align-items: center; gap: var(--e-1); margin: 0; }
 
 /* Avisos: cartões com a situação de cada canal e canais que se abrem ao ligar */
-.canais-resumo { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--e-3); margin-bottom: var(--e-5); }
+.canais-resumo { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: var(--e-3); margin-bottom: var(--e-5); }
 .canal-cartao {
   display: grid;
   gap: 6px;

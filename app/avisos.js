@@ -1,8 +1,8 @@
-// Avisos da Sonda: e-mail (SMTP), Microsoft Teams e Telegram. Node puro, sem dependências.
+// Avisos da Sonda: e-mail (SMTP), Microsoft Teams, Telegram, Slack e webhook genérico. Node puro, sem dependências.
 // Uma mensagem é { titulo, linhas: [texto], link }. Cada função lança um erro com explicação em português.
 import net from 'node:net';
 import tls from 'node:tls';
-import { randomBytes } from 'node:crypto';
+import { randomBytes, createHmac } from 'node:crypto';
 
 // Endereço de e-mail simples: sem espaços, quebras de linha nem caracteres que mudam o cabeçalho.
 export const emailValido = e => /^[^\s@<>()",;:\\[\]]{1,64}@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$/.test(e) && e.length <= 254;
@@ -14,6 +14,18 @@ export function urlTeamsValida(texto) {
   let u; try { u = new URL(texto); } catch { return false; }
   if (process.env.SONDA_TEAMS_LIVRE === '1' && /^https?:$/.test(u.protocol)) return true; // só nos testes
   return u.protocol === 'https:' && !u.username && !u.password && HOSTS_TEAMS.test(u.hostname);
+}
+
+// Slack: "Incoming Webhook" do aplicativo do Slack (hooks.slack.com/services/...).
+export function urlSlackValida(texto) {
+  let u; try { u = new URL(texto); } catch { return false; }
+  if (process.env.SONDA_TEAMS_LIVRE === '1' && /^https?:$/.test(u.protocol)) return true; // só nos testes
+  return u.protocol === 'https:' && !u.username && !u.password && u.hostname === 'hooks.slack.com' && /^\/services\/[A-Za-z0-9/_-]+$/.test(u.pathname);
+}
+// Webhook genérico: qualquer endereço http(s) sem usuário e senha na URL (pode ser um servidor interno de automação).
+export function urlWebhookValida(texto) {
+  let u; try { u = new URL(texto); } catch { return false; }
+  return /^https?:$/.test(u.protocol) && !u.username && !u.password && texto.length <= 1000;
 }
 
 const textoSimples = m => [m.titulo, '', ...m.linhas, ...(m.link ? ['', m.link] : [])].join('\n');
@@ -130,6 +142,34 @@ export async function enviarTeams(url, msg) {
       body: JSON.stringify({ type: 'message', attachments: [{ contentType: 'application/vnd.microsoft.card.adaptive', content: card }] }) });
   } catch (e) { throw new Error(`Não consegui falar com o Teams (${e.cause?.code || e.name}). Confira se o servidor da Sonda acessa a internet.`); }
   if (!r.ok) throw new Error(`O Teams recusou o aviso (HTTP ${r.status}). Confira se o fluxo do webhook ainda existe e está ligado.`);
+}
+
+// ---------- Slack ----------
+// Texto no formato do Slack: *negrito* e <link|texto>. Caracteres especiais escapados.
+const slackEsc = t => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+export async function enviarSlack(url, msg) {
+  if (!urlSlackValida(url)) throw new Error('Endereço do webhook do Slack inválido.');
+  const texto = [`*${slackEsc(msg.titulo)}*`, ...msg.linhas.map(slackEsc), ...(msg.link ? [`<${msg.link}|Abrir na Sonda>`] : [])].join('\n').slice(0, 3800);
+  let r;
+  try { r = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, signal: AbortSignal.timeout(20000), body: JSON.stringify({ text: texto }) }); }
+  catch (e) { throw new Error(`Não consegui falar com o Slack (${e.cause?.code || e.name}). Confira se o servidor da Sonda acessa a internet.`); }
+  if (!r.ok) {
+    const corpo = (await r.text().catch(() => '')).slice(0, 80);
+    throw new Error(`O Slack recusou o aviso (HTTP ${r.status}${corpo ? `: ${corpo}` : ''}). ${/no_service|invalid_token|channel_not_found/.test(corpo) ? 'O webhook foi apagado ou o canal não existe mais: gere outro no app do Slack.' : 'Confira o endereço do webhook.'}`);
+  }
+}
+
+// ---------- Webhook genérico ----------
+// POST com JSON. Com segredo, vai o cabeçalho X-Sonda-Assinatura: sha256=<HMAC-SHA256 do corpo>, para o destino conferir a origem.
+export async function enviarWebhook({ url, segredo }, msg) {
+  if (!urlWebhookValida(url)) throw new Error('Endereço do webhook inválido.');
+  const corpo = JSON.stringify({ origem: 'sonda', titulo: msg.titulo, linhas: msg.linhas, texto: textoSimples(msg), link: msg.link || null, enviadoEm: new Date().toISOString() });
+  const h = { 'content-type': 'application/json', 'user-agent': 'Sonda' };
+  if (segredo) h['x-sonda-assinatura'] = 'sha256=' + createHmac('sha256', segredo).update(corpo).digest('hex');
+  let r;
+  try { r = await fetch(url, { method: 'POST', headers: h, body: corpo, redirect: 'manual', signal: AbortSignal.timeout(20000) }); }
+  catch (e) { throw new Error(`Não consegui falar com o webhook (${e.cause?.code || e.name}). Confira o endereço e se o servidor da Sonda alcança esse destino.`); }
+  if (r.status < 200 || r.status >= 300) throw new Error(`O webhook respondeu HTTP ${r.status}. A Sonda espera uma resposta 2xx.`);
 }
 
 // ---------- Telegram ----------

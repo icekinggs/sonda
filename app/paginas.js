@@ -1756,10 +1756,10 @@ export function telaAvisos(c, { av = {}, sugestao = '', responsaveis = 0 }) {
   const f = c.form || null;
   const val = (campoForm, salvo) => esc(f ? f[campoForm] ?? '' : salvo ?? '');
   const marcado = (campoForm, salvo) => (f ? f[campoForm] === '1' : !!salvo) ? ' checked' : '';
-  const e = av.email || {}; const t = av.teams || {}; const g = av.telegram || {};
+  const e = av.email || {}; const t = av.teams || {}; const g = av.telegram || {}; const sk = av.slack || {}; const w = av.webhook || {};
   const sel = (id, nome, rotulo, opcoes, atual) => `<div class="campo"><label class="campo-rotulo" for="${id}">${rotulo}</label><span class="selecao"><select class="entrada" id="${id}" name="${nome}">${opcoes.map(([v, x]) => `<option value="${v}"${atual === v ? ' selected' : ''}>${x}</option>`).join('')}</select>${ic('baixo')}</span></div>`;
   const salvo = '••••••••  (salvo)';
-  const CANAIS = [['email', 'E-mail', e, 'emailAtivo'], ['teams', 'Microsoft Teams', t, 'teamsAtivo'], ['telegram', 'Telegram', g, 'telegramAtivo']];
+  const CANAIS = [['email', 'E-mail', e, 'emailAtivo'], ['teams', 'Microsoft Teams', t, 'teamsAtivo'], ['telegram', 'Telegram', g, 'telegramAtivo'], ['slack', 'Slack', sk, 'slackAtivo'], ['webhook', 'Webhook', w, 'webhookAtivo']];
   const ligado = (campoAtivo, x) => f ? f[campoAtivo] === '1' : !!x.ativo;
 
   // Situação de cada canal, em uma linha: ligado ou não e como foi o último envio.
@@ -1824,6 +1824,15 @@ ${nenhum ? alerta('aviso', '<strong>Nenhum canal ligado.</strong> A Sonda não a
     ${campo('telegram-token', 'Token do bot', `<input class="entrada entrada--mono" name="telegramToken" type="password" maxlength="100" autocomplete="off"${g.token ? ` placeholder="${salvo}"` : ''}>`)}
     ${campo('telegram-chat', 'Chat', `<input class="entrada entrada--mono" name="telegramChat" type="text" maxlength="40" spellcheck="false" placeholder="-1001234567890" value="${val('telegramChat', g.chat)}">`)}
   </div>`)}
+
+  ${canal('slack', 'Slack', sk, 'slackAtivo', 'Enviar para um canal do Slack', `<p>No Slack, crie um app em <span class="mono">api.slack.com/apps</span>, ligue <strong>Incoming Webhooks</strong> e escolha o canal. Copie o endereço gerado (<span class="mono">hooks.slack.com/services/…</span>) e cole ao lado.</p>`,
+    campo('slack-url', 'Endereço do webhook', `<input class="entrada entrada--mono" name="slackUrl" type="password" maxlength="1000" autocomplete="off"${sk.url ? ` placeholder="${salvo}"` : ''}>`))}
+
+  ${canal('webhook', 'Webhook', w, 'webhookAtivo', 'Enviar para outro sistema (webhook)', `<p>Para ligar a Sonda a qualquer ferramenta: Google Chat, Discord, n8n, Power Automate, Zabbix ou um sistema da empresa. Cada aviso vai num POST com JSON, com os campos <span class="mono">titulo</span>, <span class="mono">linhas</span>, <span class="mono">texto</span> (tudo junto), <span class="mono">link</span> e <span class="mono">enviadoEm</span>.</p>
+<p>Com segredo, vai também o cabeçalho <span class="mono">X-Sonda-Assinatura: sha256=…</span> (HMAC-SHA256 do corpo) para o destino conferir que veio da Sonda.</p>`, `
+  ${campo('webhook-url', 'Endereço', `<input class="entrada entrada--mono" name="webhookUrl" type="password" maxlength="1000" autocomplete="off"${w.url ? ` placeholder="${salvo}"` : ' placeholder="https://automacao.empresa.com.br/sonda"'}>`, { dica: 'Fica cifrado, porque muitos endereços de webhook já levam uma chave.' })}
+  ${campo('webhook-segredo', 'Segredo para assinar', `<input class="entrada entrada--mono" name="webhookSegredo" type="password" maxlength="200" autocomplete="new-password"${w.segredo ? ` placeholder="${salvo}"` : ''}>`, { opc: true })}
+  ${w.segredo ? `<label class="caixa-selecao"><input type="checkbox" name="webhookSemSegredo" value="1"><span class="caixa-selecao-texto">Parar de assinar (apagar o segredo)</span></label>` : ''}`)}
 
   <div class="ajustes-rodape"><div class="ajustes-rodape-botao"><button class="botao botao--primario" type="submit">Salvar avisos</button><p class="minimo texto-3">Senha do e-mail, webhook e token do bot ficam cifrados no servidor e nunca voltam para a tela: com "(salvo)" no campo, deixe em branco para manter. Os avisos levam só o título das falhas, sem detalhes técnicos. A agenda das varreduras fica em <a href="/sistemas">Sistemas</a>.</p></div></div>
 </form>`, c, { ativo: 'avisos' });

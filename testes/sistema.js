@@ -503,6 +503,15 @@ try {
   assert.match((await admin(`/sistemas/${idCurto}`)).html, /Último aviso entregue/, 'o cadastro mostra que o aviso ao responsável chegou');
   console.log('ok: responsável pelo sistema recebe por e-mail');
   assert.ok(!(await readFile(join(dados, 'preferencias.json'), 'utf8')).includes(TOKEN_TG), 'token do bot fica cifrado');
+  // Webhook genérico: o mesmo servidor falso recebe o POST (fica ligado junto com o Telegram)
+  const urlHook = `http://127.0.0.1:${apiTelegram.address().port}/hook-sonda`;
+  const comHook = await admin('/avisos', { csrf, minimo: 'baixa', endereco: 'https://sonda.empresa.com.br', atrasadas: '1', certificados: '1', telegramAtivo: '1', telegramChat: '-1001234',
+    emailAtivo: '1', smtpServidor: '127.0.0.1', smtpPorta: String(smtpFalso.address().port), smtpSeguranca: 'nenhuma', smtpDe: 'sonda@empresa.com.br', smtpPara: 'ti@empresa.com.br',
+    webhookAtivo: '1', webhookUrl: urlHook, webhookSegredo: 'assina-sonda', testar: 'webhook' });
+  assert.match(comHook.html, /Aviso de teste enviado por Webhook/);
+  assert.ok(telegram.some(t => t.url === '/hook-sonda' && t.origem === 'sonda' && t.titulo === 'Sonda: aviso de teste'), 'o webhook recebe o JSON');
+  assert.ok(!(await readFile(join(dados, 'preferencias.json'), 'utf8')).includes('hook-sonda'), 'endereço do webhook fica cifrado');
+  assert.match((await admin('/avisos', { csrf, minimo: 'baixa', slackAtivo: '1', slackUrl: 'https://outro-site.com/x' })).html, /webhook do Slack inválido/);
   const telaAv = (await admin('/avisos')).html;
   assert.ok(!telaAv.includes(TOKEN_TG) && telaAv.includes('Último envio deu certo') && telaAv.includes('Funcionando') && !telaAv.includes('Nenhum canal ligado'), 'token não volta para a tela; mostra o último envio e a situação do canal');
   await admin('/sistemas', { csrf, nome: 'Busca agendada', url: site.url + 'busca' });
@@ -516,7 +525,7 @@ try {
   assert.ok(await esperar(agendada, 100000), 'a varredura agendada roda sozinha na hora marcada');
   const vAg = await agendada();
   assert.equal(vAg.usuarioId, 'agenda');
-  assert.ok(await esperar(() => telegram.some(t => t.text.startsWith('Busca agendada: ') && t.text.includes(`https://sonda.empresa.com.br/varreduras/${vAg.id}`)), 10000), 'avisa as falhas novas com o link do relatório');
+  assert.ok(await esperar(() => telegram.some(t => t.text?.startsWith('Busca agendada: ') && t.text?.includes(`https://sonda.empresa.com.br/varreduras/${vAg.id}`)), 10000), 'avisa as falhas novas com o link do relatório');
   assert.match((await admin(`/varreduras/${vAg.id}`)).html, /Agenda automática/, 'relatório mostra que foi a agenda');
   await new Promise(r => setTimeout(r, 1500));
   let rodadas = 0; for (const a of await readdir(join(dados, 'varreduras'))) if (JSON.parse(await readFile(join(dados, 'varreduras', a), 'utf8')).sistemaId === idBusca) rodadas++;

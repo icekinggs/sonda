@@ -69,7 +69,8 @@ const pedidos = [];
 let respostaTelegram = { status: 200, corpo: { ok: true } };
 const api = http.createServer(async (req, res) => {
   let b = ''; for await (const p of req) b += p;
-  pedidos.push({ url: req.url, corpo: JSON.parse(b) });
+  pedidos.push({ url: req.url, corpo: JSON.parse(b), bruto: b, cab: req.headers });
+  if (req.url === '/recusa') { res.writeHead(404); return res.end('no_service'); }
   if (req.url.startsWith('/bot')) { res.writeHead(respostaTelegram.status, { 'content-type': 'application/json' }); return res.end(JSON.stringify(respostaTelegram.corpo)); }
   res.writeHead(202); res.end();
 });
@@ -93,6 +94,24 @@ const cartao = pedidos.at(-1).corpo.attachments[0];
 assert.equal(cartao.contentType, 'application/vnd.microsoft.card.adaptive');
 assert.equal(cartao.content.body[0].text, MSG.titulo);
 assert.equal(cartao.content.actions[0].url, MSG.link);
+// Slack
+assert.ok(A.urlSlackValida('https://hooks.slack.com/services/T000/B000/XXXX'));
+delete process.env.SONDA_TEAMS_LIVRE;
+assert.ok(!A.urlSlackValida('https://hooks.slack.com.golpe.com/services/T/B/X') && !A.urlSlackValida('http://hooks.slack.com/services/T/B/X'), 'Slack: só hooks.slack.com em HTTPS');
+process.env.SONDA_TEAMS_LIVRE = '1';
+await A.enviarSlack(base + '/slack', { ...MSG, titulo: 'Falha <nova> & grave' });
+assert.ok(pedidos.at(-1).corpo.text.startsWith('*Falha &lt;nova&gt; &amp; grave*') && pedidos.at(-1).corpo.text.includes(`<${MSG.link}|Abrir na Sonda>`), 'Slack: título em negrito, escapado, e link');
+await assert.rejects(A.enviarSlack(base + '/recusa', MSG), /webhook foi apagado/, 'Slack: webhook apagado');
+// Webhook genérico com assinatura
+const { createHmac } = await import('node:crypto');
+await A.enviarWebhook({ url: base + '/hook', segredo: 'segredo-hook' }, MSG);
+const hook = pedidos.at(-1);
+assert.equal(hook.corpo.origem, 'sonda'); assert.equal(hook.corpo.titulo, MSG.titulo); assert.deepEqual(hook.corpo.linhas, MSG.linhas);
+assert.equal(hook.cab['x-sonda-assinatura'], 'sha256=' + createHmac('sha256', 'segredo-hook').update(hook.bruto).digest('hex'), 'webhook: assinatura HMAC do corpo');
+await A.enviarWebhook({ url: base + '/hook2' }, MSG);
+assert.equal(pedidos.at(-1).cab['x-sonda-assinatura'], undefined, 'sem segredo, sem assinatura');
+await assert.rejects(A.enviarWebhook({ url: base + '/recusa' }, MSG), /HTTP 404/);
+assert.ok(!A.urlWebhookValida('https://usuario:senha@exemplo.com.br/x') && !A.urlWebhookValida('ftp://exemplo.com.br'), 'webhook: sem senha na URL e só http(s)');
 api.close();
 
 // --- Agenda: próxima execução ---
@@ -105,4 +124,4 @@ assert.equal(prox({ freq: 'semanal', dia: 2, hora: '12:00' }, L(2026, 12, 8, 10)
 assert.equal(prox({ freq: 'mensal', dia: 5, hora: '03:00' }, L(2026, 12, 8, 10)), L(2027, 1, 5, 3).getTime(), 'todo dia 5: vira o ano');
 assert.equal(prox({ freq: 'mensal', dia: 28, hora: '03:00' }, L(2027, 1, 31, 10)), L(2027, 2, 28, 3).getTime(), 'dia 28 em fevereiro');
 
-console.log('ok: avisos por e-mail (STARTTLS e login), Teams e Telegram; cálculo da agenda');
+console.log('ok: avisos por e-mail (STARTTLS e login), Teams, Telegram, Slack e webhook; cálculo da agenda');

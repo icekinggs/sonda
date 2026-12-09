@@ -210,7 +210,8 @@ Cada falha mostra se é **nova**, desde quando está aberta e o **prazo para cor
 - **Relatório executivo:** situação de todos os sistemas nos últimos 30 dias, 90 dias ou 12 meses, com o OWASP Top 10.
   Mostra o **tempo de correção** por sistema, por gravidade (comparado ao prazo) e por **responsável**: média, a mais
   lenta, quanto foi corrigido no prazo e o que está fora do prazo hoje.
-- **Avisos** por e-mail, Microsoft Teams ou Telegram:
+- **Avisos** por e-mail, Microsoft Teams, Telegram, Slack ou **webhook** (POST com JSON para qualquer ferramenta, assinado
+  com HMAC-SHA256 no cabeçalho `X-Sonda-Assinatura` se houver segredo):
   - falha nova;
   - varredura agendada que não conseguiu testar;
   - toda segunda, as falhas atrasadas;
