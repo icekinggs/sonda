@@ -5,7 +5,7 @@ import * as P from '../app/paginas.js';
 
 const DIA = 864e5;
 const dia = n => new Date(Date.now() - n * DIA).toISOString();
-const sis = { id: '11111111-1111-4111-8111-111111111111', nome: 'Portal' };
+const sis = { id: '11111111-1111-4111-8111-111111111111', nome: 'Portal', responsavel: { nome: 'Equipe do Portal', emails: ['portal@exemplo.com.br'] } };
 const falha = id => ({ id, url: 'https://exemplo.com/a', evidencia: '' });
 Object.assign(preferencias, { prazos: { 'crítica': 3, 'alta': 30, 'média': 90, 'baixa': 180 } });
 const vs = [
@@ -30,6 +30,14 @@ assert.equal(r.corrigidas, 1); assert.equal(r.tempoMedio, 50); assert.equal(r.no
 assert.equal(P.textoExecutivo(r).titulo, 'Resumo dos últimos 30 dias: 2 falhas abertas em 1 sistema');
 const html = P.telaExecutivo({ u: { papel: 'analista' } }, r);
 assert.ok(html.includes('Portal') && html.includes('Tempo médio de correção') && html.includes('+1 sem varredura'));
+// Tempo de correção por gravidade e por responsável: XSS (alta, prazo 30) levou 50 dias, fora do prazo.
+assert.equal(r.t.porSev.alta, 50); assert.equal(r.t.noPrazo, 0);
+assert.equal(r.responsaveis.length, 1); assert.equal(r.responsaveis[0].nome, 'Equipe do Portal');
+assert.deepEqual([r.responsaveis[0].t.media, r.responsaveis[0].t.maior, r.responsaveis[0].atrasadas], [50, 50, 1]);
+assert.ok(html.includes('Por responsável') && html.includes('Equipe do Portal') && html.includes('<strong>0%</strong>') && html.includes('(0% no prazo)'), 'executivo mostra tempo de correção por responsável');
+const semDono = P.correcaoPorResponsavel([{ s: { nome: 'A' }, corrigidas: [{ sev: 'baixa', dias: 5 }], atrasadas: 0 }, ...r.com]);
+assert.deepEqual(semDono.map(g => g.nome), ['Equipe do Portal', ''], 'sem responsável fica por último');
+assert.equal(semDono[1].t.noPrazo, 1, 'baixa em 5 dias está no prazo');
 // Mapa de conformidade da última varredura (SQLi e CSRF abertas, sem Nuclei, sem login)
 const m = P.mapaConformidade(varreduras.get("c"));
 const cat = k => m.owasp.find(o => o.k === k);
@@ -45,4 +53,4 @@ const htmlMapa = P.telaConformidade({ u: { papel: "analista" } }, varreduras.get
 assert.ok(htmlMapa.includes("OWASP Top 10 (2021)") && htmlMapa.includes("PCI DSS 4.0") && htmlMapa.includes("Art. 46") && !htmlMapa.includes("<script"));
 assert.ok(html.includes("OWASP Top 10 em todos os sistemas"), "executivo tem o quadro OWASP");
 console.log("ok: mapa de conformidade (OWASP, PCI DSS e LGPD)");
-console.log('ok: evolução (corrigidas, novas, atrasadas) e relatório executivo');
+console.log('ok: evolução (corrigidas, novas, atrasadas), tempo de correção por responsável e relatório executivo');

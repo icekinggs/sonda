@@ -247,6 +247,25 @@ export function evolucaoDoSistema(sid, lista) {
   });
 }
 const media = l => l.length ? Math.round(l.reduce((t, x) => t + x, 0) / l.length) : null;
+// Corrigida dentro do prazo da gravidade (sem prazo definido, conta como no prazo).
+const noPrazo = x => { const d = preferencias.prazos?.[x.sev]; return !d || x.dias <= d; };
+// Tempo de correção de um grupo de falhas corrigidas: média, mediana, mais lenta e quantas ficaram no prazo.
+function tempoCorrecao(l) {
+  const dias = l.map(x => x.dias).sort((a, b) => a - b);
+  return { n: l.length, media: media(dias), mediana: dias.length ? dias[Math.floor((dias.length - 1) / 2)] : null, maior: dias.at(-1) ?? null, noPrazo: l.filter(noPrazo).length,
+    porSev: Object.fromEntries(SEV4.map(k => [k, media(l.filter(x => x.sev === k).map(x => x.dias))])) };
+}
+// Agrupa os sistemas por responsável (nome ou 1º e-mail); quem não tem fica em "Sem responsável".
+export function correcaoPorResponsavel(com) {
+  const grupos = new Map();
+  for (const x of com) {
+    const nome = x.s.responsavel?.nome || x.s.responsavel?.emails?.[0] || '';
+    const g = grupos.get(nome) || { nome, sistemas: [], corrigidas: [], atrasadas: 0 };
+    g.sistemas.push(x.s.nome); g.corrigidas.push(...x.corrigidas); g.atrasadas += x.atrasadas; grupos.set(nome, g);
+  }
+  return [...grupos.values()].map(g => ({ ...g, t: tempoCorrecao(g.corrigidas) }))
+    .sort((a, b) => !a.nome - !b.nome || (b.t.media ?? -1) - (a.t.media ?? -1) || b.atrasadas - a.atrasadas || a.nome.localeCompare(b.nome, 'pt-BR'));
+}
 // Resumo de todos os sistemas nos últimos "dias": situação atual, a do começo do período e o que mudou.
 export function resumoExecutivo(sistemas, lista, dias = 30) {
   const inicio = new Date(Date.now() - dias * DIA).toISOString();
@@ -259,7 +278,7 @@ export function resumoExecutivo(sistemas, lista, dias = 30) {
     const corrigidas = noPeriodo.flatMap(p => p.corrigidas.filter(x => SEV4.includes(x.sev)));
     return {
       s, ult: ult.v, n: ult.n, nBase: base?.n || null, varreduras: noPeriodo.length,
-      novas: noPeriodo.reduce((t, p) => t + p.novas, 0), corrigidas, atrasadas: foraDoPrazo(ult.v),
+      novas: noPeriodo.reduce((t, p) => t + p.novas, 0), corrigidas, t: tempoCorrecao(corrigidas), atrasadas: foraDoPrazo(ult.v),
       diasSemTeste: Math.floor((Date.now() - new Date(ult.v.fim || ult.v.inicio)) / DIA),
     };
   });
@@ -269,7 +288,7 @@ export function resumoExecutivo(sistemas, lista, dias = 30) {
   return {
     dias, inicio, itens, com, n: somar('n'), nBase: com.some(x => x.nBase) ? somar('nBase') : null,
     varreduras: com.reduce((t, x) => t + x.varreduras, 0), novas: com.reduce((t, x) => t + x.novas, 0),
-    corrigidas: corrigidas.length, tempoMedio: media(corrigidas.map(x => x.dias)), atrasadas: com.reduce((t, x) => t + x.atrasadas, 0),
+    corrigidas: corrigidas.length, tempoMedio: media(corrigidas.map(x => x.dias)), t: tempoCorrecao(corrigidas), responsaveis: correcaoPorResponsavel(com), atrasadas: com.reduce((t, x) => t + x.atrasadas, 0),
     pontos: atrasadasPorSistema(sistemas),
   };
 }
@@ -757,8 +776,8 @@ export function telaExecutivo(c, r) {
   const doc = `<div class="folha-cabecalho"><span class="marca">${MARCA}<span class="marca-nome">sonda</span></span><span>Relatório executivo · ${dataCurta(new Date().toISOString())}</span></div>`;
   const variacao = x => !x.nBase ? '<span class="doc-fraco">sem dado antes</span>' : (d => d < 0 ? `${-d} a menos` : d > 0 ? `<strong>${d} a mais</strong>` : 'igual')(soma4(x.n) - soma4(x.nBase));
   const ordenados = [...r.com].sort((a, b) => SEV4.reduce((t, k, i) => t + (b.n[k] - a.n[k]) * 1000 ** (3 - i), 0));
-  const tabela = `<table class="doc-tabela"><thead><tr><th scope="col">Sistema</th>${SEV4.map(k => `<th scope="col" class="num">${ROTULO[k]}</th>`).join('')}<th scope="col" class="num">Em relação ao início</th><th scope="col" class="num">Corrigidas</th><th scope="col" class="num">Fora do prazo</th><th scope="col" class="num">Última varredura</th></tr></thead>
-<tbody>${ordenados.map(x => `<tr><th scope="row">${esc(x.s.nome)}</th>${SEV4.map(k => `<td class="num">${x.n[k] || '<span class="doc-fraco">0</span>'}</td>`).join('')}<td class="num">${variacao(x)}</td><td class="num">${x.corrigidas.length}</td><td class="num">${x.atrasadas ? `<strong>${x.atrasadas}</strong>` : '0'}</td><td class="num">${dataCurta(x.ult.inicio)}${x.diasSemTeste > 30 ? ' <span class="doc-fraco">(antiga)</span>' : ''}</td></tr>`).join('')}</tbody></table>`;
+  const tabela = `<table class="doc-tabela"><thead><tr><th scope="col">Sistema</th>${SEV4.map(k => `<th scope="col" class="num">${ROTULO[k]}</th>`).join('')}<th scope="col" class="num">Em relação ao início</th><th scope="col" class="num">Corrigidas</th><th scope="col" class="num">Tempo médio</th><th scope="col" class="num">Fora do prazo</th><th scope="col" class="num">Última varredura</th></tr></thead>
+<tbody>${ordenados.map(x => `<tr><th scope="row">${esc(x.s.nome)}</th>${SEV4.map(k => `<td class="num">${x.n[k] || '<span class="doc-fraco">0</span>'}</td>`).join('')}<td class="num">${variacao(x)}</td><td class="num">${x.corrigidas.length}</td><td class="num">${x.t.media != null ? plural(x.t.media, 'dia', 'dias') : '<span class="doc-fraco">—</span>'}</td><td class="num">${x.atrasadas ? `<strong>${x.atrasadas}</strong>` : '0'}</td><td class="num">${dataCurta(x.ult.inicio)}${x.diasSemTeste > 30 ? ' <span class="doc-fraco">(antiga)</span>' : ''}</td></tr>`).join('')}</tbody></table>`;
   const semDados = r.itens.filter(x => x.semDados);
   const atencao = r.pontos.flatMap(p => p.itens.map(i => ({ ...i, sistema: p.sistema }))).sort((a, b) => b.dias - a.dias);
   return `${cabecaHtml('Relatório executivo')}
@@ -774,7 +793,7 @@ export function telaExecutivo(c, r) {
   <div><dt>Sistemas acompanhados</dt><dd>${r.com.length}${semDados.length ? ` <span class="doc-fraco">(+${semDados.length} sem varredura)</span>` : ''}</dd></div>
   <div><dt>Varreduras no período</dt><dd>${r.varreduras}</dd></div>
   <div><dt>Falhas corrigidas</dt><dd>${r.corrigidas}</dd></div>
-  <div><dt>Tempo médio de correção</dt><dd>${r.tempoMedio != null ? plural(r.tempoMedio, 'dia', 'dias') : '—'}</dd></div>
+  <div><dt>Tempo médio de correção</dt><dd>${r.tempoMedio != null ? plural(r.tempoMedio, 'dia', 'dias') : '—'}${r.t.n ? ` <span class="doc-fraco">(${Math.round(r.t.noPrazo / r.t.n * 100)}% no prazo)</span>` : ''}</dd></div>
 </dl>
 ${!r.com.length ? '<p class="doc-nota">Nenhum sistema tem varredura concluída ainda.</p>' : `
 <h2 class="doc-secao-titulo">Falhas abertas hoje</h2>
@@ -782,6 +801,12 @@ ${!r.com.length ? '<p class="doc-nota">Nenhum sistema tem varredura concluída a
 <p class="doc-risco${r.n['crítica'] + r.n['alta'] ? '' : ' doc-risco--ok'}"><strong>${plural(total, 'falha aberta', 'falhas abertas')}</strong>${r.nBase ? `, ${antes > total ? `${antes - total} a menos que` : antes < total ? `${total - antes} a mais que` : 'o mesmo número que'} no começo do período (${antes})` : ''}. ${r.n['crítica'] + r.n['alta'] ? `${plural(r.n['crítica'] + r.n['alta'], 'é crítica ou alta', 'são críticas ou altas')} e deve${r.n['crítica'] + r.n['alta'] > 1 ? 'm' : ''} ser corrigida${r.n['crítica'] + r.n['alta'] > 1 ? 's' : ''} primeiro.` : 'Nenhuma crítica ou alta.'} No período: ${plural(r.novas, 'falha nova', 'falhas novas')}, ${plural(r.corrigidas, 'corrigida', 'corrigidas')}, ${plural(r.atrasadas, 'fora do prazo', 'fora do prazo')} hoje.</p>
 <h2 class="doc-secao-titulo">Por sistema</h2>
 ${tabela}
+${r.t.n ? `<h2 class="doc-secao-titulo">Tempo de correção</h2>
+<table class="doc-tabela"><thead><tr><th scope="col">Gravidade</th><th scope="col" class="num">Prazo</th><th scope="col" class="num">Tempo médio</th></tr></thead>
+<tbody>${SEV4.filter(k => r.t.porSev[k] != null).map(k => `<tr><th scope="row">${gravidade(k)}</th><td class="num">${preferencias.prazos?.[k] ? plural(preferencias.prazos[k], 'dia', 'dias') : '—'}</td><td class="num">${r.t.porSev[k] > (preferencias.prazos?.[k] ?? Infinity) ? `<strong>${plural(r.t.porSev[k], 'dia', 'dias')}</strong>` : plural(r.t.porSev[k], 'dia', 'dias')}</td></tr>`).join('')}</tbody></table>
+<h3 class="doc-subtitulo">Por responsável</h3>
+<table class="doc-tabela"><thead><tr><th scope="col">Responsável</th><th scope="col" class="num">Corrigidas</th><th scope="col" class="num">Tempo médio</th><th scope="col" class="num">Mais lenta</th><th scope="col" class="num">No prazo</th><th scope="col" class="num">Fora do prazo hoje</th></tr></thead>
+<tbody>${r.responsaveis.map(g => `<tr><th scope="row">${g.nome ? esc(g.nome) : '<span class="doc-fraco">Sem responsável</span>'}<span class="doc-fraco doc-sistemas">${g.sistemas.map(esc).join(', ')}</span></th><td class="num">${g.t.n}</td><td class="num">${g.t.media != null ? plural(g.t.media, 'dia', 'dias') : '<span class="doc-fraco">—</span>'}</td><td class="num">${g.t.maior != null ? plural(g.t.maior, 'dia', 'dias') : '<span class="doc-fraco">—</span>'}</td><td class="num">${g.t.n ? (p => p < 80 ? `<strong>${p}%</strong>` : p + '%')(Math.round(g.t.noPrazo / g.t.n * 100)) : '<span class="doc-fraco">—</span>'}</td><td class="num">${g.atrasadas ? `<strong>${g.atrasadas}</strong>` : '0'}</td></tr>`).join('')}</tbody></table>` : ''}
 <h2 class="doc-secao-titulo">OWASP Top 10 em todos os sistemas</h2>
 ${(() => {
   const mapas = r.com.map(x => ({ x, m: mapaConformidade(x.ult) }));

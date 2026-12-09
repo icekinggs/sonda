@@ -2397,6 +2397,8 @@ html.tema-escuro .documento { background: #0B0F15; }
 .doc-meta dt { font-size: 7.5pt; color: #566175; }
 .doc-meta dd { font-size: 9.5pt; font-variant-numeric: tabular-nums; }
 .doc-secao-titulo { font-size: 11pt; margin: 18pt 0 8pt; letter-spacing: -0.005em; }
+.doc-subtitulo { font-size: 9.5pt; margin: 12pt 0 6pt; color: var(--doc-texto-2, #444); }
+.doc-sistemas { display: block; font-weight: 400; font-size: 8pt; }
 .doc-contagens { display: grid; grid-template-columns: repeat(5, 1fr); border: 0.75pt solid #BAC2CE; border-radius: 4px; }
 .doc-contagem { padding: 8pt 10pt; border-left: 0.75pt solid #D7DCE3; display: grid; gap: 3pt; }
 .doc-contagem:first-child { border-left: 0; }

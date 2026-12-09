@@ -201,6 +201,8 @@ Cada falha mostra se é **nova**, desde quando está aberta e o **prazo para cor
 - **Visão geral:** falhas abertas de todos os sistemas e a tendência por semana. O minigráfico de cada sistema abre a
   **evolução** dele.
 - **Relatório executivo:** situação de todos os sistemas nos últimos 30 dias, 90 dias ou 12 meses, com o OWASP Top 10.
+  Mostra o **tempo de correção** por sistema, por gravidade (comparado ao prazo) e por **responsável**: média, a mais
+  lenta, quanto foi corrigido no prazo e o que está fora do prazo hoje.
 - **Avisos** por e-mail, Microsoft Teams ou Telegram:
   - falha nova;
   - varredura agendada que não conseguiu testar;
