@@ -1,5 +1,6 @@
 // Telas do sistema. HTML puro, sem JavaScript: todo texto vindo de fora passa por esc().
 // O visual segue o projeto em sonda-interface/ (sonda.css + classes de lá).
+import { createHash } from 'node:crypto';
 import { CATALOGO, SEVERIDADES, OWASP, PCI, LGPD, normasDe, referenciasDe, CWE_NOMES } from './scanner.js';
 import { versaoAtual, temNovidade, notas as notasAtualizacao, estado as estadoAtualizacao } from './atualizacao.js';
 import { varreduras as todasVarreduras, config, preferencias, tratamentos, FUSOS, FUSO_SERVIDOR, fusoPadrao, PRAZOS_PADRAO as PRAZOS_SUGERIDOS } from './banco.js';
@@ -24,6 +25,7 @@ const ACOES = {
   avisos_configurados: 'Configurou avisos', aviso_falhou: 'Aviso não enviado', aviso_teste: 'Enviou aviso de teste',
   chamados_configurados: 'Configurou chamados', chamado_aberto: 'Abriu chamado', chamado_falhou: 'Chamado não aberto',
   auditoria_exportada: 'Baixou a auditoria', certificado_vencendo: 'Certificado perto de vencer',
+  integracao_criada: 'Criou chave de integração', integracao_revogada: 'Revogou chave de integração',
 };
 const GRUPOS_AUDITORIA = {
   acessos: ['Acessos', ['login', 'login_falhou', 'sair', 'senha_trocada', 'instalar', 'auditoria_exportada', 'duas_etapas_ligada', 'duas_etapas_desligada', 'duas_etapas_redefinida', 'codigos_recuperacao_gerados', 'codigo_recuperacao_usado']],
@@ -34,6 +36,7 @@ const GRUPOS_AUDITORIA = {
   configuracoes: ['Configurações', ['config_alterada']],
   avisos: ['Avisos', ['avisos_configurados', 'aviso_teste', 'aviso_falhou']],
   chamados: ['Chamados', ['chamados_configurados', 'chamado_aberto', 'chamado_falhou']],
+  integracoes: ['Integrações', ['integracao_criada', 'integracao_revogada']],
   endereco: ['Endereço e HTTPS', ['endereco_configurado', 'dns_apontado', 'certificado_instalado', 'certificado_falhou', 'certificado_vencendo', 'porta_alterada', 'so_cloudflare']],
 };
 const RISCO = ['login_falhou', 'varredura_recusada', 'certificado_falhou', 'aviso_falhou', 'chamado_falhou', 'duas_etapas_desligada', 'duas_etapas_redefinida', 'codigo_recuperacao_usado'];
@@ -326,7 +329,7 @@ function navegacao(u, ativo, rodando, sufixo) {
   const item = (href, icone, texto, chave, extra = '') => `<li><a class="nav-item" href="${href}"${chave === ativo ? ' aria-current="page"' : ''}>${ic(icone)}<span>${texto}</span>${extra}</a></li>`;
   const contador = rodando ? `<span class="nav-contador" title="Varreduras rodando agora"><span class="pulso" aria-hidden="true"></span>${rodando}<span class="visualmente-oculto"> rodando</span></span>` : '';
   return `<nav class="nav-principal" aria-label="Principal${sufixo ? ' (celular)' : ''}"><div class="nav-grupo"><ul class="nav-grupo">${item('/', 'painel', 'Visão geral', 'visao')}${item('/varreduras', 'varredura', 'Varreduras', 'varreduras', contador)}</ul></div>${u.papel === 'admin'
-    ? `<div class="nav-grupo"><p class="nav-grupo-titulo" id="nav-admin${sufixo}">Administração</p><ul class="nav-grupo" aria-labelledby="nav-admin${sufixo}">${item('/sistemas', 'sistemas', 'Sistemas', 'sistemas')}${item('/usuarios', 'usuarios', 'Usuários', 'usuarios')}${item('/auditoria', 'auditoria', 'Auditoria', 'auditoria')}${item('/atualizacoes', 'atualizar', 'Atualizações', 'atualizacoes')}${item('/avisos', 'sino', 'Avisos', 'avisos')}${item('/chamados', 'chamado', 'Chamados', 'chamados')}${item('/endereco', 'globo', 'Endereço e HTTPS', 'endereco')}${item('/backup', 'caixa', 'Backup', 'backup')}${item('/configuracoes', 'ajustes', 'Configurações', 'configuracoes')}</ul></div>` : ''}</nav>`;
+    ? `<div class="nav-grupo"><p class="nav-grupo-titulo" id="nav-admin${sufixo}">Administração</p><ul class="nav-grupo" aria-labelledby="nav-admin${sufixo}">${item('/sistemas', 'sistemas', 'Sistemas', 'sistemas')}${item('/usuarios', 'usuarios', 'Usuários', 'usuarios')}${item('/auditoria', 'auditoria', 'Auditoria', 'auditoria')}${item('/atualizacoes', 'atualizar', 'Atualizações', 'atualizacoes')}${item('/avisos', 'sino', 'Avisos', 'avisos')}${item('/chamados', 'chamado', 'Chamados', 'chamados')}${item('/integracoes', 'terminal', 'Integrações', 'integracoes')}${item('/endereco', 'globo', 'Endereço e HTTPS', 'endereco')}${item('/backup', 'caixa', 'Backup', 'backup')}${item('/configuracoes', 'ajustes', 'Configurações', 'configuracoes')}</ul></div>` : ''}</nav>`;
 }
 
 export function layout(titulo, corpo, c = {}, { ativo = '', refresh = 0 } = {}) {
@@ -1527,6 +1530,7 @@ export function telaConfiguracoes(c, resumo = {}) {
     atalho('/endereco', 'globo', 'Endereço e HTTPS', resumo.https ? `HTTPS ligado${resumo.porta ? `, porta ${esc(resumo.porta)}` : ''}` : 'Sem HTTPS: configure antes de usar em rede', !!resumo.https),
     atalho('/avisos', 'sino', 'Avisos', canais.length ? `Ligado: ${esc(canais.join(', '))}` : 'Nenhum canal ligado', canais.length > 0),
     atalho('/chamados', 'chamado', 'Chamados', resumo.chamados ? `Ligado ao ${esc(NOMES_CHAMADO[resumo.chamados] || resumo.chamados)}` : 'Não configurado'),
+    atalho('/integracoes', 'terminal', 'Integrações', preferencias.integracoes?.length ? plural(preferencias.integracoes.length, 'chave de pipeline', 'chaves de pipeline') : 'Varredura no pipeline (CI/CD)'),
     atalho('/backup', 'caixa', 'Backup', preferencias.backup?.ativo ? (preferencias.backup.ultimo?.ok === false ? 'O último automático falhou' : `Automático todo dia às ${esc(preferencias.backup.hora)}`) : 'Automático desligado', !!preferencias.backup?.ativo && preferencias.backup.ultimo?.ok !== false),
     atalho('/atualizacoes', 'atualizar', 'Atualizações', `Versão ${esc(versaoAtual.numero || 'de desenvolvimento')}${temNovidade() ? ', há uma nova' : ''}`, !temNovidade()),
   ].join('');
@@ -1738,6 +1742,99 @@ export function telaChamados(c, { ch = {} }) {
   <p>O chamado não leva as evidências das falhas, só onde elas estão.</p>
 </aside>
 </div>`, c, { ativo: 'chamados' });
+}
+
+// ---------- Integrações (CI/CD) ----------
+// Resultado de uma varredura para o pipeline: contagem das falhas abertas e se passou no corte pedido.
+export function resultadoApi(v, falharEm = '', base = '') {
+  const grupos = agrupar(abertos(v));
+  const abertas = Object.fromEntries(SEVERIDADES.map(s => [s, grupos.filter(g => g.info.sev === s).length]));
+  const corte = NIVEL[falharEm];
+  const r = { id: v.id, sistema: v.sistema, sistemaId: v.sistemaId, alvo: v.alvo, situacao: v.situacao, fase: v.fase || null, inicio: v.inicio, fim: v.fim || null, erro: v.erro || null,
+    abertas, relatorio: `${base}/varreduras/${v.id}`, sarif: `${base}/api/varreduras/${v.id}/sarif` };
+  if (corte != null && v.situacao !== 'rodando') {
+    const acima = grupos.filter(g => NIVEL[g.info.sev] >= corte);
+    Object.assign(r, { falharEm, aprovada: v.situacao === 'concluída' && !acima.length, motivo: v.situacao !== 'concluída' ? `A varredura terminou como ${v.situacao}.` : acima.length ? `${acima.length} ${acima.length === 1 ? 'falha aberta' : 'falhas abertas'} de gravidade ${falharEm} ou maior.` : '' });
+  }
+  return r;
+}
+// SARIF 2.1.0: o formato que o GitHub, o Azure DevOps e o GitLab leem para mostrar falhas de segurança.
+const SARIF_NIVEL = { 'crítica': 'error', 'alta': 'error', 'média': 'warning', 'baixa': 'note', 'info': 'note' };
+const SARIF_NOTA = { 'crítica': '9.5', 'alta': '8.0', 'média': '5.5', 'baixa': '3.0', 'info': '0.0' };
+export function sarifDe(v, base = '') {
+  const grupos = agrupar(v.achados);
+  const rules = grupos.map(g => {
+    const { cves, cwes } = referenciasDe(g.id, g.info, g.itens.map(i => i.evidencia));
+    const owasp = normasDe(g.id, g.info)?.owasp;
+    return { id: g.id, name: String(g.id).replace(/[^A-Za-z0-9]+/g, '_'), shortDescription: { text: g.info.titulo }, fullDescription: { text: g.info.risco || g.info.titulo },
+      help: { text: g.info.correcao || 'Veja o relatório da Sonda.' }, defaultConfiguration: { level: SARIF_NIVEL[g.info.sev] || 'note' },
+      properties: { 'security-severity': SARIF_NOTA[g.info.sev] || '0.0', tags: ['security', ...cwes.map(n => `external/cwe/cwe-${n}`), ...(owasp ? [`owasp-${String(owasp).toLowerCase()}`] : []), ...cves.map(x => x.id)] } };
+  });
+  const results = grupos.flatMap(g => {
+    const t = tratamentoDe(v.sistemaId, g.id);
+    const supressao = t && ['risco_aceito', 'falso_positivo'].includes(t.estado) ? { suppressions: [{ kind: 'external', status: 'accepted', justification: `${ESTADOS[t.estado]}${t.nota ? ': ' + t.nota : ''}` }] } : {};
+    return g.itens.map(a => {
+      const l = lerLocal(a.url);
+      return { ruleId: g.id, level: SARIF_NIVEL[g.info.sev] || 'note',
+        message: { text: `${g.info.titulo} em ${l.url}${l.param ? ` (parâmetro "${l.param}")` : ''}` },
+        locations: [{ physicalLocation: { artifactLocation: { uri: l.url } }, ...(l.param ? { logicalLocations: [{ name: l.param, kind: 'parameter' }] } : {}) }],
+        partialFingerprints: { 'sonda/v1': createHash('sha256').update(`${g.id}|${l.metodo || ''}|${l.url}|${l.param || ''}`).digest('hex').slice(0, 32) },
+        properties: { gravidade: g.info.sev, ...(t ? { tratamento: ESTADOS[t.estado] } : {}) }, ...supressao };
+    });
+  });
+  return { $schema: 'https://json.schemastore.org/sarif-2.1.0.json', version: '2.1.0', runs: [{
+    tool: { driver: { name: 'Sonda', semanticVersion: versaoAtual.numero || undefined, informationUri: 'https://github.com/icekinggs/sonda', rules } },
+    automationDetails: { id: `sonda/${v.sistemaId || 'sem-sistema'}/${v.id}` },
+    invocations: [{ executionSuccessful: v.situacao === 'concluída', startTimeUtc: v.inicio, ...(v.fim ? { endTimeUtc: v.fim } : {}) }],
+    properties: { sistema: v.sistema, alvo: v.alvo, relatorio: `${base}/varreduras/${v.id}` }, results }] };
+}
+
+export function telaIntegracoes(c, { tokens = [], sistemas = [], novo = null, base = '' }) {
+  const f = c.form || null;
+  const nomeSis = id => sistemas.find(x => x.id === id)?.nome || 'sistema removido';
+  const lista = tokens.length ? `<ul class="lista-simples">${tokens.map(t => `<li class="backup-item"><span class="backup-item-nome"><strong>${esc(t.nome)}</strong><span class="minimo texto-3">${t.sistemaId ? esc(nomeSis(t.sistemaId)) : 'Todos os sistemas'} · criada ${relativa(t.criadoEm)} por ${esc(t.por)} · ${t.ultimoUso ? `usada ${relativa(t.ultimoUso)}` : 'nunca usada'}</span></span><form method="post" action="/integracoes/revogar">${campoCsrf(c)}<input type="hidden" name="id" value="${esc(t.id)}"><button class="botao botao--perigo botao--pequeno" type="submit">Revogar</button></form></li>`).join('')}</ul>` : '<p class="texto-3">Nenhuma chave criada.</p>';
+  const exemplo = `# GitHub Actions: varre e manda o resultado para a aba Security
+- name: Varredura da Sonda
+  env:
+    SONDA: ${base || 'https://sonda.empresa.com.br'}
+    SONDA_CHAVE: \${{ secrets.SONDA_CHAVE }}
+  run: |
+    ID=$(curl -fsS -X POST "$SONDA/api/varreduras" -H "Authorization: Bearer $SONDA_CHAVE" \\
+         -H "Content-Type: application/json" -d '{"sistema":"Portal do cliente"}' | jq -r .id)
+    while [ "$(curl -fsS "$SONDA/api/varreduras/$ID" -H "Authorization: Bearer $SONDA_CHAVE" | jq -r .situacao)" = rodando ]; do sleep 20; done
+    curl -fsS "$SONDA/api/varreduras/$ID/sarif" -H "Authorization: Bearer $SONDA_CHAVE" -o sonda.sarif
+    curl -fsS "$SONDA/api/varreduras/$ID?falharEm=alta" -H "Authorization: Bearer $SONDA_CHAVE" | jq -e .aprovada
+- uses: github/codeql-action/upload-sarif@v3
+  if: always()
+  with: { sarif_file: sonda.sarif }`;
+  return layout('Integrações', `${cabecalho('Integrações', { sub: 'Chaves para o pipeline (GitHub Actions, Azure DevOps, GitLab, Jenkins) varrer o sistema antes de publicar e barrar a versão com falha grave.' })}${avisos(c)}
+${novo ? `<div class="alerta alerta--sucesso chave-nova" role="status">${ic('check')}<div><p><strong>Chave "${esc(novo.nome)}" criada.</strong> Copie agora: ela não aparece de novo.</p><pre class="evidencia chave-nova-valor">${esc(novo.chave)}</pre><p class="minimo">Guarde como segredo do pipeline (no GitHub: Settings → Secrets → <span class="mono">SONDA_CHAVE</span>).</p></div></div>` : ''}
+<div class="grade-lateral grade-lateral--larga">
+<div>
+  <section class="secao" aria-labelledby="t-chaves">
+    <div class="secao-cabecalho"><h2 class="secao-titulo" id="t-chaves">Chaves</h2></div>
+    ${lista}
+  </section>
+  <form class="formulario mt-4" method="post" action="/integracoes">${campoCsrf(c)}
+    <fieldset class="formulario-grupo"><legend class="formulario-grupo-titulo">Nova chave</legend>
+      <div class="duas-colunas">
+        ${campo('int-nome', 'Nome', `<input class="entrada" id="int-nome" name="nome" type="text" maxlength="60" required placeholder="Pipeline do portal" value="${esc(f?.nome || '')}">`, { dica: 'Para saber de onde vem cada varredura na auditoria.' })}
+        <div class="campo"><label class="campo-rotulo" for="int-sistema">Pode varrer</label><span class="selecao"><select class="entrada" id="int-sistema" name="sistema"><option value="">Todos os sistemas</option>${sistemas.map(x => `<option value="${esc(x.id)}"${f?.sistema === x.id ? ' selected' : ''}>${esc(x.nome)}</option>`).join('')}</select>${ic('baixo')}</span><p class="campo-dica">Prefira um sistema só: se a chave vazar, o estrago fica menor.</p></div>
+      </div>
+    </fieldset>
+    <div class="formulario-acoes"><button class="botao botao--primario" type="submit">${ic('cadeado')}Criar chave</button></div>
+  </form>
+</div>
+<aside class="prosa pequeno">
+  <h2 class="lado-titulo">Como usar</h2>
+  <p><span class="mono">POST /api/varreduras</span> com <span class="mono">{"sistema": "nome ou id"}</span> começa a varredura. <span class="mono">GET /api/varreduras/&lt;id&gt;</span> diz a situação e quantas falhas abertas há; com <span class="mono">?falharEm=alta</span>, diz se passou (<span class="mono">aprovada</span>). <span class="mono">/sarif</span> baixa o resultado no formato SARIF, que o GitHub, o Azure DevOps e o GitLab mostram na aba de segurança.</p>
+  <p>Falso positivo e risco aceito não barram o pipeline e vão no SARIF como suprimidos.</p>
+  <h2 class="lado-titulo mt-4">Exemplo</h2>
+  <pre class="evidencia exemplo-ci">${esc(exemplo)}</pre>
+  <h2 class="lado-titulo mt-4">Segurança</h2>
+  <p>A chave só começa varreduras e lê resultados do que ela pode varrer. Não entra nas telas nem muda nada. Fica guardada só como impressão digital (hash): nem quem tem acesso ao servidor consegue lê-la. Horário proibido e limite de varreduras valem igual.</p>
+</aside>
+</div>`, c, { ativo: 'integracoes' });
 }
 
 // ---------- 12 Atualizações · 13 Atualizando ----------

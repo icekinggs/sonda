@@ -318,6 +318,36 @@ try {
   assert.ok(relApi.includes('/api/busca') && relApi.includes('Rota da API responde sem autenticação'), 'acha as falhas da API');
   console.log('ok: API pelo Swagger/OpenAPI');
 
+  // --- Integração com o pipeline (CI/CD) e SARIF ---
+  const criada = (await admin('/integracoes', { csrf, nome: 'Pipeline da API', sistema: idApi })).html;
+  const CHAVE = /(sonda_[A-Za-z0-9_-]{43})/.exec(criada)?.[1];
+  assert.ok(CHAVE && criada.includes('Copie agora'), 'mostra a chave uma vez');
+  assert.ok(!(await admin('/integracoes')).html.includes(CHAVE) && !(await readFile(join(dados, 'preferencias.json'), 'utf8')).includes(CHAVE), 'a chave não volta para a tela nem fica gravada');
+  const api = async (caminho, { chave = CHAVE, corpo } = {}) => {
+    const r = await fetch(BASE + caminho, { method: corpo ? 'POST' : 'GET', headers: { authorization: 'Bearer ' + chave, ...(corpo && { 'content-type': 'application/json' }) }, body: corpo && JSON.stringify(corpo) });
+    return { status: r.status, tipo: r.headers.get('content-type'), j: await r.json() };
+  };
+  assert.equal((await api('/api/sistemas', { chave: 'sonda_' + 'x'.repeat(43) })).status, 401, 'chave errada não entra');
+  assert.deepEqual((await api('/api/sistemas')).j.map(x => x.nome), ['API de teste'], 'a chave só vê o sistema dela');
+  assert.equal((await api('/api/varreduras', { corpo: { sistema: 'App de teste' } })).status, 404, 'não varre sistema fora da chave');
+  assert.equal((await api('/api/varreduras/' + r.local.split('/').pop())).status, 404, 'não lê varredura de outro sistema');
+  const ini = await api('/api/varreduras', { corpo: { sistema: 'api de teste', max: 5 } });
+  assert.equal(ini.status, 201, 'começa a varredura pelo nome');
+  assert.ok(await esperar(async () => (await api('/api/varreduras/' + ini.j.id)).j.situacao !== 'rodando', 120000), 'varredura pela API termina');
+  const res = (await api(`/api/varreduras/${ini.j.id}?falharEm=alta`)).j;
+  assert.ok(res.situacao === 'concluída' && res.aprovada === false && res.abertas.alta + res.abertas['crítica'] > 0 && /falha/.test(res.motivo), 'barra o pipeline com falha alta aberta');
+  assert.equal((await api(`/api/varreduras/${ini.j.id}?falharEm=nenhuma`)).status, 400);
+  const sarif = await api(`/api/varreduras/${ini.j.id}/sarif`);
+  const run = sarif.j.runs[0];
+  assert.ok(sarif.tipo.startsWith('application/sarif+json') && sarif.j.version === '2.1.0' && run.tool.driver.name === 'Sonda', 'SARIF 2.1.0');
+  assert.ok(run.results.length && run.results.every(x => run.tool.driver.rules.some(rr => rr.id === x.ruleId) && x.locations[0].physicalLocation.artifactLocation.uri && x.partialFingerprints['sonda/v1']), 'cada resultado tem regra, local e impressão digital');
+  assert.ok(run.tool.driver.rules.some(rr => rr.properties.tags.some(t => t.startsWith('external/cwe/')) && Number(rr.properties['security-severity']) >= 7), 'regras com CWE e nota de gravidade');
+  assert.ok((await admin('/auditoria')).html.includes('Integração Pipeline da API') || (await readFile(join(dados, 'auditoria.jsonl'), 'utf8')).includes('api:pipeline-da-api'), 'auditoria mostra de onde veio a varredura');
+  const idChave = /name="id" value="([0-9a-f-]{36})"/.exec((await admin('/integracoes')).html)[1];
+  assert.equal((await admin('/integracoes/revogar', { csrf, id: idChave })).local, '/integracoes?ok=revogada');
+  assert.equal((await api('/api/sistemas')).status, 401, 'chave revogada para na hora');
+  console.log('ok: integração com o pipeline (chave, API e SARIF)');
+
   // --- Acesso só pela Cloudflare ---
   assert.ok((await admin('/endereco')).html.includes('Acesso só pela Cloudflare'));
   assert.match((await admin('/endereco/so-cloudflare', { csrf, ligar: '1' })).html, /só aceita conexões que venham da Cloudflare/);

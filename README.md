@@ -201,6 +201,18 @@ Cada falha mostra se é **nova**, desde quando está aberta e o **prazo para cor
   - **Porta:** também muda aqui. A Sonda testa a porta nova antes e volta sozinha para a anterior se ela não abrir.
 - **Backup:** todo dia, um arquivo cifrado com senha guardado no servidor, e o botão para baixar um na hora. A restauração
   troca todos os dados pelos do backup, pela tela ou já no primeiro acesso de um servidor novo.
+- **Integrações (CI/CD):** crie uma chave para o pipeline (GitHub Actions, Azure DevOps, GitLab, Jenkins). O pipeline
+  começa a varredura, espera terminar, baixa o resultado em **SARIF** (aparece na aba Security do GitHub) e barra a versão
+  se houver falha aberta acima da gravidade escolhida. A tela mostra um exemplo pronto. A chave aparece uma vez, fica
+  guardada só como hash e pode ficar presa a um sistema.
+
+  | Rota | O que faz |
+  |---|---|
+  | `GET /api/sistemas` | Sistemas que a chave pode varrer |
+  | `POST /api/varreduras` | Começa: `{"sistema": "nome ou id", "max": 80}` |
+  | `GET /api/varreduras/<id>?falharEm=alta` | Situação, falhas abertas por gravidade e `aprovada` |
+  | `GET /api/varreduras/<id>/sarif` | Resultado em SARIF 2.1.0 |
+
 - **Configurações:** nome da empresa, prazos de correção e **fuso horário**. Num servidor em UTC, a Sonda usa o horário de
   Brasília por padrão.
 

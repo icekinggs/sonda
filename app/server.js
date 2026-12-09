@@ -55,7 +55,7 @@ const responder = (res, status, corpo, h = {}) => { res.writeHead(status, { 'con
 const ir = (res, para, h = {}) => responder(res, 303, '', { location: para, ...h });
 const AVISOS = {
   senha: 'Senha alterada.', sistema: 'Sistema salvo.', removido: 'Sistema removido.', cancelada: 'Varredura cancelada.',
-  excluida: 'Varredura excluída.', endereco: 'Configuração salva. Acompanhe abaixo.', continuando: 'Conferindo o TXT e pedindo o certificado.', tratada: 'Tratamento da falha salvo.', retestada: 'Teste de novo concluído. Veja o resultado na falha.', chamado: 'Chamado aberto. A falha ficou Em correção, com o número do chamado.', alterado: 'Usuário alterado.', instalado: 'Administrador criado. Entre com o usuário e a senha que você escolheu.', restaurado: 'Backup restaurado. Entre com um usuário e senha do backup.',
+  excluida: 'Varredura excluída.', endereco: 'Configuração salva. Acompanhe abaixo.', continuando: 'Conferindo o TXT e pedindo o certificado.', tratada: 'Tratamento da falha salvo.', retestada: 'Teste de novo concluído. Veja o resultado na falha.', chamado: 'Chamado aberto. A falha ficou Em correção, com o número do chamado.', alterado: 'Usuário alterado.', instalado: 'Administrador criado. Entre com o usuário e a senha que você escolheu.', restaurado: 'Backup restaurado. Entre com um usuário e senha do backup.', revogada: 'Chave revogada. O pipeline que a usava para de funcionar na hora.',
 };
 
 // Sessões: a chave é o hash do cookie (quem lê o arquivo não consegue entrar com ele). Ficam gravadas ao sair,
@@ -80,7 +80,7 @@ const tentativas = new Map();
 const emAndamento = new Map(); // id da varredura → AbortController
 const retestando = new Set(); // varredura+falha sendo testadas de novo
 const AGENDA = { u: { id: 'agenda', login: 'agenda', nome: 'Agenda automática' } };
-const nomes = () => ({ agenda: AGENDA.u.nome, ...Object.fromEntries(db.usuarios.map(u => [u.id, u.nome])) });
+const nomes = () => ({ agenda: AGENDA.u.nome, ...Object.fromEntries((db.preferencias.integracoes || []).map(t => ['api:' + t.id, 'Integração ' + t.nome])), ...Object.fromEntries(db.usuarios.map(u => [u.id, u.nome])) });
 // IP de quem acessa. Atrás do proxy da Cloudflare, a conexão vem dela e o IP real chega no cabeçalho
 // CF-Connecting-IP. Só confia nesse cabeçalho se a conexão vier mesmo dos endereços da Cloudflare:
 // de qualquer outro lugar ele poderia ser forjado para escapar do bloqueio de login.
@@ -464,6 +464,50 @@ for (const [k, e] of Object.entries(ESTATICOS)) {
 const lista = () => [...db.varreduras.values()].sort((a, b) => b.inicio.localeCompare(a.inicio));
 const uuidOuVazio = x => /^[0-9a-f-]{36}$/.test(x || '') ? x : '';
 
+// API para o pipeline (CI/CD): entra com a chave de integração no cabeçalho Authorization: Bearer.
+// Não usa cookie, então não precisa de CSRF. A chave só começa varreduras e lê resultados do que pode varrer.
+const baseDe = req => `${HTTPS ? 'https' : 'http'}://${/^[A-Za-z0-9.:[\]-]{1,260}$/.test(req.headers.host || '') ? req.headers.host : 'localhost'}`;
+async function api(req, res, url, caminho, ip) {
+  const json = (st, o, h = {}) => { res.writeHead(st, { ...SEG, 'content-type': 'application/json; charset=utf-8', ...h }); res.end(JSON.stringify(o, null, 2)); };
+  if (bloqueado('api:' + ip)) return json(429, { erro: 'Muitas tentativas com chave errada. Espere 15 minutos.' });
+  const chave = /^Bearer\s+(sonda_[A-Za-z0-9_-]{43})\s*$/.exec(req.headers.authorization || '')?.[1];
+  const h = chave ? Buffer.from(hashSessao(chave)) : null;
+  const t = h && (db.preferencias.integracoes || []).find(x => timingSafeEqual(Buffer.from(x.hash), h));
+  if (!t) {
+    errou('api:' + ip);
+    if (req.headers.authorization) db.auditar('api', 'login_falhou', 'chave de integração inválida ou revogada', ip);
+    return json(401, { erro: 'Chave de integração inválida ou revogada. Mande no cabeçalho Authorization: Bearer sonda_...' }, { 'www-authenticate': 'Bearer' });
+  }
+  const agora = new Date();
+  if (!t.ultimoUso || agora - new Date(t.ultimoUso) > 5 * 60e3) { t.ultimoUso = agora.toISOString(); db.salvarPreferencias(); }
+  const pode = sid => !t.sistemaId || t.sistemaId === sid;
+  const base = baseDe(req);
+  if (caminho === '/api/sistemas' && req.method === 'GET') return json(200, db.sistemas.filter(x => pode(x.id)).map(x => ({ id: x.id, nome: x.nome, url: x.url })));
+  if (caminho === '/api/varreduras' && req.method === 'POST') {
+    let corpo = '';
+    for await (const p of req) { corpo += p; if (corpo.length > 65536) return json(413, { erro: 'Corpo grande demais.' }); }
+    let d; try { d = /json/i.test(req.headers['content-type'] || '') ? JSON.parse(corpo || '{}') : Object.fromEntries(new URLSearchParams(corpo)); } catch { return json(400, { erro: 'JSON inválido.' }); }
+    if (!d || typeof d !== 'object') return json(400, { erro: 'Mande {"sistema": "nome ou id"}.' });
+    const quero = String(d.sistema || '').trim().toLowerCase();
+    const sis = db.sistemas.find(x => x.id === quero) || db.sistemas.find(x => x.nome.toLowerCase() === quero);
+    if (!sis || !pode(sis.id)) return json(404, { erro: quero ? 'Sistema não encontrado, ou esta chave não pode varrê-lo.' : 'Diga qual sistema: {"sistema": "nome ou id"}.' });
+    const u = { id: 'api:' + t.id, login: 'api:' + t.nome.replace(/\s+/g, '-').toLowerCase().slice(0, 40), nome: 'Integração ' + t.nome };
+    const v = iniciarVarredura({ u }, new URLSearchParams({ sistema: sis.id, caminho: String(d.caminho || ''), max: String(d.max || '') }), ip);
+    if (typeof v === 'string') return json(409, { erro: v });
+    return json(201, P.resultadoApi(v, '', base), { location: `/api/varreduras/${v.id}` });
+  }
+  const m = /^\/api\/varreduras\/([0-9a-f-]{36})(\/sarif)?$/.exec(caminho);
+  const v = m && db.varreduras.get(m[1]);
+  if (m && req.method === 'GET') {
+    if (!v || !pode(v.sistemaId)) return json(404, { erro: 'Varredura não encontrada.' });
+    if (m[2]) return json(200, P.sarifDe(v, base), { 'content-type': 'application/sarif+json; charset=utf-8', 'content-disposition': `attachment; filename="sonda-${v.id}.sarif"` });
+    const falharEm = { critica: 'crítica', media: 'média' }[url.searchParams.get('falharEm')] || url.searchParams.get('falharEm') || '';
+    if (falharEm && !['crítica', 'alta', 'média', 'baixa'].includes(falharEm)) return json(400, { erro: 'falharEm aceita: crítica, alta, média ou baixa.' });
+    return json(200, P.resultadoApi(v, falharEm, base));
+  }
+  return json(404, { erro: 'Rota não encontrada. Use GET /api/sistemas, POST /api/varreduras, GET /api/varreduras/<id> e GET /api/varreduras/<id>/sarif.' });
+}
+
 async function rotear(req, res) {
   const url = new URL(req.url, 'http://x');
   const caminho = url.pathname; const ip = ipDe(req);
@@ -542,6 +586,8 @@ async function rotear(req, res) {
     else { de.recuperacao = resto; db.auditar(u.login, 'codigo_recuperacao_usado', `Sobraram ${resto.length}`, ip); }
     return entrou(res, u, ip, u.login, `${COOKIE_ETAPA}=; Max-Age=0; Path=/login${HTTPS ? '; Secure' : ''}`, passo ? 'com verificação em duas etapas' : 'com código de recuperação');
   }
+
+  if (caminho === '/api' || caminho.startsWith('/api/')) return api(req, res, url, caminho, ip);
 
   const s = sessaoDe(req);
   if (!s) return ir(res, '/login');
@@ -751,7 +797,7 @@ async function rotear(req, res) {
   }
 
   // --- Daqui para baixo, só administrador ---
-  const admin = ['/sistemas', '/usuarios', '/auditoria', '/atualizacoes', '/configuracoes', '/endereco', '/avisos', '/chamados', '/backup'].some(p => caminho === p || caminho.startsWith(p + '/'));
+  const admin = ['/sistemas', '/usuarios', '/auditoria', '/atualizacoes', '/configuracoes', '/endereco', '/avisos', '/chamados', '/backup', '/integracoes'].some(p => caminho === p || caminho.startsWith(p + '/'));
   if (admin && s.u.papel !== 'admin') return responder(res, 403, P.telaErro(c, 403, 'Só administradores acessam esta página.', 'Sua conta é de analista. Se você precisa deste acesso, fale com um administrador da Sonda.'));
 
   // --- Sistemas: o escopo do que pode ser testado ---
@@ -1087,6 +1133,27 @@ async function rotear(req, res) {
   }
 
   // --- Backup e restauração ---
+  if (caminho === '/integracoes' || caminho === '/integracoes/revogar') {
+    const ints = db.preferencias.integracoes ||= [];
+    const tela = (extra = {}, status = 200) => responder(res, status, P.telaIntegracoes({ ...c, ...extra }, { tokens: ints, sistemas: db.sistemas, base: baseDe(req), novo: extra.novo }));
+    if (!f) return caminho === '/integracoes' ? tela() : ir(res, '/integracoes');
+    if (caminho === '/integracoes/revogar') {
+      const i = ints.findIndex(t => t.id === f.get('id'));
+      if (i >= 0) { const [t] = ints.splice(i, 1); await db.salvarPreferencias(); db.auditar(s.u.login, 'integracao_revogada', t.nome, ip); }
+      return ir(res, '/integracoes?ok=revogada');
+    }
+    const nome = umaLinha(f.get('nome'), 60); const sistemaId = uuidOuVazio(f.get('sistema'));
+    const form = { nome, sistema: sistemaId };
+    if (!nome) return tela({ erro: 'Dê um nome à chave.', form }, 400);
+    if (ints.some(t => t.nome.toLowerCase() === nome.toLowerCase())) return tela({ erro: 'Já existe uma chave com esse nome.', form }, 400);
+    if (sistemaId && !db.sistemas.some(x => x.id === sistemaId)) return tela({ erro: 'Escolha um sistema cadastrado.', form }, 400);
+    if (ints.length >= 50) return tela({ erro: 'Limite de 50 chaves. Revogue as que não usa mais.', form }, 400);
+    const chave = 'sonda_' + randomBytes(32).toString('base64url');
+    ints.push({ id: randomUUID(), nome, ...(sistemaId && { sistemaId }), hash: hashSessao(chave), criadoEm: new Date().toISOString(), por: s.u.login });
+    await db.salvarPreferencias();
+    db.auditar(s.u.login, 'integracao_criada', `${nome}: ${sistemaId ? db.sistemas.find(x => x.id === sistemaId).nome : 'todos os sistemas'}`, ip);
+    return tela({ novo: { nome, chave } });
+  }
   if (caminho === '/backup' || caminho.startsWith('/backup/')) {
     const tela = async (extra = {}, status = 200) => responder(res, status, P.telaBackup({ ...c, ...extra }, {
       b: db.preferencias.backup || {}, guardados: await db.backupsGuardados(), pasta: db.PASTA_BACKUPS, antes: db.PASTA_ANTES,
