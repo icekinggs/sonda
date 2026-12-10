@@ -1,0 +1,546 @@
+{
+ "versao": 1,
+ "comentario": "Rede: cliente HTTP do motor, TLS, Nuclei, APIs (OpenAPI), descoberta de nomes, portas de serviços internos, tomada de subdomínio e e-mail do domínio. Gerado por ferramentas/exportar-regras-rede.mjs.",
+ "cliente": {
+  "comentario": "Cabeçalhos que toda requisição do motor manda (navegador comum + \"Sonda\" no fim). Limites iguais aos da versão em JavaScript.",
+  "agente": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36 Sonda/1.0",
+  "aceitar": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+  "idioma": "pt-BR,pt;q=0.9,en;q=0.8",
+  "tipoFormulario": "application/x-www-form-urlencoded",
+  "tempoMs": 15000,
+  "maxCorpo": 2000000
+ },
+ "formularios": {
+  "comentario": "Como reconhecer o campo do usuário e o do código de verificação (2 fatores), e o valor de exemplo de cada tipo de campo.",
+  "nomeUsuario": "(?i)user|login|email|cpf|usuario|matricula",
+  "nomeCodigo": "(?i)otp|totp|mfa|2fa|codigo|code|verifica|pin|otc",
+  "naoCodigo": "(?i)csrf|xsrf|state|nonce|authenticity",
+  "autocompleteCodigo": "(?i)one-time-code",
+  "valorMarcado": "on",
+  "valorEmail": "teste@exemplo.com",
+  "valorNumero": "1",
+  "valorTexto": "teste"
+ },
+ "jwt": {
+  "comentario": "Segredos de assinatura de JWT mais comuns: se o token do sistema bater com um destes, ele é forjável.",
+  "segredos": [
+   "secret",
+   "password",
+   "123456",
+   "changeme",
+   "key",
+   "jwt",
+   "admin",
+   "test",
+   "your-256-bit-secret",
+   "supersecret"
+  ]
+ },
+ "tls": {
+  "comentario": "Prazo do certificado (gravidade por dias até vencer) e as sondas de protocolo antigo, cifra fraca e troca de chave sem sigilo (ClientHello montado com estes bytes).",
+  "prazo": [
+   {
+    "dias": 7,
+    "sev": "alta"
+   },
+   {
+    "dias": 15,
+    "sev": "média"
+   },
+   {
+    "dias": 30,
+    "sev": "baixa"
+   }
+  ],
+  "tempoMs": 8000,
+  "sondas": {
+   "antigo": {
+    "versaoRegistro": "0301",
+    "versaoHello": "0302",
+    "versoesAceitas": [
+     "0301",
+     "0302"
+    ],
+    "cifras": [
+     {
+      "nome": "ECDHE-ECDSA-AES256-SHA",
+      "codigo": "c00a"
+     },
+     {
+      "nome": "ECDHE-RSA-AES256-SHA",
+      "codigo": "c014"
+     },
+     {
+      "nome": "DHE-RSA-AES256-SHA",
+      "codigo": "0039"
+     },
+     {
+      "nome": "ECDHE-ECDSA-AES128-SHA",
+      "codigo": "c009"
+     },
+     {
+      "nome": "ECDHE-RSA-AES128-SHA",
+      "codigo": "c013"
+     },
+     {
+      "nome": "DHE-RSA-AES128-SHA",
+      "codigo": "0033"
+     },
+     {
+      "nome": "AES256-SHA",
+      "codigo": "0035"
+     },
+     {
+      "nome": "AES128-SHA",
+      "codigo": "002f"
+     },
+     {
+      "nome": "CAMELLIA256-SHA",
+      "codigo": "0084"
+     },
+     {
+      "nome": "CAMELLIA128-SHA",
+      "codigo": "0041"
+     },
+     {
+      "nome": "DES-CBC3-SHA",
+      "codigo": "000a"
+     },
+     {
+      "nome": "ECDHE-RSA-DES-CBC3-SHA",
+      "codigo": "c012"
+     },
+     {
+      "nome": "EDH-RSA-DES-CBC3-SHA",
+      "codigo": "0016"
+     },
+     {
+      "nome": "RC4-SHA",
+      "codigo": "0005"
+     },
+     {
+      "nome": "RC4-MD5",
+      "codigo": "0004"
+     },
+     {
+      "nome": "ECDHE-RSA-RC4-SHA",
+      "codigo": "c011"
+     }
+    ],
+    "extensoes": [
+     {
+      "tipo": "000a",
+      "dados": "000a001d001700180019001e"
+     },
+     {
+      "tipo": "000b",
+      "dados": "0100"
+     },
+     {
+      "tipo": "ff01",
+      "dados": "00"
+     }
+    ]
+   },
+   "cifraFraca": {
+    "versaoRegistro": "0301",
+    "versaoHello": "0303",
+    "versoesAceitas": [
+     "0303"
+    ],
+    "cifras": [
+     {
+      "nome": "DES-CBC3-SHA",
+      "codigo": "000a"
+     },
+     {
+      "nome": "ECDHE-RSA-DES-CBC3-SHA",
+      "codigo": "c012"
+     },
+     {
+      "nome": "EDH-RSA-DES-CBC3-SHA",
+      "codigo": "0016"
+     },
+     {
+      "nome": "RC4-SHA",
+      "codigo": "0005"
+     },
+     {
+      "nome": "RC4-MD5",
+      "codigo": "0004"
+     },
+     {
+      "nome": "ECDHE-RSA-RC4-SHA",
+      "codigo": "c011"
+     },
+     {
+      "nome": "NULL-SHA",
+      "codigo": "0002"
+     },
+     {
+      "nome": "NULL-MD5",
+      "codigo": "0001"
+     },
+     {
+      "nome": "NULL-SHA256",
+      "codigo": "003b"
+     },
+     {
+      "nome": "EXP-RC4-MD5",
+      "codigo": "0003"
+     },
+     {
+      "nome": "EXP-DES-CBC-SHA",
+      "codigo": "0008"
+     },
+     {
+      "nome": "DES-CBC-SHA",
+      "codigo": "0009"
+     }
+    ],
+    "extensoes": [
+     {
+      "tipo": "000a",
+      "dados": "000a001d001700180019001e"
+     },
+     {
+      "tipo": "000b",
+      "dados": "0100"
+     },
+     {
+      "tipo": "000d",
+      "dados": "001a0401050106010403050306030804080508060201020302020402"
+     },
+     {
+      "tipo": "ff01",
+      "dados": "00"
+     }
+    ]
+   },
+   "semPfs": {
+    "versaoRegistro": "0301",
+    "versaoHello": "0303",
+    "versoesAceitas": [
+     "0303"
+    ],
+    "cifras": [
+     {
+      "nome": "AES128-GCM-SHA256",
+      "codigo": "009c"
+     },
+     {
+      "nome": "AES256-GCM-SHA384",
+      "codigo": "009d"
+     },
+     {
+      "nome": "AES128-SHA",
+      "codigo": "002f"
+     },
+     {
+      "nome": "AES256-SHA",
+      "codigo": "0035"
+     },
+     {
+      "nome": "AES128-SHA256",
+      "codigo": "003c"
+     },
+     {
+      "nome": "AES256-SHA256",
+      "codigo": "003d"
+     }
+    ],
+    "extensoes": [
+     {
+      "tipo": "000d",
+      "dados": "001a0401050106010403050306030804080508060201020302020402"
+     },
+     {
+      "tipo": "ff01",
+      "dados": "00"
+     }
+    ]
+   }
+  }
+ },
+ "nuclei": {
+  "comentario": "Nuclei opcional: executável (variável de ambiente, pasta ao lado da Sonda ou PATH), argumentos ({alvo} = endereço) e gravidades.",
+  "executavel": "nuclei",
+  "variavel": "NUCLEI_BIN",
+  "pasta": "bin",
+  "argumentos": [
+   "-u",
+   "{alvo}",
+   "-jsonl",
+   "-silent",
+   "-nc",
+   "-rl",
+   "30",
+   "-severity",
+   "low,medium,high,critical",
+   "-etags",
+   "dos,intrusive,fuzz"
+  ],
+  "argumentoTemplate": "-id",
+  "argumentoCabecalho": "-H",
+  "gravidades": {
+   "critical": "crítica",
+   "high": "alta",
+   "medium": "média",
+   "low": "baixa",
+   "info": "info"
+  },
+  "riscoPadrao": "Detectado por template do Nuclei.",
+  "correcaoPadrao": "Ver as referências do template {id}."
+ },
+ "api": {
+  "comentario": "Onde as ferramentas mais comuns publicam a especificação Swagger/OpenAPI e os valores de exemplo por formato.",
+  "caminhos": [
+   "openapi.json",
+   "swagger.json",
+   "v3/api-docs",
+   "v2/api-docs",
+   "swagger/v1/swagger.json",
+   "api-docs",
+   "api/openapi.json",
+   "api/swagger.json"
+  ],
+  "metodos": [
+   "get",
+   "post",
+   "put",
+   "patch"
+  ],
+  "exemplosFormato": {
+   "email": "teste@exemplo.com",
+   "date": "2026-01-01",
+   "date-time": "2026-01-01T00:00:00Z",
+   "uuid": "00000000-0000-4000-8000-000000000000",
+   "uri": "https://exemplo.com"
+  },
+  "valorTexto": "teste",
+  "maxRotas": 300,
+  "maxPropriedades": 30
+ },
+ "descoberta": {
+  "comentario": "Nomes do domínio nos certificados públicos (crt.sh). {q} = prefixo + domínio. Nome esquecido = homologação, teste, admin etc.",
+  "dominioOk": {
+   "expressao": "^([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z][a-z0-9-]{0,62}$",
+   "min": 3,
+   "max": 253
+  },
+  "nomeEsquecido": "(?i)(^|[.-])(homolog\\w*|hml|hmg|teste?s?|test|dev|desenv\\w*|stage|staging|stg|qa|uat|old|antigo|legado|legacy|backup|bkp|tmp|temp|admin|painel|beta|demo|sandbox|preprod|pre-prod)([.-]|\\d|$)",
+  "prefixoConsulta": "%.",
+  "consulta": "?q={q}&output=json",
+  "maxNomes": 1000,
+  "maxResposta": 41943040,
+  "tempoMs": 60000,
+  "dnsPorVez": 16,
+  "dnsTempoMs": 3000
+ },
+ "portas": {
+  "comentario": "Portas de serviços internos: só conexão TCP e um comando de leitura inofensivo. \"teste\" aponta para semSenha; \"http\" faz GET no caminho e procura a expressão no corpo.",
+  "lista": [
+   {
+    "porta": 21,
+    "nome": "FTP (senhas trafegam sem criptografia)"
+   },
+   {
+    "porta": 23,
+    "nome": "Telnet (senhas trafegam sem criptografia)"
+   },
+   {
+    "porta": 445,
+    "nome": "SMB (compartilhamento de arquivos do Windows)"
+   },
+   {
+    "porta": 1433,
+    "nome": "SQL Server"
+   },
+   {
+    "porta": 1521,
+    "nome": "Oracle"
+   },
+   {
+    "porta": 3306,
+    "nome": "MySQL/MariaDB"
+   },
+   {
+    "porta": 5432,
+    "nome": "PostgreSQL"
+   },
+   {
+    "porta": 27017,
+    "nome": "MongoDB"
+   },
+   {
+    "porta": 3389,
+    "nome": "Área de trabalho remota (RDP)"
+   },
+   {
+    "porta": 5900,
+    "nome": "VNC (acesso remoto)"
+   },
+   {
+    "porta": 6379,
+    "nome": "Redis",
+    "teste": "redis"
+   },
+   {
+    "porta": 11211,
+    "nome": "Memcached",
+    "teste": "memcached"
+   },
+   {
+    "porta": 9200,
+    "nome": "Elasticsearch",
+    "http": {
+     "caminho": "/",
+     "espera": "(?m)cluster_name"
+    }
+   },
+   {
+    "porta": 5984,
+    "nome": "CouchDB",
+    "http": {
+     "caminho": "/_all_dbs",
+     "espera": "(?m)^\\["
+    }
+   },
+   {
+    "porta": 2375,
+    "nome": "API do Docker sem TLS",
+    "http": {
+     "caminho": "/version",
+     "espera": "(?m)ApiVersion"
+    }
+   }
+  ],
+  "semSenha": {
+   "redis": {
+    "envio": "PING\r\n",
+    "espera": "^\\+PONG",
+    "diz": "respondeu PING sem pedir senha"
+   },
+   "memcached": {
+    "envio": "stats\r\n",
+    "espera": "(?m)^STAT ",
+    "diz": "mostrou as estatísticas sem pedir senha"
+   }
+  },
+  "enderecoLocal": "^(localhost|127\\.|::1$|0\\.)",
+  "tempoMs": 2500,
+  "maxDados": 4096
+ },
+ "tomada": {
+  "comentario": "Provedores de nuvem onde um CNAME pendurado pode ser tomado: expressão do alvo do CNAME e, se houver, o texto da página quando o serviço não existe mais.",
+  "provedores": [
+   {
+    "nome": "\\.(azurewebsites\\.net|cloudapp\\.net|cloudapp\\.azure\\.com|trafficmanager\\.net|blob\\.core\\.windows\\.net|azureedge\\.net|azure-api\\.net|azurefd\\.net|azurestaticapps\\.net|azurecontainer\\.io)$",
+    "provedor": "Microsoft Azure"
+   },
+   {
+    "nome": "\\.elasticbeanstalk\\.com$",
+    "provedor": "AWS Elastic Beanstalk"
+   },
+   {
+    "nome": "(^|\\.)s3[.-]([a-z0-9-]+\\.)?amazonaws\\.com$|\\.s3-website[.-][a-z0-9-]+\\.amazonaws\\.com$",
+    "provedor": "Amazon S3",
+    "pagina": "NoSuchBucket|The specified bucket does not exist"
+   },
+   {
+    "nome": "\\.github\\.io$",
+    "provedor": "GitHub Pages",
+    "pagina": "There isn't a GitHub Pages site here"
+   },
+   {
+    "nome": "\\.(herokuapp|herokudns)\\.com$",
+    "provedor": "Heroku",
+    "pagina": "no-such-app|No such app"
+   },
+   {
+    "nome": "\\.myshopify\\.com$",
+    "provedor": "Shopify",
+    "pagina": "Sorry, this shop is currently unavailable"
+   },
+   {
+    "nome": "\\.pantheonsite\\.io$",
+    "provedor": "Pantheon",
+    "pagina": "404 error unknown site"
+   },
+   {
+    "nome": "\\.surge\\.sh$",
+    "provedor": "Surge",
+    "pagina": "project not found"
+   },
+   {
+    "nome": "\\.bitbucket\\.io$",
+    "provedor": "Bitbucket",
+    "pagina": "Repository not found"
+   },
+   {
+    "nome": "\\.ghost\\.io$",
+    "provedor": "Ghost",
+    "pagina": "Domain error|no longer here"
+   },
+   {
+    "nome": "\\.zendesk\\.com$",
+    "provedor": "Zendesk",
+    "pagina": "Help Center Closed"
+   },
+   {
+    "nome": "\\.readthedocs\\.io$",
+    "provedor": "Read the Docs",
+    "pagina": "unknown to Read the Docs"
+   },
+   {
+    "nome": "\\.fastly\\.net$",
+    "provedor": "Fastly",
+    "pagina": "Fastly error: unknown domain"
+   }
+  ],
+  "maxSaltos": 6,
+  "dnsTempoMs": 3000,
+  "paginaTempoMs": 8000,
+  "agente": "Sonda",
+  "maxPagina": 65536
+ },
+ "email": {
+  "comentario": "SPF e DMARC do domínio. segundoNivel soma-se aos rótulos de cadastro.json (empresa.com.br tem 3 partes). Domínios internos não são consultados.",
+  "segundoNivel": [
+   "co",
+   "ac",
+   "or",
+   "ne",
+   "go",
+   "nom",
+   "eng",
+   "adv",
+   "med",
+   "ind",
+   "inf",
+   "sp",
+   "rj",
+   "mg",
+   "ltd",
+   "plc"
+  ],
+  "internos": [
+   "local",
+   "localhost",
+   "internal",
+   "intranet",
+   "lan",
+   "home",
+   "corp",
+   "test",
+   "example",
+   "invalid"
+  ],
+  "spf": "(?i)^v=spf1(\\s|$)",
+  "spfTodos": "(?i)(^|\\s)([+?~-]?)all(\\s|$)",
+  "spfRedirect": "(?i)redirect=",
+  "dmarc": "(?i)^v=DMARC1",
+  "dmarcPolitica": "(?i)(?:^|;)\\s*p\\s*=\\s*(\\w+)",
+  "dnsTempoMs": 5000
+ }
+}

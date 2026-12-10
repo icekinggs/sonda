@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import http from 'node:http';
 import net from 'node:net';
 import https from 'node:https';
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { mkdtemp, mkdir, writeFile, readFile, rm, readdir } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -49,6 +49,12 @@ const github = http.createServer((req, res) => {
   if (req.url === '/repos/icekinggs/sonda/commits/main') return json(commit);
   if (req.url.startsWith('/repos/icekinggs/sonda/compare/')) return json({ commits: [commit] });
   if (req.url === `/repos/icekinggs/sonda/tarball/${publicado.sha}`) { res.writeHead(200); return res.end(tar(publicado.arquivos, 'icekinggs-sonda-' + publicado.sha.slice(0, 7))); }
+  // Modo Go: releases com o executável desta máquina e a assinatura (ids ímpares = executável, pares = .sig).
+  if (EXE && req.url.startsWith('/repos/icekinggs/sonda/releases?')) return json(releasesGo.map((r, i) => ({ tag_name: 'v' + r.versao, name: r.nome, body: r.corpo, draft: false, prerelease: false, published_at: '2026-12-08T12:00:00Z', target_commitish: 'main',
+    assets: [{ id: 2 * i + 1, name: ASSET_GO, size: r.exe.length }, { id: 2 * i + 2, name: ASSET_GO + '.sig', size: r.sig.length }] })));
+  const asset = EXE && /^\/repos\/icekinggs\/sonda\/releases\/assets\/(\d+)$/.exec(req.url);
+  const rel = asset && releasesGo[Math.floor((asset[1] - 1) / 2)];
+  if (rel && req.headers.accept === 'application/octet-stream') { res.writeHead(200); return res.end(asset[1] % 2 ? rel.exe : rel.sig); }
   res.writeHead(404); res.end();
 });
 await new Promise(r => github.listen(0, '127.0.0.1', r));
@@ -153,10 +159,28 @@ await new Promise(r => apiJira.listen(0, '127.0.0.1', r));
 let saida = '';
 // SONDA_EXECUTAVEL: roda o teste contra a versão em Go (caminho do executável) em vez do iniciar.js.
 const EXE = process.env.SONDA_EXECUTAVEL;
+// Modo Go: as versões novas são o próprio código compilado com outro número (go build -tags testechave), assinadas
+// com uma chave de teste que o executável aceita por SONDA_CHAVE_TESTE (só no build de teste). SONDA_GO: o "go" a usar.
+const NOME_EXE_GO = process.platform === 'win32' ? 'sonda.exe' : 'sonda';
+const ASSET_GO = `sonda-${{ win32: 'windows' }[process.platform] || process.platform}-${{ x64: 'amd64', ia32: '386' }[process.arch] || process.arch}${process.platform === 'win32' ? '.exe' : ''}`;
+const chaveGo = generateKeyPairSync('ed25519'); const chaveIntrusaGo = generateKeyPairSync('ed25519');
+const CHAVE_TESTE = Buffer.from(chaveGo.publicKey.export({ format: 'jwk' }).x, 'base64url').toString('base64');
+const releaseGo = (versao, nome, corpo, exe, chave = chaveGo) => ({ versao, nome, corpo, exe, sig: Buffer.from(sign(null, Buffer.concat([Buffer.from('sonda-executavel-v1\n'), exe]), chave.privateKey).toString('base64') + '\n') });
+let releasesGo = [];
+const pastaGo = EXE && await mkdtemp(join(tmpdir(), 'sonda-teste-go-'));
+const compilarGo = (versao, commit, defeito) => new Promise((ok, falha) => {
+  const saidaExe = join(pastaGo, `${versao}-${NOME_EXE_GO}`);
+  const ld = `-X main.versaoNumero=${versao} -X main.versaoCommit=${commit} -X main.versaoData=2026-12-08T12:00:00Z${defeito ? ' -X main.versaoDefeito=1' : ''}`;
+  const p = spawn(process.env.SONDA_GO || 'go', ['build', '-tags', 'testechave', '-ldflags', ld, '-o', saidaExe, './cmd/sonda'], { cwd: RAIZ, stdio: ['ignore', 'inherit', 'inherit'] });
+  p.on('error', falha);
+  p.on('exit', c => c === 0 ? readFile(saidaExe).then(ok, falha) : falha(new Error('go build falhou para ' + versao)));
+});
+const versoesGo = EXE && (async () => [await compilarGo('900.0.0', SHA_BOM), await compilarGo('900.1.0', 'c'.repeat(40)), await compilarGo('900.2.0', SHA_QUEBRADO, true)])();
+if (versoesGo) versoesGo.catch(() => {}); // o erro aparece quando o teste de atualização esperar por elas
 const subir = () => {
   const p = spawn(EXE || process.execPath, EXE ? ['--dados', dados] : [join(APP, 'iniciar.js'), '--dados', dados], {
     stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, SONDA_API_GITHUB: `http://127.0.0.1:${github.address().port}`, SONDA_API_TELEGRAM: `http://127.0.0.1:${apiTelegram.address().port}`, SONDA_AGENDA_INTERVALO: '500', SONDA_CHAMADOS_LIVRE: '1', SONDA_CERT_HORA: '0', SONDA_CRTSH_URL: `http://127.0.0.1:${crtsh.address().port}/`, SONDA_SSO_HTTP: '1', TZ: 'UTC',
-      SONDA_OSV_URL: urlFontes + '/osv', SONDA_NVD_URL: urlFontes + '/nvd', SONDA_EOL_URL: urlFontes + '/eol/', SONDA_NVD_PAUSA: '0', SONDA_BASE_ESPERA: '1000000000' },
+      SONDA_OSV_URL: urlFontes + '/osv', SONDA_NVD_URL: urlFontes + '/nvd', SONDA_EOL_URL: urlFontes + '/eol/', SONDA_NVD_PAUSA: '0', SONDA_BASE_ESPERA: '1000000000', ...(EXE && { SONDA_CHAVE_TESTE: CHAVE_TESTE }) },
   });
   p.stdout.on('data', d => saida += d); p.stderr.on('data', d => saida += d);
   return p;
@@ -627,56 +651,109 @@ try {
   console.log('ok: base de falhas conhecidas');
 
   // --- Atualização com um clique ---
-  const telaAtu = (await admin('/atualizacoes/verificar', { csrf })).html;
-  assert.ok(telaAtu.includes('Versão nova de teste') && telaAtu.includes('Atualizar agora') && telaAtu.includes('>Novidade<'), 'mostra a versão nova com a nota');
-  assert.match((await admin('/')).html, /Nova versão disponível/, 'aviso para o admin em todas as páginas');
-  assert.match((await admin('/atualizacoes/aplicar', { csrf })).html, /Atualizando/);
   const rodape = sha => esperar(async () => (await fetch(BASE + '/login')).ok && (await (await fetch(BASE + '/login')).text()).includes('<span class="mono">' + sha.slice(0, 7)));
-  assert.ok(await rodape(SHA_BOM), 'reiniciou já na versão nova');
-  assert.ok(existsSync(join(dados, 'versoes', SHA_BOM, 'server.js')), 'versão nova fica na pasta de dados');
   const entrar = async () => { await admin('/login', { login: 'admin', senha: inst.senha }); csrf = await admin.csrf(); };
-  assert.equal((await admin('/login')).local, '/', 'logado e voltando para a entrada, vai direto para a visão geral');
-  // Sessão sobrevive à atualização: o mesmo cookie continua valendo, sem pedir login de novo.
-  assert.equal((await admin('/sistemas')).status, 200, 'continua logado depois de atualizar');
-  assert.ok(!(await readFile(join(dados, 'sessoes.json'), 'utf8')).includes(admin.cookie().split('=')[1]), 'o arquivo de sessões não guarda o cookie');
-  assert.match((await admin('/atualizacoes/verificar', { csrf })).html, /Está na versão mais nova/, 'o formulário de antes continua valendo');
-  assert.ok((await admin('/sistemas')).html.includes('App de teste'), 'dados continuam depois de atualizar');
-
-  // Nota de atualização: aparece uma vez no primeiro acesso depois de atualizar.
   const SHA_NOTA = 'c'.repeat(40);
-  publicado = { sha: SHA_NOTA, mensagem: 'Mais verificações no scanner\n\n- SQL Injection <cego>\n- GraphQL aberto', arquivos: comPastaApp(codigo) };
-  await admin('/atualizacoes/verificar', { csrf });
-  await admin('/atualizacoes/aplicar', { csrf });
-  assert.ok(await rodape(SHA_NOTA), 'subiu na versão com nota');
-  await entrar();
-  const comNota = (await admin('/sistemas')).html;
-  assert.ok(comNota.includes('O que mudou') && comNota.includes('Mais verificações no scanner') && comNota.includes('<li>SQL Injection &#60;cego&#62;</li>'), 'mostra a nota com os itens do commit (escapados)');
-  const visto = await admin('/novidades/visto', { csrf, volta: '/sistemas' });
-  assert.equal(visto.local, '/sistemas', 'fecha e volta para a mesma página');
-  assert.ok(!(await admin('/sistemas')).html.includes('O que mudou'), 'não mostra de novo depois de fechar');
-  assert.equal((await admin('/novidades/visto', { csrf, volta: '//site-mau.example' })).local, '/', 'não redireciona para outro site');
-  assert.ok(existsSync(join(dados, `notas-${SHA_NOTA}.json`)), 'guarda a nota em cache');
+  if (EXE) {
+    // Modo Go: as versões são releases do GitHub com o executável assinado (Ed25519). Aqui a chave é a de teste
+    // (SONDA_CHAVE_TESTE), que só vale se o SONDA_EXECUTAVEL foi compilado com -tags testechave.
+    assert.match(spawnSync(EXE, ['--versao'], { encoding: 'utf8' }).stdout, /SONDA_CHAVE_TESTE/, 'compile o SONDA_EXECUTAVEL com -tags testechave para testar a atualização');
+    const [exeBom, exeNota, exeQuebrado] = await versoesGo;
+    releasesGo = [releaseGo('900.0.0', 'Versão nova de teste', '- Item da versão nova', exeBom)];
+    const telaAtu = (await admin('/atualizacoes/verificar', { csrf })).html;
+    assert.ok(telaAtu.includes('Versão nova de teste') && telaAtu.includes('Atualizar agora') && telaAtu.includes('>Novidade<'), 'mostra a versão nova com a nota');
+    assert.match((await admin('/')).html, /Nova versão disponível/, 'aviso para o admin em todas as páginas');
+    assert.match((await admin('/atualizacoes/aplicar', { csrf })).html, /Atualizando/);
+    assert.ok(await rodape(SHA_BOM), 'reiniciou já na versão nova');
+    assert.ok(existsSync(join(dados, 'versoes', '900.0.0', NOME_EXE_GO)), 'versão nova fica na pasta de dados');
+    assert.equal((await admin('/login')).local, '/', 'logado e voltando para a entrada, vai direto para a visão geral');
+    assert.equal((await admin('/sistemas')).status, 200, 'continua logado depois de atualizar');
+    assert.ok(!(await readFile(join(dados, 'sessoes.json'), 'utf8')).includes(admin.cookie().split('=')[1]), 'o arquivo de sessões não guarda o cookie');
+    assert.match((await admin('/atualizacoes/verificar', { csrf })).html, /Está na versão mais nova/, 'o formulário de antes continua valendo');
+    assert.ok((await admin('/sistemas')).html.includes('App de teste'), 'dados continuam depois de atualizar');
 
-  // Versão quebrada: não sobe, e o inicializador volta sozinho para a anterior.
-  publicado = { sha: SHA_QUEBRADO, mensagem: 'Versão com defeito', arquivos: { ...codigo, 'server.js': Buffer.from("throw new Error('defeito de teste');\n") } };
-  await admin('/atualizacoes/verificar', { csrf });
-  await admin('/atualizacoes/aplicar', { csrf });
-  assert.ok(await esperar(() => existsSync(join(dados, 'atualizacao-falhou.json')), 40000), 'percebe que a versão nova não sobe');
-  assert.ok(await rodape(SHA_NOTA), 'voltou para a versão anterior');
-  await entrar();
-  assert.match((await admin('/atualizacoes')).html, /não conseguiu subir/, 'avisa o admin que voltou');
-  assert.deepEqual((await readdir(join(dados, 'versoes'))).sort(), [SHA_BOM, SHA_QUEBRADO, SHA_NOTA].sort());
-  console.log('ok: sistema completo funcionando (inclui login automático e atualização)');
+    // Assinatura de outra chave: recusada antes de gravar qualquer coisa, e fica na auditoria.
+    releasesGo.push(releaseGo('900.0.5', 'Versão adulterada', '', exeNota, chaveIntrusaGo));
+    await admin('/atualizacoes/verificar', { csrf });
+    assert.match((await admin('/atualizacoes/aplicar', { csrf })).html, /assinatura do executável da versão 900\.0\.5 não confere/, 'recusa executável com assinatura inválida');
+    assert.ok(!existsSync(join(dados, 'versoes', '900.0.5')), 'executável recusado não chega ao disco');
+    assert.equal(JSON.parse(await readFile(join(dados, 'versao-ativa.json'), 'utf8')).versao, '900.0.0', 'continua na versão de antes');
+    assert.match((await admin('/auditoria')).html, /assinatura inválida, nada foi instalado/, 'a recusa fica na auditoria');
+    releasesGo.pop();
 
-  // --- Versão baixada por um atualizador antigo, sem o dominio.js: completa sozinha e reinicia ---
-  publicado = { sha: SHA_NOTA, mensagem: 'Mais verificações no scanner', arquivos: codigo };
-  proc.kill(); await new Promise(r => proc.once('exit', r));
-  await rm(join(dados, 'versoes', SHA_NOTA, 'dominio.js'));
-  saida = ''; proc = subir();
-  assert.ok(await esperar(() => existsSync(join(dados, 'versoes', SHA_NOTA, 'dominio.js'))), 'baixa o arquivo que faltava');
-  assert.ok(await esperar(async () => (await fetch(BASE + '/login')).ok), 'volta a subir');
-  await entrar();
-  assert.ok((await admin('/endereco')).html.includes('Salvar e aplicar'), 'tela de endereço funciona depois de completar');
+    // Nota de atualização: aparece uma vez no primeiro acesso depois de atualizar.
+    releasesGo.push(releaseGo('900.1.0', 'Mais verificações no scanner', '- SQL Injection <cego>\n- GraphQL aberto', exeNota));
+    await admin('/atualizacoes/verificar', { csrf });
+    await admin('/atualizacoes/aplicar', { csrf });
+    assert.ok(await rodape(SHA_NOTA), 'subiu na versão com nota');
+    await entrar();
+    const comNota = (await admin('/sistemas')).html;
+    assert.ok(comNota.includes('O que mudou') && comNota.includes('Mais verificações no scanner') && comNota.includes('<li>SQL Injection &#60;cego&#62;</li>'), 'mostra a nota com os itens da release (escapados)');
+    const visto = await admin('/novidades/visto', { csrf, volta: '/sistemas' });
+    assert.equal(visto.local, '/sistemas', 'fecha e volta para a mesma página');
+    assert.ok(!(await admin('/sistemas')).html.includes('O que mudou'), 'não mostra de novo depois de fechar');
+    assert.ok(existsSync(join(dados, 'notas-900.1.0.json')), 'guarda a nota em cache');
+
+    // Versão que não sobe (assinada e respondendo ao --versao, mas o servidor cai): o inicializador volta sozinho.
+    releasesGo.push(releaseGo('900.2.0', 'Versão com defeito', '', exeQuebrado));
+    await admin('/atualizacoes/verificar', { csrf });
+    await admin('/atualizacoes/aplicar', { csrf });
+    assert.ok(await esperar(() => existsSync(join(dados, 'atualizacao-falhou.json')), 60000), 'percebe que a versão nova não sobe');
+    assert.ok(await rodape(SHA_NOTA), 'voltou para a versão anterior');
+    await entrar();
+    assert.match((await admin('/atualizacoes')).html, /não conseguiu subir/, 'avisa o admin que voltou');
+    assert.equal(JSON.parse(await readFile(join(dados, 'atualizacao-falhou.json'), 'utf8')).commit, SHA_QUEBRADO, 'registra qual versão falhou');
+    assert.deepEqual((await readdir(join(dados, 'versoes'))).sort(), ['900.0.0', '900.1.0', '900.2.0']);
+    console.log('ok: atualização pelo GitHub (Go: release assinada, assinatura inválida recusada, volta automática)');
+  } else {
+    const telaAtu = (await admin('/atualizacoes/verificar', { csrf })).html;
+    assert.ok(telaAtu.includes('Versão nova de teste') && telaAtu.includes('Atualizar agora') && telaAtu.includes('>Novidade<'), 'mostra a versão nova com a nota');
+    assert.match((await admin('/')).html, /Nova versão disponível/, 'aviso para o admin em todas as páginas');
+    assert.match((await admin('/atualizacoes/aplicar', { csrf })).html, /Atualizando/);
+    assert.ok(await rodape(SHA_BOM), 'reiniciou já na versão nova');
+    assert.ok(existsSync(join(dados, 'versoes', SHA_BOM, 'server.js')), 'versão nova fica na pasta de dados');
+    assert.equal((await admin('/login')).local, '/', 'logado e voltando para a entrada, vai direto para a visão geral');
+    // Sessão sobrevive à atualização: o mesmo cookie continua valendo, sem pedir login de novo.
+    assert.equal((await admin('/sistemas')).status, 200, 'continua logado depois de atualizar');
+    assert.ok(!(await readFile(join(dados, 'sessoes.json'), 'utf8')).includes(admin.cookie().split('=')[1]), 'o arquivo de sessões não guarda o cookie');
+    assert.match((await admin('/atualizacoes/verificar', { csrf })).html, /Está na versão mais nova/, 'o formulário de antes continua valendo');
+    assert.ok((await admin('/sistemas')).html.includes('App de teste'), 'dados continuam depois de atualizar');
+
+    // Nota de atualização: aparece uma vez no primeiro acesso depois de atualizar.
+    publicado = { sha: SHA_NOTA, mensagem: 'Mais verificações no scanner\n\n- SQL Injection <cego>\n- GraphQL aberto', arquivos: comPastaApp(codigo) };
+    await admin('/atualizacoes/verificar', { csrf });
+    await admin('/atualizacoes/aplicar', { csrf });
+    assert.ok(await rodape(SHA_NOTA), 'subiu na versão com nota');
+    await entrar();
+    const comNota = (await admin('/sistemas')).html;
+    assert.ok(comNota.includes('O que mudou') && comNota.includes('Mais verificações no scanner') && comNota.includes('<li>SQL Injection &#60;cego&#62;</li>'), 'mostra a nota com os itens do commit (escapados)');
+    const visto = await admin('/novidades/visto', { csrf, volta: '/sistemas' });
+    assert.equal(visto.local, '/sistemas', 'fecha e volta para a mesma página');
+    assert.ok(!(await admin('/sistemas')).html.includes('O que mudou'), 'não mostra de novo depois de fechar');
+    assert.equal((await admin('/novidades/visto', { csrf, volta: '//site-mau.example' })).local, '/', 'não redireciona para outro site');
+    assert.ok(existsSync(join(dados, `notas-${SHA_NOTA}.json`)), 'guarda a nota em cache');
+
+    // Versão quebrada: não sobe, e o inicializador volta sozinho para a anterior.
+    publicado = { sha: SHA_QUEBRADO, mensagem: 'Versão com defeito', arquivos: { ...codigo, 'server.js': Buffer.from("throw new Error('defeito de teste');\n") } };
+    await admin('/atualizacoes/verificar', { csrf });
+    await admin('/atualizacoes/aplicar', { csrf });
+    assert.ok(await esperar(() => existsSync(join(dados, 'atualizacao-falhou.json')), 40000), 'percebe que a versão nova não sobe');
+    assert.ok(await rodape(SHA_NOTA), 'voltou para a versão anterior');
+    await entrar();
+    assert.match((await admin('/atualizacoes')).html, /não conseguiu subir/, 'avisa o admin que voltou');
+    assert.deepEqual((await readdir(join(dados, 'versoes'))).sort(), [SHA_BOM, SHA_QUEBRADO, SHA_NOTA].sort());
+    console.log('ok: sistema completo funcionando (inclui login automático e atualização)');
+
+    // --- Versão baixada por um atualizador antigo, sem o dominio.js: completa sozinha e reinicia ---
+    publicado = { sha: SHA_NOTA, mensagem: 'Mais verificações no scanner', arquivos: codigo };
+    proc.kill(); await new Promise(r => proc.once('exit', r));
+    await rm(join(dados, 'versoes', SHA_NOTA, 'dominio.js'));
+    saida = ''; proc = subir();
+    assert.ok(await esperar(() => existsSync(join(dados, 'versoes', SHA_NOTA, 'dominio.js'))), 'baixa o arquivo que faltava');
+    assert.ok(await esperar(async () => (await fetch(BASE + '/login')).ok), 'volta a subir');
+    await entrar();
+    assert.ok((await admin('/endereco')).html.includes('Salvar e aplicar'), 'tela de endereço funciona depois de completar');
+  }
 
   // --- Mudar a porta ---
   const ocupada = net.createServer(); await new Promise(r => ocupada.listen(0, '127.0.0.1', r));

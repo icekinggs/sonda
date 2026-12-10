@@ -1,0 +1,607 @@
+{
+ "versao": 1,
+ "comentario": "Conhecimento do motor de varredura: o que procurar e o que enviar. O código Go só sabe COMO testar. Gerado por ferramentas/exportar-regras-motor.mjs; regras próprias em dados/regras/proprias/ somam a estas (ver internal/regras/m1_motor.go).",
+ "notas": {
+  "tokenVolatil": "No JavaScript: /\\b(?=[a-z0-9_-]*\\d)[a-z0-9_-]{8,}\\b/gi. Sem lookahead no RE2: o motor só apaga o trecho achado se ele tiver um dígito (mesmo efeito).",
+  "divisaoFrases": "No JavaScript: /(?<=[.!?:])\\s+|\\s{2,}/. Sem lookbehind no RE2: a pontuação é capturada no grupo 1 e o motor a devolve para o fim da frase anterior.",
+  "geral": "Expressões na sintaxe do Go (RE2). \\s, \\w, \\d e \\b só tratam ASCII (no JavaScript \\s inclui espaços Unicode, como o espaço não separável)."
+ },
+ "ua": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36 Sonda/1.0",
+ "expressoes": {
+  "estatico": "(?i)\\.(png|jpe?g|gif|svg|ico|webp|avif|css|js|mjs|map|woff2?|ttf|eot|otf|mp4|webm|mp3|wav|pdf|zip|gz|rar|7z|exe|msi|dmg|apk|docx?|xlsx?|pptx?)(\\?|$)",
+  "perigoso": "(?i)log-?out|sign-?out|sair|deslogar|encerrar|excluir|delete|remove|remover|destroy|apagar",
+  "sessao": "(?i)sess|sid|token|auth|jwt|login|remember",
+  "sair": "(?i)href\\s*=\\s*[\"'][^\"']*(log-?out|sign-?out|logoff|sair|encerrar|desconectar)",
+  "negado": "(?i)acesso negado|n[ãa]o autorizado|sem permiss[ãa]o|n[ãa]o tem permiss|forbidden|unauthori[sz]ed|access denied|permission denied",
+  "sqlErro": "(?i)SQL syntax.*MySQL|Warning.*mysqli?_|MySqlException|valid MySQL result|PostgreSQL.*ERROR|pg_query\\(\\)|PSQLException|unterminated quoted string|ORA-\\d{5}|Microsoft OLE DB|ODBC SQL Server Driver|SQLServerException|Unclosed quotation mark|SQLite3?::|sqlite3\\.OperationalError|SQLSTATE\\[|syntax error at or near|quoted string not properly terminated",
+  "erro": "Traceback \\(most recent call last\\)|\\bat [\\w$.]+\\([\\w$]+\\.java:\\d+\\)|Fatal error<\\/b>:|<b>Warning<\\/b>:.* on line|Whitelabel Error Page|Exception in thread|System\\.[\\w.]+Exception|\\.cs:line \\d+|Whoops! There was an error|DEBUG = True",
+  "nomesRedir": "(?i)^(url|uri|redirect|redirect_?ur[il]|next|return|return_?to|returnurl|goto|dest|destination|continue|redir|r|u|target|callback|to)$",
+  "nomesSsrf": "(?i)url|uri|link|href|src|callback|webhook|hook|feed|rss|imagem|image|img|avatar|icon|logo|foto|photo|proxy|fetch|remote|remoto|endpoint|servidor|server|host|site|dominio|domain|endereco|address|dest|import",
+  "nomesArq": "(?i)file|arquivo|path|caminho|page|pagina|template|doc|include|dir|download|folder|view|img|image",
+  "cve": "(?i)\\bCVE-\\d{4}-\\d{4,7}\\b",
+  "jwt": "eyJ[\\w-]{6,}\\.[\\w-]{4,}\\.[\\w-]*",
+  "distroNoCabecalho": "(?i)ubuntu|debian|deb\\d|red ?hat|rhel|centos|\\bel\\d|fedora|amazon|suse|alma|rocky|-fips",
+  "pedeCodigo": "(?i)autenticador|authenticator|duas etapas|dois fatores|2 fatores|two-factor|2fa|c[óo]digo de verifica|verification code|one-time",
+  "cookieApagado": "(?i)max-age=0|expires=[^;]*1970",
+  "cookieCsrf": "(?i)csrf|xsrf",
+  "bloqueioLogin": "(?i)bloque|muitas tentativas|aguarde|captcha|too many|locked|limite de tentativas",
+  "tituloPagina": "(?i)<title>([^<]{3,120})<\\/title>",
+  "semMarcacao": "<script[\\s\\S]*?<\\/script>|<style[\\s\\S]*?<\\/style>|<[^>]+>",
+  "tokenCsrf": "(?i)name\\s*=\\s*[\"']?[^\"'>\\s]*(csrf|xsrf|authenticity|verif|nonce|_token|requestverification)",
+  "robotsCaminho": "(?i)(?:Disallow|Allow)\\s*:\\s*(\\/\\S*)",
+  "sitemapLoc": "(?i)<loc>\\s*([^<\\s]+)\\s*<\\/loc>",
+  "sitemapIndice": "(?i)Sitemap\\s*:\\s*(\\S+)",
+  "formulario": "(?i)<form\\b([^>]*)>([\\s\\S]*?)<\\/form>",
+  "scriptSrc": "(?i)<script\\b([^>]*?)\\bsrc\\s*=\\s*[\"']([^\"']+)[\"']([^>]*)>",
+  "integridade": "(?i)\\bintegrity\\s*=",
+  "arquivoJs": "(?i)\\.js(\\?|$)",
+  "linkTag": "(?i)<link\\b([^>]*?)>",
+  "folhaEstilo": "(?i)rel\\s*=\\s*[\"']?stylesheet",
+  "frameAncestors": "(?i)frame-ancestors",
+  "nosniff": "(?i)nosniff",
+  "temNumero": "\\d",
+  "cacheLogado": "(?i)no-store|private|no-cache",
+  "cookieSecure": ";\\s*secure",
+  "cookieHttpOnly": ";\\s*httponly",
+  "cookieSameSite": ";\\s*samesite",
+  "listagem": "(?i)<title>\\s*(Index of \\/|Directory listing for)",
+  "conteudoMisto": "(?i)<(?:script|iframe)[^>]+src\\s*=\\s*[\"'](http:\\/\\/[^\"']+)",
+  "tipoJson": "(?i)json",
+  "tipoFormulario": "(?i)form-urlencoded",
+  "metodosPerigosos": "(?i)PUT|DELETE|TRACE|CONNECT",
+  "traceEco": "(?m)^TRACE ",
+  "graphqlEsquema": "\"__schema\"|\"types\"\\s*:\\s*\\[",
+  "sourcemapFontes": "\"sources\"\\s*:",
+  "sourceMappingUrl": "[#@]\\s*sourceMappingURL\\s*=\\s*(\\S+)",
+  "arquivoLido": "root:[^:]*:0:0:|\\[fonts\\]|; for 16-bit app support",
+  "redirExterno": "(?i)^(https?:)?\\/\\/example\\.org",
+  "urlAbsoluta": "(?i)^https?:\\/\\/",
+  "pontoAntigo": "^(GET|POST|PUT|PATCH|DELETE) (\\S+)\\s+·\\s+parâmetro \"([^\"]+)\"",
+  "campoConta": "(?i)mail|user|login|usuario|cpf|conta|account",
+  "paginaRecuperacao": "(?i)esquec|recuper|forgot|reset|redefin|lost|recovery",
+  "tokenVolatil": "(?i)\\b[a-z0-9_-]{8,}\\b",
+  "divisaoFrases": "([.!?:])\\s+|\\s{2,}",
+  "espacos": "\\s+"
+ },
+ "segredos": [
+  {
+   "nome": "Chave AWS",
+   "expressao": "AKIA[0-9A-Z]{16}"
+  },
+  {
+   "nome": "Chave privada",
+   "expressao": "-----BEGIN (?:RSA |EC |DSA |OPENSSH )?PRIVATE KEY-----"
+  },
+  {
+   "nome": "Chave secreta Stripe",
+   "expressao": "sk_live_[0-9a-zA-Z]{24,}"
+  },
+  {
+   "nome": "Token Slack",
+   "expressao": "xox[baprs]-[0-9A-Za-z-]{10,}"
+  },
+  {
+   "nome": "Token GitHub",
+   "expressao": "gh[pousr]_[0-9A-Za-z]{36}"
+  },
+  {
+   "nome": "Conexão de banco com senha",
+   "expressao": "(?:mongodb(?:\\+srv)?|postgres(?:ql)?|mysql|redis|amqp):\\/\\/[^\\s:\"'@\\/]+:[^\\s\"'@\\/]+@"
+  }
+ ],
+ "segredosJs": [
+  {
+   "nome": "Chave Google API",
+   "expressao": "AIza[0-9A-Za-z_-]{35}"
+  },
+  {
+   "nome": "Token de acesso Google",
+   "expressao": "ya29\\.[0-9A-Za-z_-]+"
+  },
+  {
+   "nome": "Credencial embutida no código",
+   "expressao": "(?i)(?:api[_-]?key|apikey|secret|token|password|senha)\\s*[:=]\\s*['\"][0-9A-Za-z_\\-]{16,}['\"]"
+  },
+  {
+   "nome": "Token JWT no código",
+   "expressao": "eyJ[\\w-]{10,}\\.[\\w-]{10,}\\.[\\w-]{10,}"
+  }
+ ],
+ "arquivos": [
+  {
+   "caminho": "/.git/HEAD",
+   "assinatura": "^ref: refs\\/",
+   "tipo": "arquivo_sensivel"
+  },
+  {
+   "caminho": "/.git/config",
+   "assinatura": "(?m)^\\[core\\]",
+   "tipo": "arquivo_sensivel"
+  },
+  {
+   "caminho": "/.env",
+   "assinatura": "(?m)^(?:APP_KEY|DB_PASSWORD|DB_HOST|DATABASE_URL|SECRET_KEY|AWS_SECRET_ACCESS_KEY|MAIL_PASSWORD|API_KEY|JWT_SECRET)\\s*=",
+   "tipo": "arquivo_sensivel"
+  },
+  {
+   "caminho": "/.env.local",
+   "assinatura": "(?m)^(?:APP_KEY|DB_PASSWORD|DB_HOST|DATABASE_URL|SECRET_KEY|AWS_SECRET_ACCESS_KEY|MAIL_PASSWORD|API_KEY|JWT_SECRET)\\s*=",
+   "tipo": "arquivo_sensivel"
+  },
+  {
+   "caminho": "/.env.production",
+   "assinatura": "(?m)^(?:APP_KEY|DB_PASSWORD|DB_HOST|DATABASE_URL|SECRET_KEY|AWS_SECRET_ACCESS_KEY|MAIL_PASSWORD|API_KEY|JWT_SECRET)\\s*=",
+   "tipo": "arquivo_sensivel"
+  },
+  {
+   "caminho": "/.env.bak",
+   "assinatura": "(?m)^(?:APP_KEY|DB_PASSWORD|DB_HOST|DATABASE_URL|SECRET_KEY|AWS_SECRET_ACCESS_KEY|MAIL_PASSWORD|API_KEY|JWT_SECRET)\\s*=",
+   "tipo": "arquivo_sensivel"
+  },
+  {
+   "caminho": "/.env.old",
+   "assinatura": "(?m)^(?:APP_KEY|DB_PASSWORD|DB_HOST|DATABASE_URL|SECRET_KEY|AWS_SECRET_ACCESS_KEY|MAIL_PASSWORD|API_KEY|JWT_SECRET)\\s*=",
+   "tipo": "arquivo_sensivel"
+  },
+  {
+   "caminho": "/api/.env",
+   "assinatura": "(?m)^(?:APP_KEY|DB_PASSWORD|DB_HOST|DATABASE_URL|SECRET_KEY|AWS_SECRET_ACCESS_KEY|MAIL_PASSWORD|API_KEY|JWT_SECRET)\\s*=",
+   "tipo": "arquivo_sensivel"
+  },
+  {
+   "caminho": "/backend/.env",
+   "assinatura": "(?m)^(?:APP_KEY|DB_PASSWORD|DB_HOST|DATABASE_URL|SECRET_KEY|AWS_SECRET_ACCESS_KEY|MAIL_PASSWORD|API_KEY|JWT_SECRET)\\s*=",
+   "tipo": "arquivo_sensivel"
+  },
+  {
+   "caminho": "/backup.sql",
+   "assinatura": "(?i)CREATE TABLE|INSERT INTO",
+   "tipo": "arquivo_sensivel"
+  },
+  {
+   "caminho": "/dump.sql",
+   "assinatura": "(?i)CREATE TABLE|INSERT INTO",
+   "tipo": "arquivo_sensivel"
+  },
+  {
+   "caminho": "/database.sql",
+   "assinatura": "(?i)CREATE TABLE|INSERT INTO",
+   "tipo": "arquivo_sensivel"
+  },
+  {
+   "caminho": "/db.sql",
+   "assinatura": "(?i)CREATE TABLE|INSERT INTO",
+   "tipo": "arquivo_sensivel"
+  },
+  {
+   "caminho": "/backup/backup.sql",
+   "assinatura": "(?i)CREATE TABLE|INSERT INTO",
+   "tipo": "arquivo_sensivel"
+  },
+  {
+   "caminho": "/wp-config.php.bak",
+   "assinatura": "DB_PASSWORD|\\$password\\s*=|<\\?php",
+   "tipo": "arquivo_sensivel"
+  },
+  {
+   "caminho": "/wp-config.php~",
+   "assinatura": "DB_PASSWORD|\\$password\\s*=|<\\?php",
+   "tipo": "arquivo_sensivel"
+  },
+  {
+   "caminho": "/wp-config.old",
+   "assinatura": "DB_PASSWORD|\\$password\\s*=|<\\?php",
+   "tipo": "arquivo_sensivel"
+  },
+  {
+   "caminho": "/config.php.bak",
+   "assinatura": "DB_PASSWORD|\\$password\\s*=|<\\?php",
+   "tipo": "arquivo_sensivel"
+  },
+  {
+   "caminho": "/configuration.php.bak",
+   "assinatura": "DB_PASSWORD|\\$password\\s*=|<\\?php",
+   "tipo": "arquivo_sensivel"
+  },
+  {
+   "caminho": "/.htpasswd",
+   "assinatura": "(?m)^[^:\\s]+:(\\$apr1\\$|\\$2[aby]\\$|\\{SHA\\})",
+   "tipo": "arquivo_sensivel"
+  },
+  {
+   "caminho": "/web.config",
+   "assinatura": "(?i)<configuration",
+   "tipo": "arquivo_sensivel"
+  },
+  {
+   "caminho": "/appsettings.json",
+   "assinatura": "\"ConnectionStrings\"",
+   "tipo": "arquivo_sensivel"
+  },
+  {
+   "caminho": "/.aws/credentials",
+   "assinatura": "(?i)aws_access_key_id",
+   "tipo": "arquivo_sensivel"
+  },
+  {
+   "caminho": "/id_rsa",
+   "assinatura": "PRIVATE KEY",
+   "tipo": "arquivo_sensivel"
+  },
+  {
+   "caminho": "/.npmrc",
+   "assinatura": "_authToken",
+   "tipo": "arquivo_sensivel"
+  },
+  {
+   "caminho": "/docker-compose.yml",
+   "assinatura": "(?m)^services:",
+   "tipo": "arquivo_sensivel"
+  },
+  {
+   "caminho": "/.DS_Store",
+   "assinatura": "Bud1",
+   "tipo": "arquivo_sensivel"
+  },
+  {
+   "caminho": "/phpinfo.php",
+   "assinatura": "phpinfo\\(\\)|PHP Version",
+   "tipo": "painel_diagnostico"
+  },
+  {
+   "caminho": "/info.php",
+   "assinatura": "phpinfo\\(\\)|PHP Version",
+   "tipo": "painel_diagnostico"
+  },
+  {
+   "caminho": "/server-status",
+   "assinatura": "Apache Server Status",
+   "tipo": "painel_diagnostico"
+  },
+  {
+   "caminho": "/actuator/env",
+   "assinatura": "propertySources|activeProfiles",
+   "tipo": "painel_diagnostico"
+  },
+  {
+   "caminho": "/actuator/heapdump",
+   "assinatura": "JAVA PROFILE",
+   "tipo": "painel_diagnostico"
+  },
+  {
+   "caminho": "/elmah.axd",
+   "assinatura": "Error Log for",
+   "tipo": "painel_diagnostico"
+  },
+  {
+   "caminho": "/trace.axd",
+   "assinatura": "Application Trace",
+   "tipo": "painel_diagnostico"
+  },
+  {
+   "caminho": "/debug/pprof/",
+   "assinatura": "goroutine",
+   "tipo": "painel_diagnostico"
+  },
+  {
+   "caminho": "/_profiler/",
+   "assinatura": "Symfony Profiler",
+   "tipo": "painel_diagnostico"
+  },
+  {
+   "caminho": "/telescope/requests",
+   "assinatura": "(?i)Laravel Telescope|telescope",
+   "tipo": "painel_diagnostico"
+  },
+  {
+   "caminho": "/swagger.json",
+   "assinatura": "\"(swagger|openapi)\"\\s*:",
+   "tipo": "documentacao_api"
+  },
+  {
+   "caminho": "/openapi.json",
+   "assinatura": "\"(swagger|openapi)\"\\s*:",
+   "tipo": "documentacao_api"
+  },
+  {
+   "caminho": "/v2/api-docs",
+   "assinatura": "\"(swagger|openapi)\"\\s*:",
+   "tipo": "documentacao_api"
+  },
+  {
+   "caminho": "/v3/api-docs",
+   "assinatura": "\"(swagger|openapi)\"\\s*:",
+   "tipo": "documentacao_api"
+  },
+  {
+   "caminho": "/api/swagger.json",
+   "assinatura": "\"(swagger|openapi)\"\\s*:",
+   "tipo": "documentacao_api"
+  },
+  {
+   "caminho": "/api-docs",
+   "assinatura": "\"(swagger|openapi)\"\\s*:",
+   "tipo": "documentacao_api"
+  },
+  {
+   "caminho": "/swagger-ui.html",
+   "assinatura": "(?i)swagger-ui",
+   "tipo": "documentacao_api"
+  },
+  {
+   "caminho": "/swagger-ui/",
+   "assinatura": "(?i)swagger-ui",
+   "tipo": "documentacao_api"
+  }
+ ],
+ "caminhosApi": [
+  "openapi.json",
+  "swagger.json",
+  "v3/api-docs",
+  "v2/api-docs",
+  "swagger/v1/swagger.json",
+  "api-docs",
+  "api/openapi.json",
+  "api/swagger.json"
+ ],
+ "tempo": {
+  "atraso": 5,
+  "marcador": "__T__",
+  "sqli": [
+   "'||pg_sleep(__T__)--",
+   "'; WAITFOR DELAY '0:0:__T__'--",
+   "' AND SLEEP(__T__)-- -",
+   "\" AND SLEEP(__T__)-- -",
+   "' OR SLEEP(__T__)-- -",
+   "1) AND SLEEP(__T__)-- -",
+   "' AND 1=(SELECT 1 FROM PG_SLEEP(__T__))-- -"
+  ],
+  "comando": [
+   "; sleep __T__",
+   "| sleep __T__",
+   "& ping -n __T__ 127.0.0.1",
+   "`sleep __T__`",
+   "$(sleep __T__)",
+   "; ping -n __T__ 127.0.0.1",
+   "%0asleep __T__"
+  ]
+ },
+ "jwtSegredos": [
+  "secret",
+  "password",
+  "123456",
+  "changeme",
+  "key",
+  "jwt",
+  "admin",
+  "test",
+  "your-256-bit-secret",
+  "supersecret"
+ ],
+ "tls": {
+  "cifrasFracas": "DES-CBC3-SHA:ECDHE-RSA-DES-CBC3-SHA:EDH-RSA-DES-CBC3-SHA:RC4-SHA:RC4-MD5:ECDHE-RSA-RC4-SHA:NULL-SHA:NULL-MD5:NULL-SHA256:EXP-RC4-MD5:EXP-DES-CBC-SHA:DES-CBC-SHA@SECLEVEL=0",
+  "cifrasSemPfs": "AES128-GCM-SHA256:AES256-GCM-SHA384:AES128-SHA:AES256-SHA:AES128-SHA256:AES256-SHA256",
+  "cifrasAntigas": "DEFAULT@SECLEVEL=0",
+  "versaoAntigaMin": "TLSv1",
+  "versaoAntigaMax": "TLSv1.1",
+  "versaoCifraFracaMax": "TLSv1.2",
+  "chaveRsaMinima": 2048
+ },
+ "cabecalhos": {
+  "versao": [
+   "server",
+   "x-powered-by",
+   "x-aspnet-version",
+   "x-aspnetmvc-version"
+  ],
+  "servidor": [
+   "server",
+   "x-powered-by"
+  ],
+  "metodos": [
+   "allow",
+   "access-control-allow-methods"
+  ]
+ },
+ "payloads": {
+  "marcaPrefixo": "snd",
+  "xss": "{marca}\"'<sx>",
+  "xssEco": "{marca}[^<]{0,12}<sx>",
+  "sqliErro": "'\"",
+  "ssti": "{marca}{{13*97}}{marca}${13*97}{marca}",
+  "sstiEco": "{marca}1261{marca}",
+  "sstiTrecho": "{marca}1261",
+  "redirecionamento": "https://example.org/{marca}",
+  "ssrfId": "{marca}s{n}",
+  "ssrfResposta": "sonda-ssrf-{id}",
+  "ssrfPortaVariavel": "SONDA_SSRF_PORTA",
+  "travessia": [
+   "../../../../../../../../etc/passwd",
+   "..\\..\\..\\..\\..\\..\\windows\\win.ini",
+   "....//....//....//....//....//etc/passwd",
+   "/etc/passwd"
+  ],
+  "crlf": "\r\nSnd-Teste: {marca}",
+  "crlfCabecalho": "snd-teste",
+  "sqliBool": [
+   [
+    "' AND '1'='1",
+    "' AND '1'='2"
+   ],
+   [
+    " AND 1=1",
+    " AND 1=2"
+   ]
+  ],
+  "corsOrigens": [
+   "https://site-malicioso.example",
+   "null"
+  ],
+  "graphqlConsulta": "{__schema{types{name}}}",
+  "graphqlCaminhos": [
+   "/graphql",
+   "/api/graphql",
+   "/v1/graphql",
+   "/query"
+  ],
+  "graphqlNaPasta": "graphql",
+  "hostHeader": "{marca}.example.com",
+  "hostEco": "https?://{host}",
+  "usuarioFalso": "naoexiste_{marca}",
+  "emailFalso": "naoexiste.{marca}@exemplo.com.br",
+  "senhaErrada": "ErradaSnd{n}",
+  "sementes": [
+   "robots.txt",
+   "sitemap.xml"
+  ]
+ },
+ "marcaBytes": 4,
+ "limites": {
+  "requisicoesSimultaneas": 4,
+  "redirecionamentos": 6,
+  "relogins": 3,
+  "tentativasLogin": 6,
+  "loginLentoMs": 4000,
+  "totpPassoMs": 30000,
+  "totpFolgaMs": 300,
+  "fila": 2000,
+  "lote": 4,
+  "paginasLogadas": 200,
+  "scripts": 40,
+  "rotasSemAutenticacao": 30,
+  "paginasNavegador": 20,
+  "paginasExtrasNavegador": 20,
+  "paginasControleAcesso": 40,
+  "diferencaAcesso": 0.35,
+  "pastasListagem": 20,
+  "pontos": 60,
+  "parametrosPorPonto": 10,
+  "pontosReteste": 20,
+  "testesCegos": 15,
+  "corpoMinimoBool": 50,
+  "boolIgual": 0.05,
+  "boolDiferente": 0.25,
+  "tempoBaseFator": 600,
+  "tempoAtrasoFator": 900,
+  "tempoDiferencaFator": 700,
+  "ssrfEsperaMs": 2500,
+  "ssrfConexaoMs": 5000,
+  "ssrfIdMax": 60,
+  "evidencia": 600,
+  "evidenciaComponente": 1500,
+  "chaveEvidencia": 80,
+  "pistaLogin": 200,
+  "trechoAntes": 80,
+  "trechoDepois": 160,
+  "segredoMostra": 10,
+  "segredoJsMostra": 12,
+  "fraseCorte": 120
+ },
+ "pacote": {
+  "comentario": "Atualização automática das regras: regras.tar.gz + regras.tar.gz.sig (endereço pacoteRegras em servicos.json). Tamanhos em bytes.",
+  "esperaInicialMs": 300000,
+  "esperaVariavel": "SONDA_REGRAS_ESPERA",
+  "intervaloHoras": 24,
+  "tempoLimiteMs": 120000,
+  "maxPacote": 8388608,
+  "maxArquivo": 4194304,
+  "maxTotal": 16777216,
+  "maxProprio": 1048576
+ },
+ "mensagens": {
+  "faseForcaBruta": "Testando limite de tentativas de login",
+  "faseLogin": "Fazendo login",
+  "faseHttps": "Verificando HTTPS",
+  "fasePortas": "Conferindo portas de serviços internos",
+  "faseEmail": "Conferindo o e-mail do domínio",
+  "faseRobots": "Lendo robots.txt e sitemap",
+  "faseRastreando": "Rastreando páginas ({n})",
+  "faseApi": "Procurando a especificação da API (Swagger/OpenAPI)",
+  "faseNavegador": "Abrindo as páginas num navegador ({n} de {total})",
+  "faseAcesso": "Testando controle de acesso",
+  "faseAcessoN": "Testando controle de acesso ({n})",
+  "faseArquivos": "Procurando arquivos expostos",
+  "faseJs": "Analisando arquivos JavaScript",
+  "faseParametros": "Testando parâmetros ({n} de {total})",
+  "faseNuclei": "Rodando templates do Nuclei (se instalado)",
+  "faseFim": "Finalizando",
+  "cancelada": "cancelada",
+  "loginSemResposta": "A página de login não respondeu.",
+  "loginSemFormulario": "Não achei formulário com campo de senha em {url}.",
+  "loginSemUsuario": "Achei o campo de senha, mas não o campo de usuário.",
+  "loginEnvioSemResposta": "O envio do login não teve resposta.",
+  "loginPedeCodigo": "O sistema pediu o código de verificação (2 fatores). Cadastre o segredo do app autenticador do usuário de teste no sistema.",
+  "loginCodigoSemResposta": "O envio do código de verificação não teve resposta.",
+  "loginCodigoRecusado": "O código de verificação foi recusado. Confira o segredo cadastrado e se o relógio do servidor da Sonda está certo.",
+  "loginRecusado": "O sistema voltou para a tela de login: usuário ou senha recusados (ou o login exige captcha/2 fatores).",
+  "loginEntrou": "Entrou como {usuario} (campos \"{campoUsuario}\" e \"{campoSenha}\"{comCodigo}).",
+  "loginComCodigo": ", com o código de verificação",
+  "loginPaginaQuebrou": "{detalhe} Atenção: a página aberta depois do login ({caminho}) respondeu HTTP {status}, um erro do próprio sistema.",
+  "loginSemSessao": "O login respondeu HTTP {status} e nenhuma sessão foi criada.{pista}",
+  "loginPista": " Resposta do sistema: \"{pista}\"",
+  "sessaoFixa": "Cookie \"{cookie}\" não mudou após o login",
+  "forcaBruta": "{n} tentativas de senha errada sem bloqueio, atraso nem captcha",
+  "enumeracaoLogin": "Usuário que não existe: {a} · usuário que existe, com senha errada: {b}",
+  "diferencaFrase": "\"{frase}\"",
+  "diferencaSemMensagem": "(sem mensagem)",
+  "diferencaStatus": "HTTP {status}",
+  "tlsSemConexao": "Não foi possível abrir conexão TLS",
+  "tlsVence": "Vence em {vence} ({quando}). Emitido por {emissor}.",
+  "tlsHoje": "hoje",
+  "tlsAmanha": "amanhã",
+  "tlsDaquiA": "daqui a {dias} dias",
+  "tlsTitulo": "Certificado HTTPS vence em {prazo}",
+  "tlsMenosDeUmDia": "menos de 1 dia",
+  "tlsUmDia": "1 dia",
+  "tlsDias": "{dias} dias",
+  "tlsChaveFraca": "Chave RSA de {bits} bits",
+  "tlsAceitou": "Aceitou {cifra}",
+  "tlsCifraFraca": "cifra fraca",
+  "tlsTrocaRsa": "troca de chave RSA",
+  "senhaSemHttps": "Formulário envia para {acao}",
+  "semCsrf": "Formulário POST sem token anti-CSRF; confira também o SameSite do cookie de sessão",
+  "scriptSemSri": "Script externo sem integrity: {url}",
+  "estiloSemSri": "Estilo externo sem integrity: {url}",
+  "vistoScript": "script carregado de {url}",
+  "vistoEstilo": "estilo carregado de {url}",
+  "vistoCabecalho": "cabeçalho {cabecalhos}",
+  "vistoJs": "arquivo JavaScript do site",
+  "separadorCabecalhos": " · ",
+  "cacheLogado": "Cache-Control: {valor}",
+  "ausente": "(ausente)",
+  "cookie": "Cookie: {nome}",
+  "segredoMascarado": "{nome}: {inicio}… (mascarado)",
+  "apiNaoJson": "A especificação não está em JSON. A Sonda lê só JSON (a maioria das ferramentas também publica nesse formato).",
+  "apiDocExposta": "{versao}, {n} rotas",
+  "apiOpenapi": "OpenAPI {versao}",
+  "apiSwagger": "Swagger {versao}",
+  "apiRotas": "{n} {rotas} de {url}",
+  "apiRotaLida": "rota lida",
+  "apiRotasLidas": "rotas lidas",
+  "apiSemAutenticacao": "Respondeu HTTP 200 sem credencial nenhuma ({bytes} bytes)",
+  "apiSemAutenticacaoOnde": "GET {url}",
+  "apiNaoAchada": "Não achei a especificação em {url}.",
+  "navegadorPaginasNovas": " {n} páginas novas rastreadas.",
+  "semAutenticacao": "Abriu sem login nenhum e mostrou a página da área logada (com o link de sair)",
+  "acessoIndevido": "O usuário \"{usuario2}\" abriu esta página digitando o endereço; ela só aparece nos menus de \"{usuario}\"",
+  "arquivoExposto": "HTTP 200 · {bytes} bytes · conteúdo confirmado (não copiado para o relatório)",
+  "corsNull": "Access-Control-Allow-Origin: null",
+  "corsAberto": "Origin: {origem} → Access-Control-Allow-Origin: {acao}, Allow-Credentials: true",
+  "metodosAllow": "Allow: {allow}",
+  "traceEco": "TRACE devolve a requisição (Cross-Site Tracing)",
+  "graphql": "A introspecção respondeu o esquema completo da API",
+  "hostHeader": "O valor enviado no cabeçalho Host voltou num link/redirect da resposta",
+  "jwtSemAssinatura": "o sistema emite o token sem assinatura (alg: none)",
+  "jwtSegredoFraco": "assinado com o segredo fraco \"{segredo}\"",
+  "sourcemap": "O source map reconstrói o código-fonte original",
+  "pontoParametro": "{metodo} {url}  ·  parâmetro \"{nome}\"",
+  "redirLocation": "Location: {location}",
+  "ssrfDireto": "O servidor buscou {alvo} (um endereço da Sonda) e devolveu o conteúdo na resposta.",
+  "ssrfCego": "O servidor buscou sozinho {alvo} (um endereço da Sonda), num pedido vindo de {ip}. Não mostrou o conteúdo, mas faz pedidos para onde mandarem.",
+  "ssrfIpDesconhecido": "endereço desconhecido",
+  "crlf": "Quebra de linha no parâmetro virou um cabeçalho de resposta novo",
+  "sqliBool": "A resposta muda conforme a condição SQL é verdadeira ou falsa (confirmado em dois testes)",
+  "atrasoControlado": "Atraso controlado: {comAtraso}s com espera de {atraso}s contra {semAtraso}s com espera de 0s",
+  "recuperacao": "Conta que não existe: {a} · conta que existe: {b}"
+ }
+}

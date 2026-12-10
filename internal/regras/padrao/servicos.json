@@ -6,6 +6,7 @@
   "osv": { "url": "https://api.osv.dev/v1/query", "variavel": "SONDA_OSV_URL" },
   "nvd": { "url": "https://services.nvd.nist.gov/rest/json/cves/2.0", "variavel": "SONDA_NVD_URL" },
   "endoflife": { "url": "https://endoflife.date/api/v1/products/", "variavel": "SONDA_EOL_URL" },
+  "pacoteRegras": { "url": "https://github.com/icekinggs/sonda/releases/latest/download/regras.tar.gz", "variavel": "SONDA_REGRAS_URL" },
   "telegram": { "url": "https://api.telegram.org", "variavel": "SONDA_API_TELEGRAM" },
   "cloudflare": { "url": "https://api.cloudflare.com/client/v4", "variavel": "SONDA_API_CLOUDFLARE" },
   "cloudflareIps": { "url": "https://api.cloudflare.com/client/v4/ips", "variavel": "SONDA_CLOUDFLARE_IPS_URL" },

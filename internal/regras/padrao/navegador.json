@@ -1,0 +1,99 @@
+{
+  "_comentario": "Navegador sem janela (Edge ou Chrome) para sistemas montados por JavaScript e login por SSO. Os scripts são JavaScript que roda dentro da página.",
+  "variavelAmbiente": "SONDA_NAVEGADOR",
+  "caminhos": {
+    "windows": [
+      {
+        "variavel": "ProgramFiles(x86)",
+        "caminho": "Microsoft\\Edge\\Application\\msedge.exe"
+      },
+      {
+        "variavel": "ProgramFiles",
+        "caminho": "Microsoft\\Edge\\Application\\msedge.exe"
+      },
+      {
+        "variavel": "ProgramFiles",
+        "caminho": "Google\\Chrome\\Application\\chrome.exe"
+      },
+      {
+        "variavel": "ProgramFiles(x86)",
+        "caminho": "Google\\Chrome\\Application\\chrome.exe"
+      }
+    ],
+    "padrao": [
+      {
+        "caminho": "/usr/bin/google-chrome"
+      },
+      {
+        "caminho": "/usr/bin/google-chrome-stable"
+      },
+      {
+        "caminho": "/usr/bin/chromium"
+      },
+      {
+        "caminho": "/usr/bin/chromium-browser"
+      },
+      {
+        "caminho": "/usr/bin/microsoft-edge"
+      },
+      {
+        "caminho": "/usr/bin/microsoft-edge-stable"
+      }
+    ]
+  },
+  "spa": "(?i)<app-root|ng-version=|data-reactroot|id=[\"'](root|app|__next|__nuxt)[\"'][^>]*>\\s*</div>|__NEXT_DATA__|window\\.__NUXT__",
+  "argumentos": [
+    "--headless=new",
+    "--disable-gpu",
+    "--no-first-run",
+    "--no-default-browser-check",
+    "--disable-extensions",
+    "--disable-sync",
+    "--disable-background-networking",
+    "--disable-dev-shm-usage",
+    "--mute-audio",
+    "--remote-debugging-port=0",
+    "--user-data-dir={perfil}",
+    "about:blank"
+  ],
+  "semSandbox": {
+    "sistemas": [
+      "linux"
+    ],
+    "argumentos": [
+      "--no-sandbox"
+    ]
+  },
+  "arquivoPorta": "DevToolsActivePort",
+  "prefixoPerfil": "sonda-navegador-",
+  "bloqueadasNavegando": [
+    "*logout*",
+    "*logoff*",
+    "*signout*",
+    "*sign-out*",
+    "*/sair*",
+    "*excluir*",
+    "*delete*",
+    "*remover*"
+  ],
+  "tiposChamada": [
+    "XHR",
+    "Fetch"
+  ],
+  "maxChamadas": 200,
+  "tempos": {
+    "abrirTentativas": 100,
+    "abrirIntervaloMs": 150,
+    "comandoMs": 20000,
+    "cargaMs": 15000,
+    "depoisDeAbrirMs": 1500,
+    "fecharMs": 300,
+    "perfilEsquecidoHoras": 6, "loginEtapaMs": 1200,
+    "loginCargaMs": 10000,
+    "loginEtapasMax": 12,
+    "loginRepeticoesMax": 3
+  },
+  "scriptPagina": "JSON.stringify({ l: [...document.querySelectorAll(\"a[href]\")].map(a => a.href).slice(0, 500), h: document.documentElement.outerHTML.slice(0, 500000), u: location.href })",
+  "scriptEtapaLogin": "(() => {\n  const vis = e => { const r = e.getBoundingClientRect(); const st = getComputedStyle(e); return r.width > 0 && r.height > 0 && st.visibility !== 'hidden' && !e.disabled && !e.readOnly; };\n  const txt = i => [i.name, i.id, i.placeholder, i.getAttribute('aria-label'), i.autocomplete].join(' ');\n  const ins = [...document.querySelectorAll('input')].filter(vis);\n  const senha = ins.find(i => i.type === 'password');\n  const codigo = ins.find(i => i !== senha && /^(text|number|tel)$/.test(i.type) && /one-time-code|otp|totp|mfa|2fa|codigo|código|code|verifica|pin\\b|otc/i.test(txt(i)));\n  const usuario = ins.find(i => i !== codigo && (i.type === 'email' || /^text$/.test(i.type) && /user|login|e-?mail|cpf|usuario|usuário|matricula|account|conta|loginfmt/i.test(txt(i))));\n  return JSON.stringify({ u: location.href, senha: !!senha, codigo: !!codigo, usuario: !!usuario && !usuario.value, titulo: document.title.slice(0, 120) });\n})()",
+  "scriptPreencher": "(() => {\n  const v = {{valores}};\n  const vis = e => { const r = e.getBoundingClientRect(); const st = getComputedStyle(e); return r.width > 0 && r.height > 0 && st.visibility !== 'hidden' && !e.disabled; };\n  const txt = i => [i.name, i.id, i.placeholder, i.getAttribute('aria-label'), i.autocomplete].join(' ');\n  const set = (el, x) => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, x); el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); };\n  const ins = [...document.querySelectorAll('input')].filter(vis);\n  const senha = ins.find(i => i.type === 'password');\n  const codigo = ins.find(i => i !== senha && /^(text|number|tel)$/.test(i.type) && /one-time-code|otp|totp|mfa|2fa|codigo|código|code|verifica|pin\\b|otc/i.test(txt(i)));\n  const usuario = ins.find(i => i !== codigo && (i.type === 'email' || /^text$/.test(i.type) && /user|login|e-?mail|cpf|usuario|usuário|matricula|account|conta|loginfmt/i.test(txt(i))));\n  let ultimo = null;\n  if (usuario && !usuario.value && v.usuario) { set(usuario, v.usuario); ultimo = usuario; }\n  if (senha && v.senha) { set(senha, v.senha); ultimo = senha; }\n  if (codigo && v.codigo) { set(codigo, v.codigo); ultimo = codigo; }\n  const raiz = ultimo?.form || document;\n  const botoes = [...raiz.querySelectorAll('button, input[type=submit], [role=button]')].filter(vis);\n  const nome = b => (b.innerText || b.value || b.getAttribute('aria-label') || '').trim();\n  const PROXIMO = /^(entrar|acessar|login|log in|sign in|next|próximo|proximo|avançar|avancar|continuar|continue|verificar|verify|confirmar|confirm|enviar|submit|ok|sim|yes|aceitar|accept)$/i;\n  const SAIR = /cancel|voltar|back|esqueci|forgot|sair|logout|não|nao|^no$/i;\n  const b = botoes.find(x => PROXIMO.test(nome(x))) || (ultimo && botoes.find(x => (x.type === 'submit') && !SAIR.test(nome(x))));\n  if (b) { b.click(); return 'clicou: ' + nome(b); }\n  if (ultimo?.form) { ultimo.form.requestSubmit ? ultimo.form.requestSubmit() : ultimo.form.submit(); return 'enviou o formulário'; }\n  return '';\n})()"
+}

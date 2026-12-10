@@ -1,0 +1,19 @@
+{
+ "versao": 1,
+ "comentario": "Endereço e HTTPS da própria Sonda: DNS públicos, portas do proxy da Cloudflare, nomes só internos, chaves TSIG e respostas do DNS.",
+ "dnsPublicos": ["1.1.1.1", "8.8.8.8"],
+ "portasProxyCloudflare": [443, 2053, 2083, 2087, 2096, 8443],
+ "sufixosInternos": ["local", "lan", "corp", "internal", "intranet", "home", "localdomain", "private", "test", "example", "invalid", "localhost"],
+ "algoritmosTsig": { "hmac-sha256": "sha256", "hmac-sha512": "sha512", "hmac-sha1": "sha1" },
+ "diasCertificadoProprio": 825,
+ "diasParaRenovar": 30,
+ "codigosDns": {
+  "1": "mensagem mal formada (FORMERR)",
+  "2": "falha no servidor DNS (SERVFAIL)",
+  "3": "a zona não existe (NXDOMAIN)",
+  "4": "o servidor não aceita atualização dinâmica (NOTIMP)",
+  "5": "o servidor recusou (REFUSED). A zona precisa aceitar atualização dinâmica: no DNS do Windows, em Propriedades da zona → Atualizações dinâmicas, escolha \"Não seguras e seguras\"; no BIND, libere com allow-update ou update-policy para a chave TSIG",
+  "9": "a chave TSIG não foi aceita (NOTAUTH). Confira o nome, o segredo e o algoritmo da chave",
+  "10": "o nome está fora da zona (NOTZONE)"
+ }
+}

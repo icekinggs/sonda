@@ -22,6 +22,7 @@ import (
 )
 
 func main() {
+	antesDeTudo() // --versao
 	if !ehServidor() {
 		inicializar()
 		return
@@ -35,18 +36,22 @@ func main() {
 	if err != nil {
 		sair(1, "Não consegui preparar o servidor: %v", err)
 	}
+	ligarAtualizador(d)
 	codigo := make(chan int, 1)
 	s.Sair = func(c int) { codigo <- c }
 	vigiarPai(func() { codigo <- 0 })
 
-	var tlsCfg *tls.Config
+	// HTTPS: o certificado próprio do domínio (tela Endereço e HTTPS) tem prioridade sobre o do config.json
+	// e é trocado sem reiniciar; com só um dos dois, sobe em HTTPS do mesmo jeito.
+	var doConfig *tls.Certificate
 	if h := d.Config.HTTPS; h != nil {
 		cert, err := certificado(dir, h)
 		if err != nil {
 			sair(1, "Não consegui ler o certificado HTTPS (%v). Confira o campo \"https\" em %s.", err, filepath.Join(dir, "config.json"))
 		}
-		tlsCfg = &tls.Config{Certificates: []tls.Certificate{cert}, MinVersion: tls.VersionTLS12}
+		doConfig = &cert
 	}
+	tlsCfg := s.PrepararHTTPS(doConfig)
 	srv := &http.Server{
 		Addr:              net.JoinHostPort(d.Config.Host, strconv.Itoa(d.Config.Porta)),
 		Handler:           s,

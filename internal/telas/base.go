@@ -97,7 +97,7 @@ var acoes = map[string]string{
 	"varredura_cancelada": "Cancelou varredura", "varredura_excluida": "Excluiu varredura", "varredura_recusada": "Tentou alvo fora do escopo",
 	"sistema_add": "Cadastrou sistema", "sistema_alterado": "Alterou sistema", "sistema_remove": "Removeu sistema", "login_testado": "Testou login de sistema",
 	"sso_configurado": "Configurou login pela conta da empresa", "usuario_criado": "Criou usuário", "usuario_alterado": "Alterou usuário", "senha_redefinida": "Redefiniu senha", "senha_trocada": "Trocou a própria senha", "duas_etapas_ligada": "Ligou a verificação em duas etapas", "duas_etapas_desligada": "Desligou a verificação em duas etapas", "duas_etapas_redefinida": "Desligou as duas etapas de outra pessoa", "codigos_recuperacao_gerados": "Gerou códigos de recuperação", "codigo_recuperacao_usado": "Entrou com código de recuperação",
-	"falha_tratada": "Tratou falha", "atualizacao_config": "Configurou atualização", "atualizacao_aplicada": "Atualizou o sistema", "base_falhas": "Atualizou a base de falhas", "base_falhas_config": "Ligou/desligou a base de falhas automática", "varreduras_enxugadas": "Apagou detalhes de varreduras antigas", "config_alterada": "Alterou configurações",
+	"falha_tratada": "Tratou falha", "atualizacao_config": "Configurou atualização", "atualizacao_aplicada": "Atualizou o sistema", "atualizacao_recusada": "Recusou atualização com assinatura inválida", "base_falhas": "Atualizou a base de falhas", "base_falhas_config": "Ligou/desligou a base de falhas automática", "varreduras_enxugadas": "Apagou detalhes de varreduras antigas", "config_alterada": "Alterou configurações",
 	"endereco_configurado": "Configurou endereço e HTTPS", "dns_apontado": "Apontou o nome no DNS", "certificado_instalado": "Instalou certificado HTTPS", "certificado_falhou": "Certificado HTTPS falhou", "porta_alterada": "Mudou a porta", "so_cloudflare": "Mudou o acesso só pela Cloudflare", "falha_retestada": "Testou falha de novo",
 	"avisos_configurados": "Configurou avisos", "aviso_falhou": "Aviso não enviado", "aviso_teste": "Enviou aviso de teste",
 	"chamados_configurados": "Configurou chamados", "chamado_aberto": "Abriu chamado", "chamado_comentado": "Comentou no chamado", "chamado_falhou": "Chamado não aberto",
@@ -116,7 +116,7 @@ var gruposAuditoria = []grupoAuditoria{
 	{"varreduras", "Varreduras", []string{"varredura_iniciada", "varredura_cancelada", "varredura_excluida", "varredura_recusada", "falha_tratada", "falha_retestada"}},
 	{"sistemas", "Sistemas", []string{"sistema_add", "sistema_alterado", "sistema_remove", "login_testado", "descoberta"}},
 	{"usuarios", "Usuários", []string{"usuario_criado", "usuario_alterado", "senha_redefinida", "sso_configurado"}},
-	{"atualizacoes", "Atualizações", []string{"atualizacao_config", "atualizacao_aplicada", "base_falhas", "base_falhas_config"}},
+	{"atualizacoes", "Atualizações", []string{"atualizacao_config", "atualizacao_aplicada", "atualizacao_recusada", "base_falhas", "base_falhas_config"}},
 	{"configuracoes", "Configurações", []string{"config_alterada"}},
 	{"avisos", "Avisos", []string{"avisos_configurados", "aviso_teste", "aviso_falhou"}},
 	{"chamados", "Chamados", []string{"chamados_configurados", "chamado_aberto", "chamado_comentado", "chamado_falhou"}},
@@ -126,7 +126,7 @@ var gruposAuditoria = []grupoAuditoria{
 }
 
 // risco: ações da auditoria que aparecem destacadas.
-var risco = []string{"login_falhou", "varredura_recusada", "certificado_falhou", "aviso_falhou", "chamado_falhou", "duas_etapas_desligada", "duas_etapas_redefinida", "codigo_recuperacao_usado"}
+var risco = []string{"login_falhou", "varredura_recusada", "certificado_falhou", "aviso_falhou", "chamado_falhou", "duas_etapas_desligada", "duas_etapas_redefinida", "codigo_recuperacao_usado", "atualizacao_recusada"}
 
 // ---------- Ajudantes ----------
 

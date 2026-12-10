@@ -1,0 +1,645 @@
+{
+ "html": "\n<form action=\"/entrar?x=1&amp;y=2\" method=\"post\">\n  <input type=\"hidden\" name=\"csrf_token\" value=\"abc123\">\n  <input name=\"nome_completo\">\n  <input type=\"email\" name=\"login_email\">\n  <input type=\"password\" name=\"senha\">\n  <input type=\"password\" name=\"senha2\">\n  <input type=\"text\" name=\"otp\" autocomplete=\"one-time-code\">\n  <input type=\"checkbox\" name=\"lembrar\">\n  <input type=\"checkbox\" name=\"aceito\" checked>\n  <input type=\"radio\" name=\"cor\" value=\"azul\">\n  <input type=\"radio\" name=\"cor\" value=\"verde\" checked>\n  <input type=\"radio\" name=\"cor\" value=\"roxo\" checked>\n  <input type=\"number\" name=\"idade\">\n  <input type=\"submit\" name=\"ok\" value=\"Entrar\">\n  <input type='file' name='arq'>\n  <textarea name=\"obs\"></textarea>\n  <select name=uf></select>\n  <input name=\"2\">\n  <input name=\"10\" value=x>\n  <input name=\"campo\" value=\"\">\n</form>\n<form><input name=\"q\"><input type=\"tel\" name=\"state_code\"><input type=\"TEXT\" name=\"codigo_verificacao\"></form>\n<FORM ACTION=\"https://outro.exemplo.com/a b\" METHOD=get><INPUT NAME=user></FORM>\n<form action=\"http://[::1\"><input name=a></form>",
+ "base": "http://127.0.0.1:8080/app/pagina?id=1",
+ "formularios": [
+  {
+   "metodo": "POST",
+   "acao": "http://127.0.0.1:8080/entrar?x=1&y=2",
+   "campos": {
+    "2": "teste",
+    "10": "x",
+    "csrf_token": "abc123",
+    "nome_completo": "teste",
+    "login_email": "teste@exemplo.com",
+    "senha": "teste",
+    "senha2": "teste",
+    "otp": "teste",
+    "aceito": "on",
+    "cor": "verde",
+    "idade": "1",
+    "obs": "teste",
+    "uf": "teste",
+    "campo": ""
+   },
+   "temSenha": true,
+   "senha": "senha",
+   "usuario": "login_email",
+   "codigo": "otp"
+  },
+  {
+   "metodo": "GET",
+   "acao": "http://127.0.0.1:8080/app/pagina?id=1",
+   "campos": {
+    "q": "teste",
+    "state_code": "teste",
+    "codigo_verificacao": "teste"
+   },
+   "temSenha": false,
+   "senha": null,
+   "usuario": "q",
+   "codigo": "codigo_verificacao"
+  },
+  {
+   "metodo": "GET",
+   "acao": "https://outro.exemplo.com/a%20b",
+   "campos": {
+    "user": "teste"
+   },
+   "temSenha": false,
+   "senha": null,
+   "usuario": "user",
+   "codigo": null
+  }
+ ],
+ "htmlLinks": "<a href=\"/a\">x</a><a href='b?x=1&amp;y=2#frag'>y</a><img src=\"//cdn.exemplo.com/i.png\"><form action=\"?q=1\">\n<a href=\"javascript:void(0)\">j</a><a href=\"mailto:a@b.com\">m</a><a href=\"#topo\">t</a><a href=\"HTTP://EXEMPLO.com:80/Caminho\">c</a>\n<a href=\"https://exemplo.com:443\">c</a><a href=\" /espaco \">e</a><a data-src=\"/dados\">d</a><a href=\"/a\">rep</a><a href=\"../sobe/./aqui\">s</a>\n<a href=\"\\barra\\invertida\">b</a><a href=\"/com espaco?q=a b\">q</a><a href=\"http://exemplo.com/ação\">u</a>",
+ "links": [
+  "http://127.0.0.1:8080/a",
+  "http://127.0.0.1:8080/app/b?x=1&y=2",
+  "http://cdn.exemplo.com/i.png",
+  "http://127.0.0.1:8080/app/pagina?q=1",
+  "javascript:void(0)",
+  "mailto:a@b.com",
+  "http://exemplo.com/Caminho",
+  "https://exemplo.com/",
+  "http://127.0.0.1:8080/espaco",
+  "http://127.0.0.1:8080/dados",
+  "http://127.0.0.1:8080/sobe/aqui",
+  "http://127.0.0.1:8080/barra/invertida",
+  "http://127.0.0.1:8080/com%20espaco?q=a%20b",
+  "http://exemplo.com/a%C3%A7%C3%A3o"
+ ],
+ "attr": [
+  "y",
+  "valor",
+  "sim",
+  "A&B",
+  null,
+  ""
+ ],
+ "textos": [
+  "Usuário não encontrado. Tente de novo! token ok fim: ok",
+  "incorreta. Tente de novo! token ok fim: ok",
+  "- --xyz-- - é ç a b",
+  ""
+ ],
+ "diferencas": [
+  {
+   "a": "\"Usuário não encontrado.\"",
+   "b": "\"Senha incorreta.\""
+  },
+  null,
+  {
+   "a": "HTTP 200",
+   "b": "HTTP 500"
+  },
+  {
+   "a": "HTTP 200",
+   "b": "HTTP 302"
+  },
+  {
+   "a": "\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\"",
+   "b": "HTTP 200"
+  }
+ ],
+ "jwts": [
+  "eyJhbGciOiJub25lIiwidHlwIjoiSldUIn0.eyJzdWIiOiIxIn0.",
+  "eyJhbGciOiJOT05FIiwidHlwIjoiSldUIn0.eyJzdWIiOiIxIn0.",
+  "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxIn0.8qZF8vbN3UpcanXFc-mPXJkOPN01-bRch8XX3rToP1U",
+  "eyJhbGciOiJIUzM4NCIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxIn0.HAPzn_31GaUxIppkQFAcIG-0boL_loyy3sSMixgr1et7M0oRhN9gN2oIp_OeesMA",
+  "eyJhbGciOiJIUzUxMiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxIn0.mo6fvDVDGFcbIkOTvkqs9OvKn3nHDuSN_kVGDiTQ8SShp6U402JPfvE_NmtUXFnM_1k5RLMlR61JeMAAnkdFsw",
+  "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxIn0.sO3WTePlPFX9OWS7qW0sje5APyPv09EYThq4c8GJS5s",
+  "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxIn0abc",
+  "a.b",
+  "eyJhbGciOiJIUzI1NiJ9.e30.xxx",
+  "eyJhbGciOlsibm9uZSJdfQ.e30."
+ ],
+ "jwtsResultado": [
+  "o sistema emite o token sem assinatura (alg: none)",
+  "o sistema emite o token sem assinatura (alg: none)",
+  "assinado com o segredo fraco \"secret\"",
+  "assinado com o segredo fraco \"admin\"",
+  "assinado com o segredo fraco \"supersecret\"",
+  null,
+  null,
+  null,
+  null,
+  "o sistema emite o token sem assinatura (alg: none)"
+ ],
+ "specs": [
+  {
+   "openapi": "3.0.3",
+   "info": {
+    "title": "API de teste",
+    "version": "1"
+   },
+   "servers": [
+    {
+     "url": "/"
+    }
+   ],
+   "components": {
+    "securitySchemes": {
+     "token": {
+      "type": "http",
+      "scheme": "bearer"
+     }
+    },
+    "schemas": {
+     "Pedido": {
+      "type": "object",
+      "properties": {
+       "cliente": {
+        "type": "string",
+        "example": "Maria"
+       },
+       "quantidade": {
+        "type": "integer"
+       }
+      }
+     }
+    }
+   },
+   "paths": {
+    "/api/busca": {
+     "get": {
+      "parameters": [
+       {
+        "name": "termo",
+        "in": "query",
+        "schema": {
+         "type": "string"
+        }
+       }
+      ]
+     }
+    },
+    "/api/pedidos": {
+     "post": {
+      "requestBody": {
+       "content": {
+        "application/json": {
+         "schema": {
+          "$ref": "#/components/schemas/Pedido"
+         }
+        }
+       }
+      }
+     }
+    },
+    "/api/conta": {
+     "get": {
+      "security": [
+       {
+        "token": []
+       }
+      ]
+     }
+    },
+    "/api/excluir-tudo": {
+     "post": {}
+    }
+   }
+  },
+  {
+   "openapi": "3.1.0",
+   "servers": [
+    {
+     "url": "https://api.exemplo.com/{versao}/v1"
+    }
+   ],
+   "security": [
+    {
+     "chave": []
+    }
+   ],
+   "components": {
+    "parameters": {
+     "Id": {
+      "name": "id",
+      "in": "path",
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    },
+    "schemas": {
+     "Base": {
+      "properties": {
+       "1": {
+        "enum": [
+         "a",
+         "b"
+        ]
+       },
+       "2": {
+        "type": "boolean"
+       },
+       "nome": {
+        "type": "string",
+        "format": "email"
+       }
+      }
+     },
+     "Extra": {
+      "type": "object",
+      "properties": {
+       "data": {
+        "type": "string",
+        "format": "date-time"
+       },
+       "lista": {
+        "type": "array",
+        "items": {
+         "type": "number"
+        }
+       },
+       "fundo": {
+        "properties": {
+         "a": {
+          "properties": {
+           "b": {
+            "properties": {
+             "c": {
+              "properties": {
+               "d": {
+                "type": "string"
+               }
+              }
+             }
+            }
+           }
+          }
+         }
+        }
+       }
+      }
+     },
+     "Tudo": {
+      "allOf": [
+       {
+        "$ref": "#/components/schemas/Base"
+       },
+       {
+        "$ref": "#/components/schemas/Extra"
+       }
+      ]
+     },
+     "Um": {
+      "oneOf": [
+       {
+        "type": "integer",
+        "default": 7
+       },
+       {
+        "type": "string"
+       }
+      ]
+     }
+    }
+   },
+   "paths": {
+    "/itens/{id}/sub/{outro}": {
+     "parameters": [
+      {
+       "$ref": "#/components/parameters/Id"
+      }
+     ],
+     "get": {
+      "security": [],
+      "parameters": [
+       {
+        "name": "outro",
+        "in": "path",
+        "example": "a b/c"
+       },
+       {
+        "name": "z",
+        "in": "query",
+        "schema": {
+         "$ref": "#/components/schemas/Um"
+        }
+       },
+       {
+        "name": "5",
+        "in": "query",
+        "schema": {
+         "type": "boolean"
+        }
+       },
+       {
+        "name": "obj",
+        "in": "query",
+        "schema": {
+         "type": "object"
+        }
+       },
+       {
+        "name": "nulo",
+        "in": "query",
+        "example": null
+       },
+       {
+        "name": "num",
+        "in": "query",
+        "example": 1.5e-7
+       }
+      ]
+     },
+     "put": {
+      "requestBody": {
+       "content": {
+        "application/json": {
+         "schema": {
+          "$ref": "#/components/schemas/Tudo"
+         }
+        }
+       }
+      }
+     },
+     "patch": {
+      "requestBody": {
+       "content": {
+        "application/json": {
+         "schema": {
+          "type": "array",
+          "items": {
+           "type": "string"
+          }
+         }
+        }
+       }
+      }
+     },
+     "delete": {}
+    }
+   }
+  },
+  {
+   "swagger": "2.0",
+   "host": "legado.exemplo.com:8443",
+   "basePath": "/api/",
+   "schemes": [
+    "https"
+   ],
+   "security": [
+    {
+     "basic": []
+    }
+   ],
+   "definitions": {
+    "A/B": {
+     "type": "object",
+     "properties": {
+      "x": {
+       "type": "integer",
+       "example": 3
+      }
+     }
+    }
+   },
+   "paths": {
+    "/p": {
+     "post": {
+      "parameters": [
+       {
+        "name": "corpo",
+        "in": "body",
+        "schema": {
+         "$ref": "#/definitions/A~1B"
+        }
+       },
+       {
+        "name": "q",
+        "in": "query",
+        "type": "string",
+        "default": "padrao"
+       }
+      ]
+     },
+     "get": {
+      "security": [
+       {}
+      ]
+     }
+    }
+   }
+  },
+  {
+   "swagger": "2.0",
+   "paths": {
+    "/x": {
+     "get": {}
+    }
+   }
+  }
+ ],
+ "rotas": [
+  [
+   {
+    "metodo": "GET",
+    "url": "http://127.0.0.1:9000/api/busca",
+    "query": {
+     "termo": "teste"
+    },
+    "corpo": null,
+    "seguranca": false
+   },
+   {
+    "metodo": "POST",
+    "url": "http://127.0.0.1:9000/api/pedidos",
+    "query": {},
+    "corpo": {
+     "cliente": "Maria",
+     "quantidade": 1
+    },
+    "seguranca": false
+   },
+   {
+    "metodo": "GET",
+    "url": "http://127.0.0.1:9000/api/conta",
+    "query": {},
+    "corpo": null,
+    "seguranca": true
+   },
+   {
+    "metodo": "POST",
+    "url": "http://127.0.0.1:9000/api/excluir-tudo",
+    "query": {},
+    "corpo": null,
+    "seguranca": false
+   }
+  ],
+  [
+   {
+    "metodo": "GET",
+    "url": "https://api.exemplo.com//v1/itens/00000000-0000-4000-8000-000000000000/sub/a%20b%2Fc",
+    "query": {
+     "5": "true",
+     "z": "7",
+     "obj": "1",
+     "nulo": "1",
+     "num": "1.5e-7"
+    },
+    "corpo": null,
+    "seguranca": false
+   },
+   {
+    "metodo": "PUT",
+    "url": "https://api.exemplo.com//v1/itens/00000000-0000-4000-8000-000000000000/sub/teste",
+    "query": {},
+    "corpo": {
+     "1": "a",
+     "2": true,
+     "nome": "teste@exemplo.com",
+     "data": "2026-01-01T00:00:00Z",
+     "lista": [
+      1
+     ],
+     "fundo": {
+      "a": {
+       "b": {
+        "c": null
+       }
+      }
+     }
+    },
+    "seguranca": true
+   },
+   {
+    "metodo": "PATCH",
+    "url": "https://api.exemplo.com//v1/itens/00000000-0000-4000-8000-000000000000/sub/teste",
+    "query": {},
+    "corpo": null,
+    "seguranca": true
+   }
+  ],
+  [
+   {
+    "metodo": "GET",
+    "url": "https://legado.exemplo.com:8443/api/p",
+    "query": {},
+    "corpo": null,
+    "seguranca": false
+   },
+   {
+    "metodo": "POST",
+    "url": "https://legado.exemplo.com:8443/api/p",
+    "query": {
+     "q": "padrao"
+    },
+    "corpo": {
+     "x": 3
+    },
+    "seguranca": true
+   }
+  ],
+  [
+   {
+    "metodo": "GET",
+    "url": "http://127.0.0.1:9000/x",
+    "query": {},
+    "corpo": null,
+    "seguranca": false
+   }
+  ]
+ ],
+ "attrEntradas": [
+  [
+   "<a href=\"x\" title='y'",
+   "title"
+  ],
+  [
+   "  name=valor>",
+   "name"
+  ],
+  [
+   "data-name=\"no\" name=\"sim\"",
+   "name"
+  ],
+  [
+   "NAME = \"A&amp;B\"",
+   "name"
+  ],
+  [
+   "sem",
+   "name"
+  ],
+  [
+   "value=\"\"",
+   "value"
+  ]
+ ],
+ "textosEntradas": [
+  [
+   "<html><head><script>var x=1;</script><style>p{}</style></head><body><p>Usuário não encontrado. Tente de novo!</p><input name=csrf value=abc12345678><span>token a1b2c3d4e5f6 ok</span> &nbsp; fim:  ok</body></html>",
+   []
+  ],
+  [
+   "<html><body><p>Senha incorreta. Tente de novo!</p><span>token zz99yy88xx77 ok</span> fim: ok</body></html>",
+   [
+    "Senha"
+   ]
+  ],
+  [
+   "abc-12345678- --xyz-- -abcdefgh1 ab_cd_ef_1 x1234567 éabcdefgh12ç a b",
+   []
+  ],
+  [
+   null,
+   []
+  ]
+ ],
+ "diferencasEntradas": [
+  [
+   {
+    "corpo": "<html><head><script>var x=1;</script><style>p{}</style></head><body><p>Usuário não encontrado. Tente de novo!</p><input name=csrf value=abc12345678><span>token a1b2c3d4e5f6 ok</span> &nbsp; fim:  ok</body></html>",
+    "status": 200
+   },
+   {
+    "corpo": "<html><body><p>Senha incorreta. Tente de novo!</p><span>token zz99yy88xx77 ok</span> fim: ok</body></html>",
+    "status": 200
+   }
+  ],
+  [
+   {
+    "corpo": "<html><head><script>var x=1;</script><style>p{}</style></head><body><p>Usuário não encontrado. Tente de novo!</p><input name=csrf value=abc12345678><span>token a1b2c3d4e5f6 ok</span> &nbsp; fim:  ok</body></html>",
+    "status": 200
+   },
+   {
+    "corpo": "<html><head><script>var x=1;</script><style>p{}</style></head><body><p>Usuário não encontrado. Tente de novo!</p><input name=csrf value=abc12345678><span>token a1b2c3d4e5f6 ok</span> &nbsp; fim:  ok</body></html>",
+    "status": 200
+   }
+  ],
+  [
+   {
+    "corpo": "<html><head><script>var x=1;</script><style>p{}</style></head><body><p>Usuário não encontrado. Tente de novo!</p><input name=csrf value=abc12345678><span>token a1b2c3d4e5f6 ok</span> &nbsp; fim:  ok</body></html>",
+    "status": 200
+   },
+   {
+    "corpo": "<html><head><script>var x=1;</script><style>p{}</style></head><body><p>Usuário não encontrado. Tente de novo!</p><input name=csrf value=abc12345678><span>token a1b2c3d4e5f6 ok</span> &nbsp; fim:  ok</body></html>",
+    "status": 500
+   }
+  ],
+  [
+   {
+    "corpo": "a",
+    "status": 200
+   },
+   {
+    "corpo": "b",
+    "status": 302
+   }
+  ],
+  [
+   {
+    "corpo": "Olá mundo. xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+    "status": 200
+   },
+   {
+    "corpo": "Olá mundo.",
+    "status": 200
+   }
+  ]
+ ]
+}
