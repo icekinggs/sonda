@@ -68,7 +68,7 @@ O instalador:
 - gera um certificado HTTPS próprio;
 - baixa o Nuclei (conferindo o SHA-256);
 - cria o serviço `sonda`, que sobe junto com o servidor;
-- libera a porta no `ufw`, se o `ufw` estiver ativo.
+- libera a porta no firewall do servidor, se ele estiver ativo: `ufw` (Ubuntu, Debian) ou `firewalld` (Oracle Linux, RHEL, Rocky, AlmaLinux).
 
 No fim aparecem duas informações. Anote as duas:
 
@@ -85,8 +85,8 @@ Código do primeiro acesso: xxxxxxxxxxxx
 
 ## 3. Liberar a porta no firewall
 
-O instalador só libera a porta no `ufw`, que é o firewall comum do Ubuntu. No RHEL, Rocky e AlmaLinux, que usam o
-`firewalld`, libere a porta você mesmo:
+O instalador libera a porta sozinho no `ufw` e no `firewalld`. Se o servidor usa outro firewall, ou se a liberação
+falhou (o instalador avisa), libere a porta você mesmo. No `firewalld`:
 
 ```bash
 sudo firewall-cmd --permanent --add-port=8443/tcp

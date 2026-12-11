@@ -217,7 +217,15 @@ systemctl daemon-reload
 systemctl enable sonda >/dev/null
 systemctl restart sonda
 
+# Firewall: ufw (Ubuntu, Debian) ou firewalld (Oracle Linux, Red Hat, Rocky, Alma, Fedora).
 if command -v ufw >/dev/null && ufw status | grep -q active; then ufw allow "$PORTA/tcp" >/dev/null; echo "> Porta $PORTA liberada no ufw"; fi
+if command -v firewall-cmd >/dev/null && firewall-cmd --state >/dev/null 2>&1; then
+  if firewall-cmd --permanent --add-port="$PORTA/tcp" >/dev/null && firewall-cmd --reload >/dev/null; then
+    echo "> Porta $PORTA liberada no firewalld"
+  else
+    echo "> Aviso: não consegui liberar a porta $PORTA no firewalld. Rode: firewall-cmd --permanent --add-port=$PORTA/tcp && firewall-cmd --reload"
+  fi
+fi
 
 ABERTA=""
 for _ in $(seq 1 30); do
