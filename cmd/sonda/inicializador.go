@@ -41,12 +41,13 @@ func inicializar() {
 	parar := make(chan os.Signal, 1)
 	signal.Notify(parar, os.Interrupt, syscall.SIGTERM)
 	quedas := 0
+	nuclei := ambienteNuclei(exe)
 	for {
 		alvo, ativa := escolherVersao(dir, exe)
 		inicio := time.Now()
-		cmd := exec.Command(alvo, os.Args[1:]...)
+		cmd := exec.Command(executavelDoServidor(alvo, os.Args[1:]), os.Args[1:]...)
 		// SONDA_DADOS: a versão baixada fica em outra pasta; sem isto ela procuraria "dados" ao lado dela.
-		cmd.Env = append(os.Environ(), "SONDA_PAPEL="+papelServidor, "SONDA_INICIALIZADOR=1", "SONDA_DADOS="+dir)
+		cmd.Env = append(append(os.Environ(), "SONDA_PAPEL="+papelServidor, "SONDA_INICIALIZADOR=1", "SONDA_DADOS="+dir), nuclei...)
 		cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr
 		// Cano até o filho: se este processo morrer, o cano fecha e o filho sai junto (não fica preso na porta).
 		_, err = cmd.StdinPipe()

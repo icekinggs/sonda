@@ -1,5 +1,5 @@
 ; Instalador Windows da Sonda (Inno Setup 6). Não compile direto: use instalar\exe\gerar-instalador.ps1,
-; que baixa o Node e o Nuclei conferindo o hash e passa a versão.
+; que pega o executável da versão (dist\go\<versão>), baixa o Nuclei conferindo o hash e passa a versão.
 #ifndef Versao
   #define Versao "0.0.0"
 #endif
@@ -25,7 +25,7 @@ Compression=lzma2/max
 SolidCompression=yes
 WizardStyle=modern
 UninstallDisplayName=Sonda
-UninstallDisplayIcon={app}\node\node.exe
+UninstallDisplayIcon={app}\sonda.exe
 SetupLogging=yes
 CloseApplications=no
 
@@ -33,30 +33,25 @@ CloseApplications=no
 Name: "pt"; MessagesFile: "compiler:Languages\BrazilianPortuguese.isl"
 
 [Files]
-Source: "..\..\app\iniciar.js"; DestDir: "{app}"; Flags: ignoreversion
-Source: "..\..\app\server.js"; DestDir: "{app}"; Flags: ignoreversion
-Source: "..\..\app\scanner.js"; DestDir: "{app}"; Flags: ignoreversion
-Source: "..\..\app\banco.js"; DestDir: "{app}"; Flags: ignoreversion
-Source: "..\..\app\paginas.js"; DestDir: "{app}"; Flags: ignoreversion
-Source: "..\..\app\atualizacao.js"; DestDir: "{app}"; Flags: ignoreversion
-Source: "..\..\app\dominio.js"; DestDir: "{app}"; Flags: ignoreversion
-Source: "..\..\app\avisos.js"; DestDir: "{app}"; Flags: ignoreversion
-Source: "..\..\app\chamados.js"; DestDir: "{app}"; Flags: ignoreversion
-Source: "build\versao.json"; DestDir: "{app}"; Flags: ignoreversion
-Source: "..\..\app\estilo.css"; DestDir: "{app}"; Flags: ignoreversion
-Source: "..\..\app\fontes\*.woff2"; DestDir: "{app}\fontes"; Flags: ignoreversion
-Source: "..\..\app\fontes\OFL.txt"; DestDir: "{app}\fontes"; Flags: ignoreversion
-Source: "..\..\package.json"; DestDir: "{app}"; Flags: ignoreversion
+Source: "build\sonda.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\..\README.md"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\windows.ps1"; DestDir: "{app}"; DestName: "instalar-windows.ps1"; Flags: ignoreversion
-Source: "build\node\node.exe"; DestDir: "{app}\node"; Flags: ignoreversion
 Source: "build\bin\nuclei.exe"; DestDir: "{app}\bin"; Flags: ignoreversion skipifsourcedoesntexist
+
+; Instalação antiga em Node: os arquivos dela saem; os dados (em ProgramData) ficam e continuam valendo.
+[InstallDelete]
+Type: files; Name: "{app}\*.js"
+Type: files; Name: "{app}\estilo.css"
+Type: files; Name: "{app}\package.json"
+Type: files; Name: "{app}\versao.json"
+Type: filesandordirs; Name: "{app}\node"
+Type: filesandordirs; Name: "{app}\fontes"
 
 [INI]
 Filename: "{app}\Sonda.url"; Section: "InternetShortcut"; Key: "URL"; String: "https://localhost:{code:PortaFinal}"
 
 [Icons]
-Name: "{autoprograms}\Sonda"; Filename: "{app}\Sonda.url"; IconFilename: "{app}\node\node.exe"
+Name: "{autoprograms}\Sonda"; Filename: "{app}\Sonda.url"; IconFilename: "{app}\sonda.exe"
 
 [Run]
 Filename: "https://localhost:{code:PortaFinal}"; Description: "Abrir a Sonda no navegador"; Flags: postinstall shellexec nowait skipifsilent
@@ -66,6 +61,7 @@ Filename: "powershell.exe"; Parameters: "-NoProfile -Command ""Stop-ScheduledTas
 
 [UninstallDelete]
 Type: files; Name: "{app}\Sonda.url"
+Type: filesandordirs; Name: "{app}\servidor"
 Type: dirifempty; Name: "{app}\bin"
 Type: dirifempty; Name: "{app}"
 
@@ -137,9 +133,9 @@ end;
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 var c: Integer;
 begin
-  // Para o serviço antes de trocar os arquivos (o node.exe fica em uso).
+  // Para o serviço antes de trocar os arquivos (o executável fica em uso; o servidor sai junto).
   Exec('powershell.exe', '-NoProfile -Command "Stop-ScheduledTask -TaskName Sonda -ErrorAction SilentlyContinue"', '', SW_HIDE, ewWaitUntilTerminated, c);
-  Sleep(1500);
+  Sleep(2000);
   Result := '';
 end;
 
@@ -150,7 +146,7 @@ begin
   WizardForm.StatusLabel.Caption := 'Configurando serviço, HTTPS e firewall...';
   arq := ExpandConstant('{tmp}\resultado.txt');
   ok := Exec('powershell.exe', '-NoProfile -ExecutionPolicy Bypass -File "' + ExpandConstant('{app}\instalar-windows.ps1') +
-      '" -Porta ' + Trim(PaginaPorta.Values[0]) + ' -Node "' + ExpandConstant('{app}\node\node.exe') + '" -Resultado "' + arq + '"',
+      '" -Porta ' + Trim(PaginaPorta.Values[0]) + ' -Exe "' + ExpandConstant('{app}\sonda.exe') + '" -Resultado "' + arq + '"',
       '', SW_HIDE, ewWaitUntilTerminated, c) and (c = 0);
   erro := '';
   if LoadStringsFromFile(arq, linhas) then

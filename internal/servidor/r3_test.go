@@ -440,7 +440,8 @@ func TestR3ConfiguracoesERetencao(t *testing.T) {
 	r := a.pedir("/configuracoes", com(map[string]string{"retencao": "12"}))
 	r3Tem(t, r.html, "1 varredura antiga perdeu os detalhes agora", "retenção")
 	b, _ := json.Marshal(antiga)
-	if antiga.Enxugada == "" || len(antiga.Achados) != 1 || antiga.Achados[0].ID != "sqli" || strings.Contains(string(b), "123") || recente.Enxugada != "" {
+	// Confere os campos (o JSON inteiro pode ter "123" num horário, como .123Z).
+	if antiga.Enxugada == "" || len(antiga.Achados) != 1 || antiga.Achados[0].ID != "sqli" || antiga.Achados[0].URL != "" || antiga.Achados[0].Evidencia != "" || recente.Enxugada != "" {
 		t.Fatalf("retenção: %s", b)
 	}
 	r3Tem(t, a.arquivo(filepath.Join("varreduras", antiga.ID+".json")), `"apagado": true`, "gravou a varredura enxugada")

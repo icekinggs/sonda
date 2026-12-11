@@ -7,7 +7,7 @@
 
 <p align="center">
   <a href="https://github.com/icekinggs/sonda/releases/latest"><img alt="Versão" src="https://img.shields.io/github/v/release/icekinggs/sonda?style=flat-square&label=vers%C3%A3o&color=1D4ED8"></a>
-  <img alt="Node 20.11 ou mais novo" src="https://img.shields.io/badge/node-20.11%2B-4A566C?style=flat-square">
+  <img alt="Um programa só" src="https://img.shields.io/badge/instala%C3%A7%C3%A3o-um%20programa%20s%C3%B3-4A566C?style=flat-square">
   <img alt="Windows e Linux" src="https://img.shields.io/badge/roda%20em-Windows%20%C2%B7%20Linux-4A566C?style=flat-square">
   <img alt="Sem dependências" src="https://img.shields.io/badge/depend%C3%AAncias-nenhuma-4A566C?style=flat-square">
 </p>
@@ -26,7 +26,7 @@ APIs, não o servidor. Ela navega pelo sistema como um usuário, entra sozinha c
 teste e procura as falhas mais comuns da web. Cada falha vem com **o risco e como corrigir, em português**, além do prazo,
 do tratamento e do mapa de normas.
 
-Roda em **Windows e Linux** e só precisa do Node.js. Não tem banco de dados nem dependências para instalar.
+Roda em **Windows e Linux** e é um programa só. Não tem banco de dados nem dependências para instalar.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/img/visao-geral-escuro.png">
@@ -122,15 +122,17 @@ Os tutoriais vão do download ao primeiro acesso e cobrem certificado da empresa
 - **[Instalar no Linux](docs/instalar-linux.md)**
 
 **Windows** (Server 2016+ ou Windows 10/11): rode o **`Sonda-Setup-<versão>.exe`** da
-[página de versões](https://github.com/icekinggs/sonda/releases/latest). Ele já traz o Node e o Nuclei, então não precisa
+[página de versões](https://github.com/icekinggs/sonda/releases/latest). Ele já traz a Sonda e o Nuclei, então não precisa
 instalar nada antes. O instalador pergunta a porta e, no fim, mostra o endereço e o código do primeiro acesso.
 
 **Linux** (Ubuntu, Debian, RHEL… com systemd):
 
 ```bash
-git clone https://github.com/icekinggs/sonda.git && cd sonda
-sudo ./instalar/linux.sh          # porta padrão 8443; para outra: sudo ./instalar/linux.sh 443
+curl -fsSL -o instalar-linux.sh https://github.com/icekinggs/sonda/releases/latest/download/instalar-linux.sh
+sudo bash instalar-linux.sh       # pergunta a porta (8443 se só apertar Enter); ou: --porta 443
 ```
+
+O instalador do Linux baixa a última versão e só instala se a assinatura dela conferir.
 
 Os dois instaladores criam o serviço, que sobe junto com a máquina numa conta sem privilégio. Também geram um certificado
 HTTPS próprio, liberam a porta no firewall e instalam o Nuclei. Depois, abra o endereço, informe o código do primeiro acesso e
@@ -296,32 +298,38 @@ servidor da Sonda bloqueia portas aleatórias, fixe uma com a variável de ambie
 
 ## Desenvolvimento
 
+Precisa do Go 1.27 ou mais novo.
+
 ```bash
-npm start           # dados em app/dados, porta 8095, sem HTTPS
-npm test            # motor contra um site vulnerável de mentira + o sistema inteiro de ponta a ponta
+go run ./cmd/sonda --dados ./dados    # sobe a Sonda (dados na pasta ./dados)
+go test ./...                         # testes, inclusive a varredura contra um site vulnerável de mentira
 ```
 
-Para gerar o instalador do Windows, depois do commit:
-`powershell -ExecutionPolicy Bypass -File instalar\exe\gerar-instalador.ps1` → `dist\`. Precisa do Inno Setup 6
-(`winget install JRSoftware.InnoSetup`).
+O teste de ponta a ponta das telas roda contra o executável (precisa do Node.js):
+`go build -tags testechave -o sonda-teste.exe ./cmd/sonda` e `SONDA_EXECUTAVEL=./sonda-teste.exe node testes/sistema.js`.
+
+Para publicar uma versão: `ferramentas\publicar-go.ps1 -Versao X.Y.Z -Chave <chave privada>` gera os executáveis de
+Windows e Linux, assina cada um, gera o `Sonda-Setup` (precisa do Inno Setup 6) e mostra o comando do `gh release`.
+A chave privada nunca fica no repositório; a pública vai dentro do executável.
 
 ```text
-app/                  o sistema, exatamente o que roda no servidor
-  iniciar.js          sobe o servidor e volta para a versão anterior se a nova não subir
-  server.js           rotas, sessões, agenda e avisos
-  scanner.js          o motor de varredura e o catálogo de falhas (com o mapa de normas)
-  paginas.js          todas as telas, em HTML puro
-  banco.js            arquivos JSON com gravação atômica e cifragem dos segredos
-  avisos.js           e-mail, Teams e Telegram
-  chamados.js         Jira, GLPI e Azure DevOps
-  dominio.js          DNS e certificados
-  atualizacao.js      atualização pelo GitHub
-  estilo.css, fontes/ a aparência
+cmd/sonda/            o executável: inicializador (mantém o servidor de pé, volta de versão) e servidor
+internal/
+  servidor/           rotas, sessões, agenda e avisos
+  telas/              todas as telas, em HTML puro
+  motor/              o motor de varredura (HTTP, navegador sem janela, componentes, rede)
+  regras/             o conhecimento da varredura (falhas, normas, payloads, componentes), em arquivos JSON
+  banco/              arquivos JSON com gravação atômica e cifragem dos segredos
+  avisos/, chamados/  e-mail, Teams, Telegram, Slack; Jira, GLPI e Azure DevOps
+  dominio/            DNS e certificados
+  atualizador/        atualização pelo GitHub (só aceita versão assinada)
+  assinatura/         confere as assinaturas Ed25519
 instalar/
   linux.sh            instala como serviço no Linux (systemd)
   windows.ps1         instala como serviço no Windows
   exe/                gera o Sonda-Setup.exe (Inno Setup)
-testes/               testes automáticos e o site vulnerável de mentira
+app/                  a Sonda 1 (Node.js), mantida para quem ainda não trocou e como referência dos testes
+testes/               teste de ponta a ponta e o site vulnerável de mentira
 docs/                 tutoriais de instalação e imagens deste README
 ```
 

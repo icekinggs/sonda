@@ -8,41 +8,32 @@ Passo a passo para instalar a Sonda num servidor Linux e deixar a equipe acessan
 
 - **Um Linux com systemd**: Ubuntu 20.04+, Debian 11+, RHEL/Rocky/AlmaLinux 8+ ou parecido. Pode ser x86_64 ou ARM64.
 - **Acesso com `sudo`**.
-- **Acesso à internet durante a instalação**, para baixar o Node.js, o código da Sonda e o Nuclei.
+- **Acesso à internet durante a instalação**, para baixar a Sonda e o Nuclei do GitHub.
 - **Acesso do servidor aos sistemas que vão ser testados.** Se o servidor não alcança o endereço, a varredura não
   alcança também.
 - **Uma porta livre**, por exemplo `8443`. É por ela que a equipe vai entrar.
 
-## 1. Instalar o que a Sonda usa
+## 1. Instalar o que o instalador usa
 
-Você precisa do **Node.js 20.11 ou mais novo**, mais `git`, `curl`, `unzip` e `openssl`.
+A Sonda é um programa só: não precisa de Node.js, banco de dados nem outra dependência. O instalador usa `curl`,
+`unzip` e `openssl` (o OpenSSL 3 confere a assinatura da Sonda baixada). Na maioria dos servidores já estão lá.
 
 **Ubuntu e Debian:**
 
 ```bash
 sudo apt-get update
-sudo apt-get install -y git curl unzip openssl
-curl -fsSL https://deb.nodesource.com/setup_22.x | sudo bash -
-sudo apt-get install -y nodejs
+sudo apt-get install -y curl unzip openssl
 ```
 
 **RHEL, Rocky e AlmaLinux:**
 
 ```bash
-sudo dnf install -y git curl unzip openssl
-curl -fsSL https://rpm.nodesource.com/setup_22.x | sudo bash -
-sudo dnf install -y nodejs
-```
-
-Confira a versão. Tem que aparecer `v20.11` ou um número maior:
-
-```bash
-node --version
+sudo dnf install -y curl unzip openssl
 ```
 
 ### Opcional: Chrome, para sistemas em React, Angular ou Vue
 
-Esses sistemas montam as telas com JavaScript. Com o Chrome no servidor, a Sonda abre as telas num navegador sem janela e testa as chamadas de API que elas fazem. Sem ele, a Sonda testa só o HTML (e avisa no relatório). Precisa do Node 22 ou mais novo.
+Esses sistemas montam as telas com JavaScript. Com o Chrome no servidor, a Sonda abre as telas num navegador sem janela e testa as chamadas de API que elas fazem. Sem ele, a Sonda testa só o HTML (e avisa no relatório).
 
 **Ubuntu e Debian:**
 
@@ -62,19 +53,20 @@ Não precisa reiniciar a Sonda: ela procura o navegador a cada varredura. Em **S
 ## 2. Baixar e instalar a Sonda
 
 ```bash
-git clone https://github.com/icekinggs/sonda.git
-cd sonda
-sudo ./instalar/linux.sh
+curl -fsSL -o instalar-linux.sh https://github.com/icekinggs/sonda/releases/latest/download/instalar-linux.sh
+sudo bash instalar-linux.sh
 ```
 
-A porta padrão é `8443`. Para usar outra, informe a porta no fim do comando, por exemplo `sudo ./instalar/linux.sh 9443`.
+O instalador pergunta **em qual porta** a Sonda vai atender. Aperte Enter para ficar com a sugerida (`8443` na
+primeira vez; depois, a que já está em uso). Para não perguntar, informe no comando: `sudo bash instalar-linux.sh --porta 9443`.
 
 O instalador:
 
+- baixa a última versão da Sonda e **confere a assinatura** dela (se não conferir, não instala nada);
 - cria o usuário de sistema `sonda`, sem login e sem privilégios;
 - copia o programa para `/opt/sonda` e cria a pasta de dados `/var/lib/sonda`, que só esse usuário acessa;
 - gera um certificado HTTPS próprio;
-- baixa o Nuclei;
+- baixa o Nuclei (conferindo o SHA-256);
 - cria o serviço `sonda`, que sobe junto com o servidor;
 - libera a porta no `ufw`, se o `ufw` estiver ativo.
 
@@ -86,6 +78,10 @@ Código do primeiro acesso: xxxxxxxxxxxx
 ```
 
 > **Perdeu o código?** Rode `sudo cat /var/lib/sonda/codigo-instalacao.txt`. Ele só vale até o administrador ser criado.
+
+> **Servidor sem acesso ao GitHub?** Baixe em outra máquina o `sonda-linux-amd64` (ou `-arm64`), o `.sig` dele e o
+> `instalar-linux.sh` da [página de versões](https://github.com/icekinggs/sonda/releases/latest), copie os três para o
+> servidor e rode `sudo bash instalar-linux.sh --exe ./sonda-linux-amd64`.
 
 ## 3. Liberar a porta no firewall
 
@@ -159,7 +155,7 @@ A Sonda testa a porta antes de trocar. Se ela estiver ocupada por outro programa
 
 Depois, libere a porta nova no firewall: `sudo ufw allow 443/tcp`, ou `sudo firewall-cmd --permanent --add-port=443/tcp && sudo firewall-cmd --reload`.
 
-> **Instalado antes da versão 1.6.0?** Portas abaixo de 1024 precisam de uma permissão que os instaladores antigos só davam se a porta já era baixa. Na pasta do repositório, rode uma vez `git pull && sudo ./instalar/linux.sh`. Usuários, sistemas e histórico ficam.
+A porta também pode ser trocada rodando o instalador de novo: ele pergunta a porta e mantém todo o resto.
 
 ## Varredura agendada e avisos
 
@@ -234,16 +230,24 @@ A pasta precisa ir completa: as senhas dos logins automáticos ficam cifradas co
 ## Atualizar
 
 - **Pela tela (o jeito normal):** quando sai versão nova, o administrador vê um aviso no topo de todas as páginas.
-  Abra **Atualizações** e clique em **Atualizar agora**. A Sonda reinicia sozinha em poucos segundos. Se a versão nova
-  não subir, ela volta sozinha para a anterior.
-- **Pelo terminal:** na pasta onde você clonou o repositório, rode:
+  Abra **Atualizações** e clique em **Atualizar agora**. A Sonda confere a assinatura da versão nova, reinicia sozinha
+  em poucos segundos e, se a versão nova não subir, volta sozinha para a anterior.
+- **Pelo terminal:** baixe o instalador de novo e rode, como no [passo 2](#2-baixar-e-instalar-a-sonda). Usuários,
+  sistemas, histórico e certificado ficam.
 
-  ```bash
-  git pull
-  sudo ./instalar/linux.sh
-  ```
+### Vindo da Sonda 1 (Node.js)
 
-  Usuários, sistemas, histórico e certificado ficam.
+Rode o instalador como no [passo 2](#2-baixar-e-instalar-a-sonda). Ele troca o programa e o serviço e mantém os dados
+de `/var/lib/sonda` (o formato é o mesmo). A tela **Atualizações** da Sonda 1.47 ou mais nova mostra o comando certo
+para o seu servidor.
+
+Se a Sonda 1 rodava de outro jeito (por exemplo, direto de um clone do git), informe onde estão os dados dela. O
+instalador copia tudo para `/var/lib/sonda` e ajusta os caminhos do certificado; a pasta antiga fica intacta.
+Antes, pare a Sonda antiga, para liberar a porta:
+
+```bash
+sudo bash instalar-linux.sh --dados-de /caminho/da/sonda/app/dados
+```
 
 ## Desinstalar
 
@@ -261,9 +265,10 @@ Os dados continuam em `/var/lib/sonda`. Se não for reinstalar, apague a pasta t
 
 | O que acontece | O que fazer |
 |---|---|
-| `Precisa do Node.js 20.11 ou mais novo` | Instale o Node.js como no [passo 1](#1-instalar-o-que-a-sonda-usa) e rode o instalador de novo. |
+| `A assinatura ... NÃO confere` | O arquivo baixado não é o publicado pelo projeto (download corrompido ou adulterado). Nada foi instalado. Baixe de novo pela [página de versões](https://github.com/icekinggs/sonda/releases/latest). |
+| `Precisa do OpenSSL 3 para conferir a assinatura` | Instale o `openssl` (passo 1). Em sistemas muito antigos, baixe o executável e o `.sig` à mão e use `--exe`. |
+| `A porta ... está em uso por` | Outro programa (às vezes a Sonda antiga, rodando fora do serviço) ocupa a porta. Pare esse programa e rode o instalador de novo. |
 | Pela Cloudflare dá **erro 521** ("servidor fora do ar"), mas pelo IP abre | O modo SSL da Cloudflare está em **Flexible** (ela tenta a porta 80, sem HTTPS). No painel, em **Rules → Configuration Rules**, crie uma regra para o nome da Sonda com **SSL = Full** (não use *Full (strict)* com o certificado próprio: dá erro 526). |
-| `Permission denied` ao rodar `./instalar/linux.sh` | Clones feitos antes da versão 1.6.1 baixaram o instalador sem permissão de execução. Rode `git pull` ou use `sudo bash ./instalar/linux.sh`. |
 | Horários 3 horas adiantados (servidor em UTC) | Desde a versão 1.12.1 a Sonda usa o horário de Brasília quando o servidor está em UTC. Para outro fuso, escolha em **Configurações → Fuso horário**. Vale para as telas, os relatórios e a agenda. |
 | `Este instalador precisa de systemd` | A Sonda precisa de um Linux com systemd. Contêineres sem systemd não servem. |
 | A página não abre | Rode `sudo systemctl status sonda`. Se o serviço tiver parado, veja o motivo com `journalctl -u sonda -n 50`. |

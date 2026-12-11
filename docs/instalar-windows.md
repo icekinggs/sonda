@@ -2,7 +2,7 @@
 
 Passo a passo para instalar a Sonda num servidor ou computador com Windows e deixar a equipe acessando pelo navegador.
 
-**Leva uns 10 minutos.** Você não precisa instalar nada antes: o instalador já traz o Node.js e baixa o Nuclei sozinho.
+**Leva uns 10 minutos.** Você não precisa instalar nada antes: o instalador já traz a Sonda (um programa só) e o Nuclei.
 
 ## O que você precisa
 
@@ -16,7 +16,7 @@ Passo a passo para instalar a Sonda num servidor ou computador com Windows e dei
 ## 1. Baixar o instalador
 
 1. Abra **https://github.com/icekinggs/sonda/releases/latest**.
-2. Em **Assets**, baixe o arquivo **`Sonda-Setup-<versão>.exe`** (por exemplo, `Sonda-Setup-1.4.0.exe`).
+2. Em **Assets**, baixe o arquivo **`Sonda-Setup-<versão>.exe`** (por exemplo, `Sonda-Setup-2.0.0.exe`).
 
 ## 2. Rodar o instalador
 
@@ -95,7 +95,7 @@ A Sonda testa a porta antes de trocar. Se ela estiver ocupada por outro programa
 
 O instalador 1.6.0 ou mais novo libera a Sonda no Firewall do Windows em qualquer porta, então não há mais nada a fazer.
 
-> **Instalado antes da versão 1.6.0?** A regra do firewall vale só para a porta antiga. Rode o `Sonda-Setup` mais novo por cima uma vez. Usuários, sistemas e histórico ficam.
+> A regra do firewall vale para o programa da Sonda, em qualquer porta: trocar a porta por esta tela não exige mexer no firewall.
 
 ## Varredura agendada e avisos
 
@@ -117,7 +117,7 @@ A Sonda avisa quando uma varredura encontra **falha nova** (a partir da gravidad
 
 ## Liberar o acesso de outros computadores
 
-O instalador libera a Sonda no Firewall do Windows nas redes de **domínio** e **privadas**. Se outros computadores não
+O instalador libera a Sonda no Firewall do Windows nas redes de **domínio** e **privadas** (regra **Sonda**, para o programa `C:\Program Files\Sonda\servidor\sonda-servidor.exe`, em qualquer porta). Se outros computadores não
 conseguem abrir o endereço:
 
 - Veja se a rede da máquina está marcada como **Pública**. Em **Configurações → Rede e Internet**, mude para
@@ -166,7 +166,7 @@ A Sonda roda como uma tarefa chamada **Sonda**, que sobe junto com o Windows num
 
 | O quê | Onde |
 |---|---|
-| Programa | `C:\Program Files\Sonda` |
+| Programa | `C:\Program Files\Sonda` (`sonda.exe`; a cópia que atende a equipe fica em `servidor\`) |
 | Dados: usuários, sistemas, histórico, tratamento das falhas, auditoria e certificado | `C:\ProgramData\Sonda` |
 | Configuração (porta e HTTPS) | `C:\ProgramData\Sonda\config.json` |
 | Registro da instalação | `C:\ProgramData\Sonda\instalacao.log` |
@@ -177,10 +177,16 @@ ficam cifradas com a chave `chave.bin`, que está nela.
 ## Atualizar
 
 - **Pela tela (o jeito normal):** quando sai versão nova, o administrador vê um aviso no topo de todas as páginas.
-  Abra **Atualizações** e clique em **Atualizar agora**. A Sonda reinicia sozinha em poucos segundos. Se a versão nova
-  não subir, ela volta sozinha para a anterior.
+  Abra **Atualizações** e clique em **Atualizar agora**. A Sonda confere a assinatura da versão nova, reinicia sozinha
+  em poucos segundos e, se a versão nova não subir, volta sozinha para a anterior.
 - **Pelo instalador:** rode o `Sonda-Setup` da versão nova por cima da instalação atual. Usuários, sistemas e histórico
   ficam.
+
+### Vindo da Sonda 1 (Node.js)
+
+Rode o `Sonda-Setup` da Sonda 2 por cima, como numa atualização. Ele para a Sonda, tira os arquivos do Node, instala o
+programa novo, troca a tarefa e a regra do firewall e sobe de novo na mesma porta. Os dados em `C:\ProgramData\Sonda`
+continuam valendo (o formato é o mesmo). A tela **Atualizações** da Sonda 1.47 ou mais nova mostra o link do instalador.
 
 ## Desinstalar
 

@@ -1,11 +1,14 @@
 ﻿# Gera dist\Sonda-Setup-<versao>.exe. Precisa do Inno Setup 6 (winget install JRSoftware.InnoSetup).
-# Baixa o Node.js LTS e o Nuclei oficiais e confere o SHA-256 de cada um antes de embutir.
+# Usa o executavel da versao gerado por ferramentas\publicar-go.ps1 (dist\go\<versao>\sonda-windows-amd64.exe,
+# ja assinado) e baixa o Nuclei oficial conferindo o SHA-256 antes de embutir.
+#   .\instalar\exe\gerar-instalador.ps1 -Versao 2.0.0
+param([Parameter(Mandatory = $true)][string]$Versao)
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 $aqui = $PSScriptRoot
 $raiz = Resolve-Path (Join-Path $aqui '..\..')
 $build = Join-Path $aqui 'build'
-New-Item -ItemType Directory -Force -Path "$build\node", "$build\bin", "$build\cache" | Out-Null
+New-Item -ItemType Directory -Force -Path "$build\bin", "$build\cache" | Out-Null
 
 $iscc = @("$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe", "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe", "$env:ProgramFiles\Inno Setup 6\ISCC.exe") |
   Where-Object { Test-Path $_ } | Select-Object -First 1
@@ -20,16 +23,14 @@ function Get-Conferido($url, $destino, $hashEsperado) {
   if ($h -ne $hashEsperado.ToUpper()) { Remove-Item $destino; throw "Hash não confere para $url (download corrompido ou adulterado)." }
 }
 
-Write-Host '> Node.js LTS (Windows x64)'
-$lts = (Invoke-RestMethod 'https://nodejs.org/dist/index.json') | Where-Object { $_.lts -and $_.files -contains 'win-x64-zip' } | Select-Object -First 1
-$nome = "node-$($lts.version)-win-x64"
-$somas = (Invoke-WebRequest "https://nodejs.org/dist/$($lts.version)/SHASUMS256.txt" -UseBasicParsing).Content
-$hash = ($somas -split "`n" | Where-Object { $_ -match "\s$nome\.zip$" }) -replace '\s.*$', ''
-Get-Conferido "https://nodejs.org/dist/$($lts.version)/$nome.zip" "$build\cache\$nome.zip" $hash
+Write-Host "> Sonda $Versao (Windows x64)"
+$exe = Join-Path $raiz "dist\go\$Versao\sonda-windows-amd64.exe"
+if (-not (Test-Path $exe) -or -not (Test-Path "$exe.sig")) { throw "Rode antes: .\ferramentas\publicar-go.ps1 -Versao $Versao -Chave <chave> (gera e assina $exe)." }
+$v = (& $exe --versao | Select-Object -First 1)
+if ($v -ne $Versao) { throw "O executavel diz ser a versao '$v', nao a $Versao." }
+Copy-Item $exe "$build\sonda.exe" -Force
+Remove-Item "$build\node", "$build\versao.json" -Recurse -Force -ErrorAction SilentlyContinue
 Add-Type -AssemblyName System.IO.Compression.FileSystem
-$zip = [IO.Compression.ZipFile]::OpenRead("$build\cache\$nome.zip")
-try { [IO.Compression.ZipFileExtensions]::ExtractToFile(($zip.Entries | Where-Object FullName -eq "$nome/node.exe"), "$build\node\node.exe", $true) } finally { $zip.Dispose() }
-Write-Host "  Node $($lts.version) ($($lts.lts))"
 
 Write-Host '> Nuclei (Windows x64)'
 try {
@@ -50,15 +51,7 @@ try {
   Remove-Item "$build\bin\nuclei.exe" -ErrorAction SilentlyContinue
 }
 
-Write-Host '> Versão (commit do git)'
-$commit = git -C $raiz rev-parse HEAD
-if (-not $commit) { throw 'Gere o instalador a partir do repositório git (precisa do commit para as atualizações).' }
-if (git -C $raiz status --porcelain -- . ':!dist' ':!instalar/exe/build') { Write-Host '  AVISO: há mudanças sem commit; o instalador vai dizer que é o commit' $commit.Substring(0, 7) }
-$data = git -C $raiz log -1 --format=%cI
-"{""commit"": ""$commit"", ""data"": ""$data""}" | Set-Content "$build\versao.json" -Encoding ascii
-Write-Host "  $($commit.Substring(0, 7))"
-
-$versao = (Get-Content (Join-Path $raiz 'package.json') -Raw | ConvertFrom-Json).version
+$versao = $Versao
 Write-Host "> Compilando instalador $versao"
 & $iscc /Q "/DVersao=$versao" (Join-Path $aqui 'sonda.iss')
 if ($LASTEXITCODE) { throw "ISCC falhou ($LASTEXITCODE)" }

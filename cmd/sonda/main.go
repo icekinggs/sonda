@@ -15,8 +15,6 @@ import (
 	"syscall"
 	"time"
 
-	"golang.org/x/crypto/pkcs12"
-
 	"github.com/icekinggs/sonda/internal/banco"
 	"github.com/icekinggs/sonda/internal/servidor"
 )
@@ -130,15 +128,7 @@ func certificado(dir string, h *banco.HTTPSConfig) (tls.Certificate, error) {
 		if err != nil {
 			return tls.Certificate{}, err
 		}
-		blocos, err := pkcs12.ToPEM(b, h.Senha)
-		if err != nil {
-			return tls.Certificate{}, err
-		}
-		var pem []byte
-		for _, x := range blocos {
-			pem = append(pem, encodePEM(x.Type, x.Bytes)...)
-		}
-		return tls.X509KeyPair(pem, pem)
+		return lerPfx(b, h.Senha)
 	}
 	return tls.LoadX509KeyPair(caminho(h.Cert), caminho(h.Key))
 }

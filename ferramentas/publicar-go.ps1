@@ -6,6 +6,7 @@
 # O que sai em dist\go\<versão>\:
 #   sonda-windows-amd64.exe, sonda-linux-amd64, sonda-linux-arm64   (executáveis, sem CGO)
 #   <cada um>.sig                                                  (assinatura Ed25519, tipo "executavel")
+#   Sonda-Setup-<versão>.exe, instalar-linux.sh                    (instaladores; o .exe precisa do Inno Setup 6)
 #
 # A versão, o commit (HEAD) e a data entram no executável por -ldflags -X (main.versaoNumero, main.versaoCommit,
 # main.versaoData); "sonda --versao" mostra os três. A chave privada fica fora do repositório: só o caminho vem
@@ -78,7 +79,21 @@ if ($Notas) {
   Get-Content $Notas -Encoding UTF8 | Select-Object -Skip 1 | Set-Content $corpo -Encoding utf8
   $notasArg = "--notes-file `"$corpo`""
 }
-$lista = ($arquivos | ForEach-Object { "`"$_`" `"$_.sig`"" }) -join " "
+# Instaladores: o Sonda-Setup.exe (Windows, com o executável já dentro) e o script do Linux (baixa o
+# executável da release e confere a assinatura). A última versão em Node manda o administrador para cá.
+$extras = @()
+$linux = Join-Path $saida "instalar-linux.sh"
+[IO.File]::WriteAllText($linux, ((Get-Content (Join-Path $raiz "instalar\linux.sh") -Raw -Encoding UTF8) -replace "`r`n", "`n"), (New-Object Text.UTF8Encoding $false))
+$extras += $linux
+try {
+  & (Join-Path $raiz "instalar\exe\gerar-instalador.ps1") -Versao $Versao
+  $setup = Join-Path $raiz "dist\Sonda-Setup-$Versao.exe"
+  Copy-Item $setup $saida -Force
+  $extras += (Join-Path $saida "Sonda-Setup-$Versao.exe")
+} catch {
+  Write-Warning "Sonda-Setup.exe não gerado ($($_.Exception.Message)). A release sai sem o instalador do Windows."
+}
+$lista = (($arquivos | ForEach-Object { "`"$_`" `"$_.sig`"" }) + ($extras | ForEach-Object { "`"$_`"" })) -join " "
 Write-Host ""
 Write-Host "Pronto em $saida. Para publicar (confira antes):"
 Write-Host ""
