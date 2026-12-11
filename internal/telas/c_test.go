@@ -136,6 +136,7 @@ func TestTelaSistemas(t *testing.T) {
 			rede = s.Rede
 		}
 		html := strings.Replace(TelaSistemaForm(x.C.ctx(), s), "\n  "+campoRede(rede), "", 1) // campo novo da Sonda 2
+		html = strings.Replace(html, dicaPaginaLogin, "Apague para desligar o login automático.", 1)
 		texto(t, "telaSistemaForm "+itoa(i)+" "+x.ID, html, x.HTML)
 	}
 }

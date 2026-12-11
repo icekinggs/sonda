@@ -186,6 +186,11 @@ func (s *Servidor) r2SalvarSistema(w http.ResponseWriter, p *Pedido, atual *banc
 	endereco, enderecoOK := urlSistema(f.Get("url"))
 	nome := cortarJS(strings.TrimSpace(f.Get("nome")), 80)
 	loginURL := strings.TrimSpace(f.Get("loginUrl"))
+	// Usuário e senha digitados sem a página de login: o login fica na entrada do sistema (antes eram jogados fora
+	// sem aviso). Só com senha nova: apagar a página com o usuário ainda no campo continua desligando o login.
+	if loginURL == "" && enderecoOK && strings.TrimSpace(f.Get("loginUsuario")) != "" && f.Get("loginSenha") != "" {
+		loginURL = endereco
+	}
 	freq := f.Get("agendaFreq")
 	perfilForm := f.Get("perfil")
 	_, perfilOK := regras.Atual().Perfis[perfilForm]

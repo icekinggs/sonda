@@ -227,6 +227,9 @@ func admCampoResponsavel(r *banco.Responsavel, agora time.Time) string {
   </fieldset>`
 }
 
+// dicaPaginaLogin: na versão em JavaScript era só "Apague para desligar o login automático.".
+const dicaPaginaLogin = "Em branco, com usuário e senha preenchidos, usa o endereço do sistema. Para desligar o login automático, apague este campo e deixe a senha em branco."
+
 // campoRede: onde o sistema fica (só na Sonda 2; a versão em JavaScript não tem).
 func campoRede(atual string) string {
 	op := func(v, t string) string {
@@ -318,7 +321,7 @@ func TelaSistemaForm(c *Ctx, s *banco.Sistema) string {
   <fieldset class="formulario-grupo" aria-describedby="login-nota">
     <legend class="visualmente-oculto">Login automático</legend>
     <p class="formulario-grupo-titulo" aria-hidden="true">Login automático ` + opcional + `</p>
-    ` + campo("campo-login-pagina", "Página de login", `<input class="entrada entrada--mono" name="loginUrl" type="url" maxlength="300" placeholder="https://…/sistema/login" spellcheck="false" autocapitalize="none" inputmode="url" value="`+Esc(login.URL)+`">`, opCampo{Dica: "Apague para desligar o login automático."}) + `
+    ` + campo("campo-login-pagina", "Página de login", `<input class="entrada entrada--mono" name="loginUrl" type="url" maxlength="300" placeholder="https://…/sistema/login" spellcheck="false" autocapitalize="none" inputmode="url" value="`+Esc(login.URL)+`">`, opCampo{Dica: dicaPaginaLogin}) + `
     <div class="duas-colunas">
       ` + campo("campo-login-usuario", "Usuário", `<input class="entrada" name="loginUsuario" type="text" maxlength="120" autocomplete="off" autocapitalize="none" spellcheck="false" value="`+Esc(login.Usuario)+`">`) + `
       ` + campo("campo-login-senha", "Senha", `<input class="entrada" name="loginSenha" type="password" maxlength="200" autocomplete="new-password">`, salva(login.Senha)...) + `

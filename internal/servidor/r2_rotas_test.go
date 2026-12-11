@@ -534,3 +534,28 @@ func TestR2Numero(t *testing.T) {
 		t.Error("5.5 não é inteiro")
 	}
 }
+
+// Usuário e senha sem a página de login: usa o endereço do sistema (antes jogava fora sem avisar).
+func TestR2LoginSemPagina(t *testing.T) {
+	a := r2Novo(t)
+	a.pedir("/sistemas", map[string]string{"nome": "Portal interno", "url": "https://portal.exemplo.com.br/", "loginUsuario": "analista", "loginSenha": "segredo123"})
+	a.s.D.Mu.RLock()
+	var sis *banco.Sistema
+	for _, x := range a.s.D.Sistemas {
+		if x.Nome == "Portal interno" {
+			sis = x
+		}
+	}
+	a.s.D.Mu.RUnlock()
+	if sis == nil || sis.Login == nil || sis.Login.URL != sis.URL || sis.Login.Usuario != "analista" || sis.Login.Senha == "" {
+		t.Fatalf("login: %+v", sis)
+	}
+	// Apagar a página com o usuário ainda no campo (sem senha nova) desliga o login.
+	a.pedir("/sistemas/"+sis.ID, map[string]string{"nome": "Portal interno", "url": "https://portal.exemplo.com.br/", "loginUsuario": "analista"})
+	a.s.D.Mu.RLock()
+	desligou := a.s.D.Sistema(sis.ID).Login == nil
+	a.s.D.Mu.RUnlock()
+	if !desligou {
+		t.Fatal("não desligou o login")
+	}
+}

@@ -237,7 +237,7 @@ func (v *varredura) entrar(cred *Credencial, jar *vPote, principal bool) Sessao 
 	m := v.m
 	ex := &m.Expressoes
 	comTotp := principal && v.login.Totp != ""
-	if v.login.Navegador {
+	pelaNavegador := func() Sessao {
 		var codigo func(context.Context) (string, error)
 		if comTotp {
 			codigo = v.proximoCodigo
@@ -257,6 +257,17 @@ func (v *varredura) entrar(cred *Credencial, jar *vPote, principal bool) Sessao 
 		}
 		return Sessao{Ok: r.Ok, Detalhe: r.Detalhe}
 	}
+	if v.login.Navegador {
+		return pelaNavegador()
+	}
+	// Tela de login montada por JavaScript (React, Vue, Angular): sem formulário comum para enviar. Se há navegador
+	// na máquina, entra por ele, como se a opção estivesse marcada no cadastro.
+	semFormularioComum := func(detalhe string) Sessao {
+		if AcharNavegador() != "" {
+			return pelaNavegador()
+		}
+		return Sessao{Detalhe: detalhe}
+	}
 	pg := v.seguir(cred.URL, OpcoesPedido{}, jar)
 	if pg == nil {
 		return Sessao{Detalhe: m.Msg("loginSemResposta")}
@@ -269,10 +280,10 @@ func (v *varredura) entrar(cred *Credencial, jar *vPote, principal bool) Sessao 
 		}
 	}
 	if f == nil {
-		return Sessao{Detalhe: m.Msg("loginSemFormulario", "url", pg.URL)}
+		return semFormularioComum(m.Msg("loginSemFormulario", "url", pg.URL))
 	}
-	if f.Usuario == "" {
-		return Sessao{Detalhe: m.Msg("loginSemUsuario")}
+	if f.Usuario == "" || f.Senha == "" {
+		return semFormularioComum(m.Msg("loginSemUsuario"))
 	}
 	antes := jar.Copia()
 	r := v.enviarFormulario(*f, vJuntar(f.Campos, Campo{f.Usuario, cred.Usuario}, Campo{f.Senha, cred.Senha}), pg.URL, jar)
