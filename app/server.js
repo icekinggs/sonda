@@ -1183,7 +1183,7 @@ async function rotear(req, res) {
     const tela = async (extra = {}, status = 200) => responder(res, status, P.telaAtualizacoes({ ...c, ...extra }, {
       estado: atu.estado, config: atu.configuracao(), rodando: emAndamento.size, inicializador: atu.rodandoComInicializador(),
       historico: (await db.lerAuditoria(50000)).filter(r => r.acao === 'atualizacao_aplicada').slice(0, 8), usuarios: db.usuarios,
-      base: atu.estadoBase, baseAutomatica: !db.preferencias.baseFalhas?.desligada,
+      base: atu.estadoBase, baseAutomatica: !db.preferencias.baseFalhas?.desligada, pastaDados: db.DIR,
     }));
     if (caminho === '/atualizacoes/base' && f) {
       if (!atu.estadoBase.rodando) { atu.atualizarBase(); db.auditar(s.u.login, 'base_falhas', 'pedido pela tela', ip); }

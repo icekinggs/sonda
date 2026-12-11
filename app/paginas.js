@@ -395,8 +395,10 @@ export function layout(titulo, corpo, c = {}, { ativo = '', refresh = 0 } = {}) 
   const sairForm = `<form method="post" action="/sair">${campoCsrf(c)}<button type="submit">${ic('sair')}Sair</button></form>`;
   const pessoa = `<span class="avatar" aria-hidden="true">${esc(iniciais(u.nome))}</span><span><span class="usuario-nome">${esc(u.nome)}</span><span class="usuario-papel">${PAPEIS[u.papel]}</span></span>`;
   const marca = empresa => `<a class="marca" href="/" aria-label="Sonda, ir para a visão geral">${MARCA}<span><span class="marca-nome">sonda</span>${empresa && preferencias.empresa ? `<span class="marca-empresa">${esc(preferencias.empresa)}</span>` : ''}</span></a>`;
-  const faixa = u.papel === 'admin' && ativo !== 'atualizacoes' && temNovidade()
-    ? `<div class="faixa-versao" role="region" aria-label="Atualização disponível">${ic('commit')}<span class="faixa-versao-msg"><strong>Nova versão disponível${estadoAtualizacao.ultimo.numero ? ` (${esc(estadoAtualizacao.ultimo.numero)})` : ''}:</strong> ${esc(estadoAtualizacao.ultimo.mensagem)}</span><a href="/atualizacoes">Ver e atualizar</a></div>` : '';
+  const sonda2 = estadoAtualizacao.go || (estadoAtualizacao.ultimo?.go && {});
+  const faixa = u.papel !== 'admin' || ativo === 'atualizacoes' ? ''
+    : temNovidade() ? `<div class="faixa-versao" role="region" aria-label="Atualização disponível">${ic('commit')}<span class="faixa-versao-msg"><strong>Nova versão disponível${estadoAtualizacao.ultimo.numero ? ` (${esc(estadoAtualizacao.ultimo.numero)})` : ''}:</strong> ${esc(estadoAtualizacao.ultimo.mensagem)}</span><a href="/atualizacoes">Ver e atualizar</a></div>`
+    : sonda2 ? `<div class="faixa-versao" role="region" aria-label="Sonda 2 disponível">${ic('commit')}<span class="faixa-versao-msg"><strong>Sonda ${esc(sonda2.numero || '2')} disponível:</strong> um programa só, sem Node.js. A troca é feita uma vez no servidor, pelo instalador.</span><a href="/atualizacoes">Ver como trocar</a></div>` : '';
   const faixaCert = c.alertaCertificado && ativo !== 'endereco'
     ? `<div class="faixa-versao faixa-versao--aviso" role="region" aria-label="Certificado vencendo">${ic('cadeado')}<span class="faixa-versao-msg"><strong>O certificado HTTPS vence em ${fmt(c.alertaCertificado, { day: '2-digit', month: '2-digit' })}.</strong> A validação é à mão: renove para não aparecer aviso no navegador.</span><a href="/endereco">Renovar</a></div>` : '';
   return `${cabecaHtml(titulo, refresh)}
@@ -2123,6 +2125,31 @@ function blocoNota(n, repo) {
 }
 
 // Cartão da base de falhas conhecidas (CVEs e fim de suporte), baixada todo dia.
+// Sonda 2 (Go): a troca muda o serviço do sistema, então é feita uma vez pelo administrador do servidor,
+// com o instalador novo. Depois dela, a Sonda volta a se atualizar sozinha por esta tela.
+function cartaoSonda2(g, { repo, pastaDados, linux = process.platform !== 'win32' }) {
+  const pagina = g.pagina || `https://github.com/${repo}/releases/latest`;
+  const shell = s => /^[\w./-]+$/.test(s) ? s : `'${s.replace(/'/g, `'\\''`)}'`;
+  const scriptLinux = g.linux || `https://github.com/${repo}/releases/latest/download/instalar-linux.sh`;
+  const deOutraPasta = linux && pastaDados && pastaDados !== '/var/lib/sonda' ? ` --dados-de ${shell(pastaDados)}` : '';
+  const comando = t => `<div class="caminho-arquivo" tabindex="0">${ic('terminal')}${esc(t)}</div>`;
+  const passos = linux ? `<li><div>No servidor, baixe o instalador:${comando(`curl -fsSL -o instalar-linux.sh ${scriptLinux}`)}</div></li>
+    <li><div>Rode como administrador. Ele baixa a Sonda nova, confere a assinatura e troca o serviço${deOutraPasta ? ', trazendo os dados desta pasta' : ''}:${comando(`sudo bash instalar-linux.sh${deOutraPasta}`)}</div></li>`
+    : `<li><div>No servidor, baixe ${g.windows ? `o <a href="${esc(g.windows)}">Sonda-Setup-${esc(g.numero)}.exe</a>` : `o Sonda-Setup da <a href="${esc(pagina)}">página da versão</a>`}.</div></li>
+    <li><div>Rode o instalador como administrador. Ele para a Sonda, troca o programa e o serviço e sobe de novo na mesma porta.</div></li>`;
+  return `<section class="painel secao atualizacao-nova" aria-labelledby="t-sonda2">
+  <div class="painel-corpo">
+    <p class="sobretitulo">Versão nova</p>
+    <h2 class="atualizacao-nova-titulo" id="t-sonda2">Sonda ${esc(g.numero || '2')}</h2>
+    <p class="pequeno texto-2 mb-4">A Sonda agora é um programa só: não precisa mais do Node.js e é mais simples de instalar. Como a troca muda o serviço do sistema, ela é feita uma vez pelo administrador do servidor. Usuários, sistemas, histórico, certificado e configurações continuam os mesmos. Depois da troca, as próximas versões voltam a chegar por esta tela.</p>
+    <ol class="passos-instalacao">${passos}
+      <li><div>Abra a Sonda no mesmo endereço de sempre. Quem estava conectado entra de novo.</div></li>
+    </ol>
+  </div>
+  <div class="painel-rodape"><div class="formulario-acoes">${!linux && g.windows ? `<a class="botao botao--primario" href="${esc(g.windows)}">${ic('baixar')}Baixar o instalador</a>` : ''}<a class="botao botao--secundario" href="${esc(pagina)}">Ver a versão no GitHub</a></div></div>
+</section>`;
+}
+
 function cartaoBase(c, b, automatica) {
   const situacao = b.rodando ? '<span class="selo selo--contorno">Atualizando agora…</span>'
     : b.erro ? '<span class="selo selo--erro">Falhou a última tentativa</span>'
@@ -2144,7 +2171,7 @@ function cartaoBase(c, b, automatica) {
 </section>`;
 }
 
-export function telaAtualizacoes(c, { estado, config: cfg, rodando, inicializador, historico = [], usuarios = [], base, baseAutomatica = true }) {
+export function telaAtualizacoes(c, { estado, config: cfg, rodando, inicializador, historico = [], usuarios = [], base, baseAutomatica = true, pastaDados = '' }) {
   const novo = temNovidade();
   const verificar = formBotao(c, '/atualizacoes/verificar', `${ic('atualizar')}Verificar agora`, 'botao botao--secundario botao--pequeno');
   const numeroAtual = versaoAtual.numero ? `Sonda ${esc(versaoAtual.numero)}` : 'Sonda';
@@ -2181,6 +2208,7 @@ ${novo ? `<section class="painel secao atualizacao-nova" aria-labelledby="t-nova
   <div class="secao-cabecalho"><h2 class="secao-titulo" id="t-mudou">O que mudou na última atualização</h2></div>
   <ol class="notas-versao">${notasAtuais.map(n => blocoNota(n, cfg.repo)).join('')}</ol>
 </section>` : ''}
+${estado.go || estado.ultimo?.go ? cartaoSonda2(estado.go || {}, { repo: cfg.repo, pastaDados }) : ''}
 ${base ? cartaoBase(c, base, baseAutomatica) : ''}
 ${historico.length ? `<section class="secao" aria-labelledby="t-historico">
   <div class="secao-cabecalho"><h2 class="secao-titulo" id="t-historico">Atualizações feitas</h2><a class="pequeno" href="/auditoria?busca=${encodeURIComponent('Atualizou o sistema')}">Ver na auditoria</a></div>

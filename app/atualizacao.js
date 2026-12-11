@@ -35,9 +35,24 @@ export async function configurar({ repo, ramo, token }) {
   estado.erro = null;
 }
 
-export const estado = { verificadoEm: null, ultimo: null, novidades: [], erro: null, falhou: null };
+export const estado = { verificadoEm: null, ultimo: null, novidades: [], erro: null, falhou: null, go: null };
 try { estado.falhou = JSON.parse(readFileSync(join(DIR, 'atualizacao-falhou.json'), 'utf8')); } catch { /* nenhuma falha */ }
-export const temNovidade = () => !!estado.ultimo && estado.ultimo.sha !== versaoAtual.commit;
+// Sonda 2 (Go): um programa só, no lugar do Node. A troca muda o serviço do sistema, então precisa do
+// administrador do servidor rodar o instalador uma vez; a atualização por esta tela não serve para ela.
+export const ehVersaoGo = numero => Number(/^(\d+)\.\d+\.\d+$/.exec(numero || '')?.[1]) >= 2;
+if (ehVersaoGo(versaoAtual.numero)) versaoAtual.numero = null; // package.json de um commit da Sonda 2: este código é o da ponte
+export const temNovidade = () => !!estado.ultimo && estado.ultimo.sha !== versaoAtual.commit && !estado.ultimo.go;
+
+// Release mais recente da Sonda 2 no GitHub: número, página e instaladores (só endereços do próprio GitHub).
+async function procurarVersaoGo() {
+  const r = await github(`/repos/${config.repo}/releases/latest`).catch(() => null);
+  const numero = /^v?(\d+\.\d+\.\d+)$/.exec(r?.tag_name || '')?.[1];
+  if (!numero || !ehVersaoGo(numero) || r.draft || r.prerelease) return null;
+  const doGithub = u => typeof u === 'string' && u.startsWith(`https://github.com/${config.repo}/`) ? u : null;
+  const ativo = re => doGithub(r.assets?.find(a => re.test(a?.name || ''))?.browser_download_url);
+  return { numero, pagina: doGithub(r.html_url) || `https://github.com/${config.repo}/releases/latest`, data: r.published_at || null,
+    windows: ativo(/^Sonda-Setup-\d+\.\d+\.\d+\.exe$/), linux: ativo(/^instalar-linux\.sh$/) };
+}
 
 async function github(caminho, tipo = 'json') {
   const r = await fetch(API + caminho, {
@@ -58,7 +73,9 @@ export async function verificar() {
     if (temNovidade()) {
       const pkg = await github(`/repos/${config.repo}/contents/package.json?ref=${c.sha}`).catch(() => null);
       try { estado.ultimo.numero = JSON.parse(Buffer.from(pkg.content, 'base64').toString('utf8')).version; } catch { /* sem número */ }
+      if (ehVersaoGo(estado.ultimo.numero)) estado.ultimo.go = true;
     }
+    estado.go = await procurarVersaoGo();
     if (temNovidade() && versaoAtual.commit) {
       const cmp = await github(`/repos/${config.repo}/compare/${versaoAtual.commit}...${c.sha}`).catch(() => null);
       estado.novidades = (cmp?.commits || []).reverse().slice(0, 30).map(x => ({ sha: x.sha, mensagem: x.commit.message.split('\n')[0], itens: lerNota(x.commit.message).itens, data: x.commit.committer?.date }));
@@ -112,6 +129,7 @@ export function* lerTar(buf) {
 }
 
 export async function aplicar() {
+  if (estado.ultimo?.go) throw new Error('a Sonda 2 se instala pelo instalador novo (veja o quadro "Sonda 2" nesta tela).');
   if (!temNovidade()) throw new Error('Já está na versão mais nova.');
   const sha = estado.ultimo.sha;
   if (!/^[0-9a-f]{40}$/.test(sha)) throw new Error('Commit inválido.');

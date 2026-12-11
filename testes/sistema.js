@@ -48,6 +48,8 @@ const github = http.createServer((req, res) => {
   const commit = { sha: publicado.sha, commit: { message: publicado.mensagem + '\n\ndetalhes', committer: { date: '2026-12-08T12:00:00Z' } } };
   if (req.url === '/repos/icekinggs/sonda/commits/main') return json(commit);
   if (req.url.startsWith('/repos/icekinggs/sonda/compare/')) return json({ commits: [commit] });
+  if (req.url === '/repos/icekinggs/sonda/releases/latest' && publicado.release) return json(publicado.release);
+  if (req.url.startsWith('/repos/icekinggs/sonda/contents/package.json') && publicado.versao) return json({ content: Buffer.from(JSON.stringify({ version: publicado.versao })).toString('base64') });
   if (req.url === `/repos/icekinggs/sonda/tarball/${publicado.sha}`) { res.writeHead(200); return res.end(tar(publicado.arquivos, 'icekinggs-sonda-' + publicado.sha.slice(0, 7))); }
   // Modo Go: releases com o executável desta máquina e a assinatura (ids ímpares = executável, pares = .sig).
   if (EXE && req.url.startsWith('/repos/icekinggs/sonda/releases?')) return json(releasesGo.map((r, i) => ({ tag_name: 'v' + r.versao, name: r.nome, body: r.corpo, draft: false, prerelease: false, published_at: '2026-12-08T12:00:00Z', target_commitish: 'main',
@@ -743,6 +745,22 @@ try {
     assert.match((await admin('/atualizacoes')).html, /não conseguiu subir/, 'avisa o admin que voltou');
     assert.deepEqual((await readdir(join(dados, 'versoes'))).sort(), [SHA_BOM, SHA_QUEBRADO, SHA_NOTA].sort());
     console.log('ok: sistema completo funcionando (inclui login automático e atualização)');
+
+    // --- Sonda 2 (Go): avisa e mostra o instalador; esta tela não tenta "atualizar" para ela ---
+    publicado = { ...publicado, sha: 'd'.repeat(40), mensagem: 'Sonda 2', versao: '2.0.0', release: {
+      tag_name: 'v2.0.0', html_url: 'https://github.com/icekinggs/sonda/releases/tag/v2.0.0', published_at: '2026-12-11T12:00:00Z', assets: [
+        { name: 'Sonda-Setup-2.0.0.exe', browser_download_url: 'https://github.com/icekinggs/sonda/releases/download/v2.0.0/Sonda-Setup-2.0.0.exe' },
+        { name: 'instalar-linux.sh', browser_download_url: 'https://site-mau.example/instalar-linux.sh' }] } };
+    const tela2 = (await admin('/atualizacoes/verificar', { csrf })).html;
+    assert.ok(tela2.includes('Sonda 2.0.0') && tela2.includes('Ver a versão no GitHub'), 'mostra a Sonda 2');
+    assert.ok(!tela2.includes('/atualizacoes/aplicar'), 'sem botão de atualizar pela tela para a Sonda 2');
+    assert.ok(!tela2.includes('site-mau.example'), 'só endereços do GitHub do projeto');
+    if (process.platform === 'win32') assert.ok(tela2.includes('href="https://github.com/icekinggs/sonda/releases/download/v2.0.0/Sonda-Setup-2.0.0.exe"'), 'link do instalador do Windows');
+    else assert.ok(tela2.includes('sudo bash instalar-linux.sh') && tela2.includes('releases/latest/download/instalar-linux.sh'), 'comandos do Linux');
+    assert.match((await admin('/atualizacoes/aplicar', { csrf })).html, /instalador novo/, 'recusa aplicar a Sonda 2 pela tela');
+    assert.match((await admin('/sistemas')).html, /Sonda 2\.0\.0 disponível/, 'aviso para o admin nas outras páginas');
+    assert.ok(!(await readdir(join(dados, 'versoes'))).includes('d'.repeat(40)), 'não baixou nada');
+    console.log('ok: Sonda 2 (aviso e instalador, sem atualizar pela tela)');
 
     // --- Versão baixada por um atualizador antigo, sem o dominio.js: completa sozinha e reinicia ---
     publicado = { sha: SHA_NOTA, mensagem: 'Mais verificações no scanner', arquivos: codigo };
