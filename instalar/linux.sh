@@ -2,6 +2,7 @@
 # Instala a Sonda como serviço no Linux (systemd).
 #   sudo bash instalar-linux.sh                      baixa a última versão do GitHub (assinatura conferida)
 #   sudo bash instalar-linux.sh --exe ./sonda-linux-amd64 [--porta 8443]
+#   sudo bash instalar-linux.sh --versao 2.0.0                  uma versão específica (inclusive pré-lançamento, para testar)
 #   sudo bash instalar-linux.sh --dados-de /root/sonda/app/dados    traz os dados de uma Sonda que rodava de outro jeito
 # Sem --porta, pergunta a porta (sugere a atual; Enter mantém). Pode rodar de novo para atualizar: mantém dados, usuários e
 # certificado. Uma instalação antiga, em Node, vira a versão em Go: os arquivos do Node saem, os dados ficam.
@@ -11,17 +12,20 @@ REPO="${SONDA_REPO:-icekinggs/sonda}"
 APP=/opt/sonda
 DADOS=/var/lib/sonda
 AQUI="$(cd "$(dirname "$0")" && pwd)"
-PORTA=""; EXE=""; DE=""
+PORTA=""; EXE=""; DE=""; VERSAO=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --exe) EXE="${2:-}"; shift 2;;
     --porta) PORTA="${2:-}"; shift 2;;
     --dados-de) DE="${2:-}"; shift 2;;
+    --versao) VERSAO="${2#v}"; shift 2;;
     [0-9]*) PORTA="$1"; shift;;   # forma antiga: linux.sh 8443
     *) echo "Opção desconhecida: $1"; exit 1;;
   esac
 done
 
+case "$VERSAO" in ''|[0-9]*.[0-9]*.[0-9]*) ;; *) echo "Versão inválida: $VERSAO (use, por exemplo, 2.0.0)"; exit 1;; esac
+case "$VERSAO" in *[!0-9.]*) echo "Versão inválida: $VERSAO"; exit 1;; esac
 [ "$(id -u)" -eq 0 ] || { echo "Rode com sudo."; exit 1; }
 command -v systemctl >/dev/null || { echo "Este instalador precisa de systemd."; exit 1; }
 ARQ="$(uname -m)"; case "$ARQ" in x86_64) ARQ=amd64;; aarch64|arm64) ARQ=arm64;; *) echo "Processador $ARQ não suportado (só amd64 e arm64)."; exit 1;; esac
@@ -46,10 +50,15 @@ fi
 if [ -z "$EXE" ]; then
   command -v curl >/dev/null || { echo "Precisa do curl para baixar a Sonda (ou passe --exe com o executável)."; exit 1; }
   podeConferir || { echo "Precisa do OpenSSL 3 para conferir a assinatura do download (ou passe --exe com um executável já conferido)."; exit 1; }
-  echo "> Baixando a última versão de github.com/$REPO"
-  URL="$(curl -fsSL "https://api.github.com/repos/$REPO/releases/latest" | grep -o "https://[^\"]*/sonda-linux-${ARQ}\"" | tr -d '"' | head -1 || true)"
-  [ -n "$URL" ] || { echo "Não achei sonda-linux-$ARQ na última versão publicada."; exit 1; }
-  curl -fsSL "$URL" -o "$TMP/sonda" && curl -fsSL "$URL.sig" -o "$TMP/sonda.sig"
+  if [ -n "$VERSAO" ]; then
+    echo "> Baixando a versão $VERSAO de github.com/$REPO"
+    URL="https://github.com/$REPO/releases/download/v$VERSAO/sonda-linux-$ARQ"
+  else
+    echo "> Baixando a última versão de github.com/$REPO"
+    URL="$(curl -fsSL "https://api.github.com/repos/$REPO/releases/latest" | grep -o "https://[^\"]*/sonda-linux-${ARQ}\"" | tr -d '"' | head -1 || true)"
+    [ -n "$URL" ] || { echo "Não achei sonda-linux-$ARQ na última versão publicada."; exit 1; }
+  fi
+  curl -fsSL "$URL" -o "$TMP/sonda" && curl -fsSL "$URL.sig" -o "$TMP/sonda.sig" || { echo "Não consegui baixar $URL (a versão existe?)."; exit 1; }
   conferir "$TMP/sonda" "$TMP/sonda.sig" || { echo "A assinatura do executável baixado NÃO confere. Instalação cancelada."; exit 1; }
   echo "  assinatura conferida"
   EXE="$TMP/sonda"
