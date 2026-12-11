@@ -1288,6 +1288,8 @@ th .marcador-g {
 .kpi-valor.kpi-valor--alerta { color: var(--erro-texto); }
 .vazio-auditoria { display: flex; align-items: center; gap: var(--e-4); padding: var(--e-6) 0; color: var(--texto-3); font-size: var(--t-13); }
 .vazio-auditoria p { margin: 0; }
+.base-suporte { margin-top: var(--e-8); }
+.base-suporte .tabela-envoltorio { margin-top: var(--e-3); }
 @media (max-width: 1100px) {
   .filtros-auditoria { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .filtros-auditoria-busca { grid-column: 1 / -1; }

@@ -118,6 +118,7 @@ func dCartaoBase(c *Ctx, b *EstadoBase, automatica bool) string {
 	if !b.Rodando {
 		atualizar = formBotao(c, "/atualizacoes/base", ic("atualizar")+"Atualizar agora", "botao botao--secundario botao--pequeno")
 	}
+	atualizar += linkVerFalhas()
 	return `<section class="versao-cartao secao" aria-labelledby="t-base">
   <div class="versao-cartao-texto">
     <p class="sobretitulo" id="t-base">Base de falhas conhecidas</p>
@@ -130,6 +131,11 @@ func dCartaoBase(c *Ctx, b *EstadoBase, automatica bool) string {
     ` + atualizar + `
     ` + formBotao(c, "/atualizacoes/base-automatica", dSe(automatica, "Desligar automática", "Ligar automática"), "botao botao--fantasma botao--pequeno") + `</div>
 </section>`
+}
+
+// linkVerFalhas: abre a tela da base (só na Sonda 2; a versão em JavaScript não tem).
+func linkVerFalhas() string {
+	return `<a class="botao botao--fantasma botao--pequeno" href="/atualizacoes/base">` + ic("direita") + `Ver as falhas</a>`
 }
 
 // TelaAtualizacoes: versão em uso, versão nova no GitHub, base de falhas e histórico.

@@ -338,6 +338,33 @@ func TestR2Atualizacoes(t *testing.T) {
 		t.Fatal("base não foi pedida")
 	}
 	r2Contem(t, html, "Ainda não baixada", "cartão da base")
+	_, _, html = a.pedir("/atualizacoes/base", map[string]string{"voltar": "base"})
+	r2Contem(t, html, "Base de falhas conhecidas", "voltar para a tela da base")
+}
+
+func TestR2TelaBase(t *testing.T) {
+	a := r2Novo(t)
+	st, _, html := a.pedir("/atualizacoes/base", nil)
+	if st != 200 {
+		t.Fatalf("status %d", st)
+	}
+	r2Contem(t, html, "Base de falhas conhecidas", "título")
+	r2Contem(t, html, "CVE-2020-11022", "falha embutida do jQuery")
+	r2Contem(t, html, "antes da 3.5.0", "faixa de versões")
+	r2Contem(t, html, "https://nvd.nist.gov/vuln/detail/CVE-2020-11022", "link da NVD")
+	r2Contem(t, html, "Fim de suporte", "seção de suporte")
+	_, _, html = a.pedir("/atualizacoes/base?comp=jquery&sev=m%C3%A9dia", nil)
+	r2Contem(t, html, "CVE-2019-11358", "filtro por componente")
+	if strings.Contains(html, "CVE-2024-4577") {
+		t.Fatal("filtro por componente deixou passar outro componente")
+	}
+	_, _, html = a.pedir("/atualizacoes/base?busca=prot%C3%B3tipo&comp=inexistente&sev=%3Cscript%3E", nil)
+	r2Contem(t, html, "CVE-2019-11358", "busca no resumo")
+	if strings.Contains(html, "<script>") || strings.Contains(html, "CVE-2020-11022") {
+		t.Fatal("filtro inválido ou busca")
+	}
+	_, _, html = a.pedir("/atualizacoes/base?busca=nao-existe-isso", nil)
+	r2Contem(t, html, "Nenhuma falha com esses filtros.", "vazio")
 }
 
 type r2BaseFalsa struct{ pediu bool }

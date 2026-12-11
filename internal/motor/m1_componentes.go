@@ -613,3 +613,13 @@ func EvidenciaComponente(a ComponenteAchado, visto string) string {
 	}
 	return strings.Join(linhas, "\n")
 }
+
+// ComponentesDaBase: os componentes conhecidos com a base baixada aplicada, ou seja, o que a varredura usa agora.
+func ComponentesDaBase() []regras.Componente {
+	rc := &regras.Motor().Comp
+	out := make([]regras.Componente, 0, len(rc.Componentes))
+	for i := range rc.Componentes {
+		out = append(out, *componenteEfetivo(&rc.Componentes[i]))
+	}
+	return out
+}

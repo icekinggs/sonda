@@ -236,6 +236,7 @@ func TestAtualizacoesD(t *testing.T) {
 		html := TelaAtualizacoes(k.ctx(), OpcoesAtualizacoes{Estado: e, Config: k.Cfg, Rodando: k.Rodando, Inicializador: k.Inicializador, Historico: k.Historico,
 			Usuarios: D.Usuarios, Base: k.Base, BaseAutomatica: k.BaseAutomatica})
 		Versao = versao
+		html = strings.Replace(html, linkVerFalhas(), "", 1) // a tela da base é nova na Sonda 2
 		esperado := k.HTML
 		if k.SemVersao { // o JavaScript guarda o rodapé ao carregar; o Go lê a versão na hora
 			esperado = strings.Replace(esperado, "versão 1.45.0 ·", "versão  ·", 1)

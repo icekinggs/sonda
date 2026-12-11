@@ -62,6 +62,10 @@ func rotaAtualizacoes(s *Servidor, w http.ResponseWriter, p *Pedido) bool {
 			tela(p.C, 200)
 			return true
 		}
+		if f.Get("voltar") == "base" {
+			s.r2TelaBase(w, p, comAviso("Baixando a base de falhas. Leva cerca de um minuto; recarregue a página depois."))
+			return true
+		}
 		tela(comAviso("Baixando a base de falhas. Leva cerca de um minuto; esta página se atualiza sozinha."), 200)
 	case caminho == "/atualizacoes/base-automatica" && f != nil:
 		s.D.Mu.Lock()
@@ -78,6 +82,8 @@ func rotaAtualizacoes(s *Servidor, w http.ResponseWriter, p *Pedido) bool {
 		}
 		s.D.Auditar(p.U.Login, "base_falhas_config", detalhe, p.IP)
 		tela(comAviso(aviso), 200)
+	case caminho == "/atualizacoes/base" && f == nil:
+		s.r2TelaBase(w, p, p.C)
 	case caminho == "/atualizacoes" && f == nil:
 		tela(p.C, 200)
 	case caminho == "/atualizacoes/verificar" && f != nil:
