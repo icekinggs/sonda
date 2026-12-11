@@ -259,6 +259,9 @@ func TestR1Varredura(t *testing.T) {
 	}
 
 	// Reteste sem motor de reteste: erro gravado
+	retesteAntes := motorReteste
+	motorReteste = nil
+	defer func() { motorReteste = retesteAntes }()
 	if r := x.pedir("POST", "/varreduras/"+id+"/retestar", url.Values{"falha": {"sqli"}}); r.local != "/varreduras/"+id+"?ok=retestada#f-sqli" {
 		t.Fatalf("retestar: %q", r.local)
 	}

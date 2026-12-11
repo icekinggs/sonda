@@ -107,12 +107,12 @@ func TestM1MotorEmbutido(t *testing.T) {
 func TestM1MotorPastaEProprias(t *testing.T) {
 	dir := t.TempDir()
 	// Arquivo da pasta por cima do embutido: só o que traz muda.
-	os.WriteFile(filepath.Join(dir, "motor.json"), []byte(`{"ua":"Outro/1.0","segredos":[{"nome":"X","expressao":"XYZ[0-9]+"}],"mensagens":{"faseFim":"Fim"}}`), 0o644)
+	os.WriteFile(filepath.Join(dir, "motor.json"), []byte(`{"marcaBytes":7,"segredos":[{"nome":"X","expressao":"XYZ[0-9]+"}],"mensagens":{"faseFim":"Fim"}}`), 0o644)
 	m, err := CarregarMotor(dir, "")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if m.UA != "Outro/1.0" || len(m.Segredos) != 1 || m.Segredos[0].Nome != "X" || m.Msg("faseFim") != "Fim" || m.Msg("faseLogin") != "Fazendo login" || len(m.Arquivos) != 45 {
+	if m.MarcaBytes != 7 || len(m.Segredos) != 1 || m.Segredos[0].Nome != "X" || m.Msg("faseFim") != "Fim" || m.Msg("faseLogin") != "Fazendo login" || len(m.Arquivos) != 45 {
 		t.Fatal("sobreposição da pasta")
 	}
 	os.WriteFile(filepath.Join(dir, "motor.json"), []byte(`{"expressoes":{"perigoso":"(("}}`), 0o644)

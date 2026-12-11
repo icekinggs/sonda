@@ -160,7 +160,7 @@ func AbrirNavegador(ctx context.Context, inseguro bool) (n *Navegador, err error
 
 	// Endereço do WebSocket do navegador. Cliente sem proxy: é a própria máquina.
 	cli := &http.Client{Transport: &http.Transport{Proxy: nil}, Timeout: m3Ms(rn.Tempos.ComandoMs)}
-	pedido, _ := http.NewRequestWithContext(ctx, "GET", "http://127.0.0.1:"+porta+"/json/version", nil)
+	pedido, _ := http.NewRequestWithContext(ctx, "GET", strings.ReplaceAll(rn.EnderecoVersao, "{porta}", porta), nil)
 	resp, err := cli.Do(pedido)
 	if err != nil {
 		return nil, err

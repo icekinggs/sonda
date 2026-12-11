@@ -7,6 +7,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/icekinggs/sonda/internal/banco"
+	"github.com/icekinggs/sonda/internal/regras"
 )
 
 // ---------- 12 Atualizações · 13 Atualizando ----------
@@ -67,7 +68,7 @@ func dBlocoNota(n dNotaBloco, repo string) string {
 	}
 	id := ""
 	if n.Sha != "" {
-		id = `<a class="nota-versao-id" href="https://github.com/` + Esc(repo) + `/commit/` + Esc(n.Sha) + `" rel="noopener noreferrer" target="_blank" title="Ver esta mudança no GitHub">` + curto(n.Sha) + `</a>`
+		id = `<a class="nota-versao-id" href="` + regras.Preencher(Esc(regras.ServicosExternos().Projeto.Commit), "repositorio", Esc(repo), "sha", Esc(n.Sha)) + `" rel="noopener noreferrer" target="_blank" title="Ver esta mudança no GitHub">` + curto(n.Sha) + `</a>`
 	}
 	data := ""
 	if n.Data != "" {

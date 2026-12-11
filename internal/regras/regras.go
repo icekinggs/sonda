@@ -72,6 +72,14 @@ type Conjunto struct {
 	CWENomes    map[string]string
 	Perfis      map[string]Perfil
 	OrdemPerfis []string
+
+	// Os demais arquivos vêm da mesma fonte (embutido ou pacote instalado) e trocam junto em Usar.
+	servicos    *Servicos
+	cadastro    *Cadastro
+	integracoes *Integracoes
+	rede        *RegrasRede
+	navegador   *RegrasNavegador
+	dominio     *Dominio
 }
 
 var (
@@ -169,7 +177,103 @@ func Carregar(pasta string) (*Conjunto, error) {
 	if c.Perfis, c.OrdemPerfis, err = mapaOrdenado[Perfil](perfis.Perfis); err != nil {
 		return nil, err
 	}
+	if err := carregarDemais(c, ler); err != nil {
+		return nil, err
+	}
 	return c, nil
+}
+
+// carregarDemais: servicos, cadastro, integracoes, rede, navegador e dominio. Qualquer um que não carregue
+// (ou que não tenha o que o código usa) derruba o carregamento inteiro: nada é trocado pela metade.
+func carregarDemais(c *Conjunto, ler func(string) ([]byte, error)) error {
+	json1 := func(nome string, destino any) error {
+		b, err := ler(nome)
+		if err != nil {
+			return err
+		}
+		if err := json.Unmarshal(b, destino); err != nil {
+			return fmt.Errorf("%s: %w", nome, err)
+		}
+		return nil
+	}
+	c.servicos, c.cadastro, c.integracoes, c.dominio = &Servicos{}, &Cadastro{}, &Integracoes{}, &Dominio{}
+	for nome, destino := range map[string]any{"servicos.json": c.servicos, "cadastro.json": c.cadastro, "integracoes.json": c.integracoes, "dominio.json": c.dominio} {
+		if err := json1(nome, destino); err != nil {
+			return err
+		}
+	}
+	b, err := ler("rede.json")
+	if err != nil {
+		return err
+	}
+	if c.rede, err = lerRede(b, c.cadastro); err != nil {
+		return fmt.Errorf("rede.json: %w", err)
+	}
+	if b, err = ler("navegador.json"); err != nil {
+		return err
+	}
+	if c.navegador, err = lerNavegador(b); err != nil {
+		return fmt.Errorf("navegador.json: %w", err)
+	}
+	return validarDemais(c)
+}
+
+// validarDemais: o que o código pede pelo nome tem de existir (um pacote sem um endereço derrubaria a Sonda).
+func validarDemais(c *Conjunto) error {
+	var base struct {
+		Enderecos map[string]json.RawMessage `json:"enderecos"`
+	}
+	b, _ := padrao.ReadFile("padrao/servicos.json")
+	if err := json.Unmarshal(b, &base); err != nil {
+		return fmt.Errorf("servicos.json embutido: %w", err)
+	}
+	for k := range base.Enderecos {
+		if _, ok := c.servicos.Enderecos[k]; !ok {
+			return fmt.Errorf("servicos.json: falta o endereço %q", k)
+		}
+	}
+	p, l := c.servicos.Projeto, c.servicos.Links
+	for nome, v := range map[string]string{"projeto.repositorio": p.Repositorio, "projeto.ramo": p.Ramo, "projeto.pagina": p.Pagina,
+		"projeto.commit": p.Commit, "links.cve": l.CVE, "links.cwe": l.CWE} {
+		if v == "" {
+			return fmt.Errorf("servicos.json: falta %s", nome)
+		}
+	}
+	var chamados struct {
+		Chamados map[string]json.RawMessage `json:"chamados"`
+	}
+	b, _ = padrao.ReadFile("padrao/integracoes.json")
+	if err := json.Unmarshal(b, &chamados); err != nil {
+		return fmt.Errorf("integracoes.json embutido: %w", err)
+	}
+	for k := range chamados.Chamados {
+		if _, ok := c.integracoes.Chamados[k]; !ok {
+			return fmt.Errorf("integracoes.json: falta o sistema de chamados %q", k)
+		}
+	}
+	if c.integracoes.Sarif.Esquema == "" || c.integracoes.Sarif.Versao == "" {
+		return fmt.Errorf("integracoes.json: falta o esquema do SARIF")
+	}
+	return nil
+}
+
+var (
+	embutidoUma sync.Once
+	embutido    *Conjunto
+)
+
+// demais: as regras em uso; um Conjunto montado sem Carregar (só em teste) cai nas embutidas.
+func demais() *Conjunto {
+	if c := Atual(); c.servicos != nil {
+		return c
+	}
+	embutidoUma.Do(func() {
+		var err error
+		if embutido, err = Carregar(""); err != nil {
+			panic("regras embutidas inválidas: " + err.Error())
+		}
+	})
+	return embutido
 }
 
 // mapaOrdenado decodifica um objeto JSON guardando a ordem das chaves.
@@ -309,26 +413,22 @@ type Servicos struct {
 		IPv4 []string `json:"ipv4"`
 		IPv6 []string `json:"ipv6"`
 	} `json:"cloudflare"`
+	// Projeto: o repositório da Sonda (atualizações, página do projeto no SARIF e links das mudanças).
+	Projeto struct {
+		Repositorio string `json:"repositorio"` // dono/nome
+		Ramo        string `json:"ramo"`
+		Pagina      string `json:"pagina"`
+		Commit      string `json:"commit"` // {repositorio}, {sha}
+	} `json:"projeto"`
+	// Links: páginas públicas de referência abertas pelo relatório.
+	Links struct {
+		CVE string `json:"cve"` // {id}
+		CWE string `json:"cwe"` // {numero}
+	} `json:"links"`
 }
 
-var (
-	servicosUma sync.Once
-	servicos    Servicos
-)
-
-// ServicosExternos: lido uma vez do arquivo embutido.
-func ServicosExternos() *Servicos {
-	servicosUma.Do(func() {
-		b, err := padrao.ReadFile("padrao/servicos.json")
-		if err == nil {
-			err = json.Unmarshal(b, &servicos)
-		}
-		if err != nil {
-			panic("servicos.json inválido: " + err.Error())
-		}
-	})
-	return &servicos
-}
+// ServicosExternos: servicos.json das regras em uso (embutido ou do pacote instalado).
+func ServicosExternos() *Servicos { return demais().servicos }
 
 // Endereco: a variável de ambiente do serviço, se definida; senão, o endereço do arquivo.
 func Endereco(nome string) string {

@@ -2,8 +2,9 @@ package regras
 
 import (
 	"encoding/json"
+	"fmt"
 	"regexp"
-	"sync"
+	"strings"
 )
 
 // ---------- Navegador sem janela (navegador.json): onde achar o Edge/Chrome, como abrir e os scripts injetados ----------
@@ -39,6 +40,7 @@ type RegrasNavegador struct {
 		Argumentos []string `json:"argumentos"` // o que acrescenta nessa segunda tentativa
 	} `json:"semSandbox"`
 	ArquivoPorta        string          `json:"arquivoPorta"`        // arquivo que o navegador grava no perfil com a porta
+	EnderecoVersao      string          `json:"enderecoVersao"`      // onde o navegador diz o endereço do WebSocket ({porta})
 	PrefixoPerfil       string          `json:"prefixoPerfil"`       // nome da pasta temporária do perfil
 	BloqueadasNavegando []string        `json:"bloqueadasNavegando"` // endereços que o navegador não abre (sair, apagar)
 	TiposChamada        []string        `json:"tiposChamada"`        // tipos de requisição que contam como chamada de API
@@ -62,24 +64,20 @@ func (r *RegrasNavegador) CaminhosPara(sistema string) []CaminhoNavegador {
 	return r.Caminhos["padrao"]
 }
 
-var (
-	navegadorUma sync.Once
-	navegador    RegrasNavegador
-)
+// Navegador: navegador.json das regras em uso (embutido ou do pacote instalado).
+func Navegador() *RegrasNavegador { return demais().navegador }
 
-// Navegador: lido uma vez do arquivo embutido.
-func Navegador() *RegrasNavegador {
-	navegadorUma.Do(func() {
-		b, err := padrao.ReadFile("padrao/navegador.json")
-		if err == nil {
-			err = json.Unmarshal(b, &navegador)
-		}
-		if err == nil {
-			navegador.spa, err = regexp.Compile(navegador.SPA)
-		}
-		if err != nil {
-			panic("navegador.json inválido: " + err.Error())
-		}
-	})
-	return &navegador
+func lerNavegador(b []byte) (*RegrasNavegador, error) {
+	r := &RegrasNavegador{}
+	if err := json.Unmarshal(b, r); err != nil {
+		return nil, err
+	}
+	var err error
+	if r.spa, err = regexp.Compile(r.SPA); err != nil {
+		return nil, fmt.Errorf("spa: %w", err)
+	}
+	if !strings.Contains(r.EnderecoVersao, "{porta}") || r.ArquivoPorta == "" || r.PrefixoPerfil == "" {
+		return nil, fmt.Errorf("faltam enderecoVersao (com {porta}), arquivoPorta ou prefixoPerfil")
+	}
+	return r, nil
 }

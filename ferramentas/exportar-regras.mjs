@@ -1,6 +1,7 @@
 // Tira do scanner.js (versão em JavaScript) o conhecimento que vira arquivo de regras na versão em Go.
 // Uso: node ferramentas/exportar-regras.mjs   (grava em internal/regras/padrao/)
 import { writeFile, readFile } from 'node:fs/promises';
+import { carimbar } from './carimbar-regras.mjs';
 const S = await import('../app/scanner.js');
 const pasta = new URL('../internal/regras/padrao/', import.meta.url);
 const gravar = (nome, valor) => writeFile(new URL(nome, pasta), JSON.stringify(valor, null, 1) + '\n');
@@ -13,3 +14,4 @@ await gravar('falhas.json', { versao: 1, gravidades: S.SEVERIDADES, catalogo: S.
 await gravar('normas.json', { versao: 1, owasp: S.OWASP, pci: S.PCI, lgpd: S.LGPD, porFalha: S.NORMAS, tagsNuclei: tags, cwe: S.CWE, cweNomes: S.CWE_NOMES });
 await gravar('perfis.json', { versao: 1, perfis: S.PERFIS });
 console.log('ok:', Object.keys(S.CATALOGO).length, 'falhas,', Object.keys(S.NORMAS).length, 'normas,', Object.keys(S.PERFIS).length, 'perfis');
+await carimbar(); // regras mudaram: data nova no padrao/pacote.json

@@ -1,10 +1,5 @@
 package regras
 
-import (
-	"encoding/json"
-	"sync"
-)
-
 // ---------- Integrações (integracoes.json): formatos dos canais de aviso e dos sistemas de chamados ----------
 
 type AvisosTeams struct {
@@ -58,23 +53,19 @@ type Integracoes struct {
 	} `json:"avisos"`
 	Chamados map[string]SistemaChamados `json:"chamados"`
 	TipoItem string                     `json:"tipoItem"`
+	Sarif    FormatoSarif               `json:"sarif"`
 }
 
-var (
-	integracoesUma sync.Once
-	integracoes    Integracoes
-)
-
-// FormatosIntegracoes: lido uma vez do arquivo embutido.
-func FormatosIntegracoes() *Integracoes {
-	integracoesUma.Do(func() {
-		b, err := padrao.ReadFile("padrao/integracoes.json")
-		if err == nil {
-			err = json.Unmarshal(b, &integracoes)
-		}
-		if err != nil {
-			panic("integracoes.json inválido: " + err.Error())
-		}
-	})
-	return &integracoes
+// FormatoSarif: o relatório SARIF (lido pelo GitHub, Azure DevOps e GitLab). Nivel e Nota levam a gravidade da
+// Sonda para o "level" e a "security-severity" do formato; gravidade que não está na tabela usa o Padrao.
+type FormatoSarif struct {
+	Esquema     string            `json:"esquema"`
+	Versao      string            `json:"versao"`
+	Nivel       map[string]string `json:"nivel"`
+	NivelPadrao string            `json:"nivelPadrao"`
+	Nota        map[string]string `json:"nota"`
+	NotaPadrao  string            `json:"notaPadrao"`
 }
+
+// FormatosIntegracoes: integracoes.json das regras em uso (embutido ou do pacote instalado).
+func FormatosIntegracoes() *Integracoes { return demais().integracoes }

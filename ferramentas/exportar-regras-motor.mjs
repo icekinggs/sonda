@@ -12,6 +12,7 @@
 // e a mudança fica anotada no campo "nota".
 import { registerHooks } from 'node:module';
 import { writeFile, readFile } from 'node:fs/promises';
+import { carimbar } from './carimbar-regras.mjs';
 
 const INTERNAS = ['UA', 'ESTATICO', 'PERIGOSO', 'SESSAO', 'SAIR', 'NEGADO', 'SQL_ERRO', 'ERRO', 'SEGREDOS', 'ARQUIVOS', 'NOMES_REDIR', 'NOMES_SSRF',
   'NOMES_ARQ', 'ATRASO', 'SQLI_TEMPO', 'CMD_TEMPO', 'JWT_SEGREDOS', 'DISTRO', 'DISTRO_NO_CABECALHO', 'COMPONENTES', 'SEGREDOS_JS', 'RE_JWT',
@@ -128,7 +129,6 @@ const motor = {
   versao: 1,
   comentario: 'Conhecimento do motor de varredura: o que procurar e o que enviar. O código Go só sabe COMO testar. Gerado por ferramentas/exportar-regras-motor.mjs; regras próprias em dados/regras/proprias/ somam a estas (ver internal/regras/m1_motor.go).',
   notas,
-  ua: S.UA,
   expressoes,
   segredos: S.SEGREDOS.map(([re, nome]) => ({ nome, expressao: goRe(re, nome) })),
   segredosJs: S.SEGREDOS_JS.map(([re, nome]) => ({ nome, expressao: goRe(re, nome) })),
@@ -136,7 +136,8 @@ const motor = {
   caminhosApi: S.CAMINHOS_API,
   tempo: { atraso: S.ATRASO, marcador: confere('marcador', '__T__'), sqli: S.SQLI_TEMPO, comando: S.CMD_TEMPO },
   jwtSegredos: S.JWT_SEGREDOS,
-  tls: { cifrasFracas: S.CIFRAS_FRACAS, ...conferidos({ cifrasSemPfs: 'AES128-GCM-SHA256:AES256-GCM-SHA384:AES128-SHA:AES256-SHA:AES128-SHA256:AES256-SHA256', cifrasAntigas: 'DEFAULT@SECLEVEL=0', versaoAntigaMin: 'TLSv1', versaoAntigaMax: 'TLSv1.1', versaoCifraFracaMax: 'TLSv1.2' }), chaveRsaMinima: 2048 },
+  // O user-agent e as cifras dos testes de TLS ficam em rede.json (exportar-regras-rede.mjs); aqui só o tamanho mínimo da chave.
+  tls: { chaveRsaMinima: 2048 },
   cabecalhos: conferidos({ versao: ['server', 'x-powered-by', 'x-aspnet-version', 'x-aspnetmvc-version'], servidor: ['server', 'x-powered-by'], metodos: ['allow', 'access-control-allow-methods'] }),
   payloads: conferidos({
     marcaPrefixo: 'snd',
@@ -343,3 +344,4 @@ if (!fonte.includes("'nenhuma fonte respondeu (o servidor tem acesso à internet
 await gravar('motor.json', motor);
 await gravar('motor-componentes.json', regrasComponentes);
 console.log('ok:', Object.keys(expressoes).length, 'expressões,', motor.arquivos.length, 'arquivos,', componentes.length, 'componentes,', Object.keys(motor.mensagens).length, 'mensagens');
+await carimbar(); // regras mudaram: data nova no padrao/pacote.json

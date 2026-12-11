@@ -8,7 +8,6 @@ package regras
 //
 // Campos de RegrasMotor (nome no JSON entre parênteses):
 //
-//	UA (ua)                     User-Agent das requisições da varredura
 //	Expressoes (expressoes)     expressões nomeadas (ver ExpressoesMotor: estatico, perigoso, sessao, sair, negado,
 //	                            sqlErro, erro, nomesRedir, nomesSsrf, nomesArq, cve, jwt, distroNoCabecalho e as de
 //	                            dentro do varrer: pedeCodigo, tokenCsrf, formulario, scriptSrc, listagem...)
@@ -17,7 +16,7 @@ package regras
 //	CaminhosAPI (caminhosApi)   onde procurar a especificação OpenAPI/Swagger
 //	Tempo (tempo)               detecção cega por atraso: Atraso (s), Marcador (__T__), SQLi e Comando (payloads)
 //	JWTSegredos (jwtSegredos)   segredos fracos de assinatura de JWT
-//	TLS (tls)                   listas de cifras e versões dos testes de TLS
+//	TLS (tls)                   tamanho mínimo da chave RSA (cliente HTTP e sondas de TLS: rede.json)
 //	Cabecalhos (cabecalhos)     cabeçalhos que mostram versão, que identificam o servidor e os do método
 //	Payloads (payloads)         o que é enviado em cada teste ({marca} = marca aleatória da varredura;
 //	                            gerada com MarcaPrefixo + MarcaBytes bytes em hex)
@@ -170,13 +169,7 @@ type TempoMotor struct {
 }
 
 type TLSMotor struct {
-	CifrasFracas        string `json:"cifrasFracas"`
-	CifrasSemPFS        string `json:"cifrasSemPfs"`
-	CifrasAntigas       string `json:"cifrasAntigas"`
-	VersaoAntigaMin     string `json:"versaoAntigaMin"`
-	VersaoAntigaMax     string `json:"versaoAntigaMax"`
-	VersaoCifraFracaMax string `json:"versaoCifraFracaMax"`
-	ChaveRSAMinima      int    `json:"chaveRsaMinima"`
+	ChaveRSAMinima int `json:"chaveRsaMinima"` // chave RSA do certificado abaixo disso: tls_chave_fraca
 }
 
 type CabecalhosMotor struct {
@@ -269,7 +262,6 @@ type PacoteMotor struct {
 type RegrasMotor struct {
 	Versao      int                 `json:"versao"`
 	Notas       map[string]string   `json:"notas"`
-	UA          string              `json:"ua"`
 	Expressoes  ExpressoesMotor     `json:"expressoes"`
 	Segredos    []AssinaturaSegredo `json:"segredos"`
 	SegredosJS  []AssinaturaSegredo `json:"segredosJs"`
@@ -798,7 +790,7 @@ func validarMotor(m *RegrasMotor) error {
 			return fmt.Errorf("motor.json: arquivo inválido %q", a.Caminho)
 		}
 	}
-	if m.UA == "" || m.Tempo.Atraso <= 0 || m.Tempo.Marcador == "" || m.MarcaBytes <= 0 || m.Payloads.MarcaPrefixo == "" ||
+	if m.TLS.ChaveRSAMinima <= 0 || m.Tempo.Atraso <= 0 || m.Tempo.Marcador == "" || m.MarcaBytes <= 0 || m.Payloads.MarcaPrefixo == "" ||
 		m.Limites.RequisicoesSimultaneas <= 0 || m.Limites.Redirecionamentos <= 0 || len(m.Mensagens) == 0 {
 		return fmt.Errorf("motor.json: faltam valores obrigatórios")
 	}

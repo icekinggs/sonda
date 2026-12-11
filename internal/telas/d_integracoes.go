@@ -108,10 +108,7 @@ func ResultadoApi(v *banco.Varredura, falharEm, base string, agora time.Time) Re
 }
 
 // ---------- SARIF 2.1.0: o formato que o GitHub, o Azure DevOps e o GitLab leem ----------
-// O mapeamento da gravidade para o nível e a nota do SARIF é do formato (security-severity do GitHub).
-
-var dSarifNivel = map[string]string{"crítica": "error", "alta": "error", "média": "warning", "baixa": "note", "info": "note"}
-var dSarifNota = map[string]string{"crítica": "9.5", "alta": "8.0", "média": "5.5", "baixa": "3.0", "info": "0.0"}
+// Esquema, versão e o mapeamento da gravidade para o nível e a nota do SARIF: integracoes.json (sarif).
 
 type SarifTexto struct {
 	Text string `json:"text"`
@@ -197,9 +194,6 @@ type Sarif struct {
 	Runs    []SarifExecucao `json:"runs"`
 }
 
-// dPaginaProjeto: a página do projeto no GitHub (informationUri do SARIF).
-const dPaginaProjeto = "https://github.com/icekinggs/sonda"
-
 var dNaoAlfaNum = regexp.MustCompile(`[^A-Za-z0-9]+`)
 
 // dTags: o [].concat(info.tags || []) do JavaScript.
@@ -228,6 +222,7 @@ func dTags(t any) []string {
 func SarifDe(v *banco.Varredura, base string) Sarif {
 	grupos := Agrupar(v.Achados)
 	R := regras.Atual()
+	formato := regras.FormatosIntegracoes().Sarif
 	rules := []SarifRegra{}
 	for _, g := range grupos {
 		var cves []regras.CVE
@@ -244,8 +239,8 @@ func SarifDe(v *banco.Varredura, base string) Sarif {
 		r.ShortDescription.Text = g.Info.Titulo
 		r.FullDescription.Text = dSe(g.Info.Risco != "", g.Info.Risco, g.Info.Titulo)
 		r.Help.Text = dSe(g.Info.Correcao != "", g.Info.Correcao, "Veja o relatório da Sonda.")
-		r.DefaultConfiguration.Level = dSarifOu(dSarifNivel, g.Info.Sev, "note")
-		r.Properties.SecuritySeverity = dSarifOu(dSarifNota, g.Info.Sev, "0.0")
+		r.DefaultConfiguration.Level = dSarifOu(formato.Nivel, g.Info.Sev, formato.NivelPadrao)
+		r.Properties.SecuritySeverity = dSarifOu(formato.Nota, g.Info.Sev, formato.NotaPadrao)
 		tags := []string{"security"}
 		for _, n := range cw {
 			tags = append(tags, fmt.Sprintf("external/cwe/cwe-%d", n))
@@ -265,7 +260,7 @@ func SarifDe(v *banco.Varredura, base string) Sarif {
 		for _, a := range g.Itens {
 			l := lerLocal(a.URL)
 			var r SarifResultado
-			r.RuleID, r.Level = g.ID, dSarifOu(dSarifNivel, g.Info.Sev, "note")
+			r.RuleID, r.Level = g.ID, dSarifOu(formato.Nivel, g.Info.Sev, formato.NivelPadrao)
 			r.Message.Text = g.Info.Titulo + " em " + l.URL + dSe(l.Param != "", ` (parâmetro "`+l.Param+`")`, "")
 			var loc SarifLocal
 			loc.PhysicalLocation.ArtifactLocation.URI = l.URL
@@ -292,7 +287,7 @@ func SarifDe(v *banco.Varredura, base string) Sarif {
 	var run SarifExecucao
 	run.Tool.Driver.Name = "Sonda"
 	run.Tool.Driver.SemanticVersion = Versao.Numero
-	run.Tool.Driver.InformationURI = dPaginaProjeto
+	run.Tool.Driver.InformationURI = regras.ServicosExternos().Projeto.Pagina
 	run.Tool.Driver.Rules = rules
 	run.AutomationDetails.ID = "sonda/" + dSe(v.SistemaID != "", v.SistemaID, "sem-sistema") + "/" + v.ID
 	run.Invocations = make([]struct {
@@ -305,7 +300,7 @@ func SarifDe(v *banco.Varredura, base string) Sarif {
 	run.Invocations[0].EndTimeUtc = v.Fim
 	run.Properties.Sistema, run.Properties.Alvo, run.Properties.Relatorio = v.Sistema, v.Alvo, base+"/varreduras/"+v.ID
 	run.Results = results
-	return Sarif{Schema: "https://json.schemastore.org/sarif-2.1.0.json", Version: "2.1.0", Runs: []SarifExecucao{run}}
+	return Sarif{Schema: formato.Esquema, Version: formato.Versao, Runs: []SarifExecucao{run}}
 }
 
 func dSarifOu(m map[string]string, k, padrao string) string {

@@ -9,6 +9,8 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -59,7 +61,11 @@ func TestM1Pacote(t *testing.T) {
 	os.MkdirAll(filepath.Join(pasta, "proprias"), 0o755)
 	os.WriteFile(filepath.Join(pasta, "proprias", "minhas.json"), []byte(`{"jwtSegredos": ["da-empresa"]}`), 0o644)
 
-	t1 := time.Date(2026, 12, 9, 10, 0, 0, 0, time.UTC)
+	_, embutido := ManifestoEmbutido()
+	if embutido.IsZero() {
+		t.Fatal("as regras embutidas precisam do pacote.json com a data")
+	}
+	t1 := embutido.Add(24 * time.Hour).Truncate(time.Second)
 	tgz, err := EmpacotarPadrao(t1)
 	if err != nil {
 		t.Fatal(err)
@@ -81,7 +87,7 @@ func TestM1Pacote(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if i.GeradoEm != "2026-12-09T10:00:00Z" || i.AvisoProprias != nil || len(i.Motor.JWTSegredos) != 11 || i.Conjunto.Catalogo["sqli"].Titulo == "" {
+	if i.GeradoEm != t1.Format(time.RFC3339) || i.AvisoProprias != nil || len(i.Motor.JWTSegredos) != 11 || i.Conjunto.Catalogo["sqli"].Titulo == "" {
 		t.Fatal("instalação", i.GeradoEm, i.AvisoProprias)
 	}
 	if b, _ := os.ReadFile(filepath.Join(pasta, "proprias", "minhas.json")); len(b) == 0 {
@@ -98,12 +104,12 @@ func TestM1Pacote(t *testing.T) {
 	// Pacote novo com o motor mudado e sem um arquivo: o que falta volta ao embutido.
 	t2 := t1.Add(time.Hour)
 	man := `{"versao":1,"geradoEm":"` + t2.Format(time.RFC3339) + `"}`
-	novo := m1Tar(t, [][2]string{{"./pacote.json", man}, {"motor.json", `{"ua":"Novo/2"}`}, {"LEIAME.txt", "ignorado"}}, tar.TypeReg)
+	novo := m1Tar(t, [][2]string{{"./pacote.json", man}, {"motor.json", `{"marcaBytes":9}`}, {"LEIAME.txt", "ignorado"}}, tar.TypeReg)
 	i, err = InstalarPacote(pasta, novo, assinar(novo))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if i.Motor.UA != "Novo/2" || len(i.Motor.Arquivos) != 45 {
+	if i.Motor.MarcaBytes != 9 || len(i.Motor.Arquivos) != 45 {
 		t.Fatal("pacote parcial")
 	}
 	if _, err := os.Stat(filepath.Join(pasta, "falhas.json")); err == nil {
@@ -130,7 +136,7 @@ func TestM1Pacote(t *testing.T) {
 			t.Fatalf("%s: deveria ser inválido, deu %v", nome, err)
 		}
 	}
-	if c, m, aviso, err := CarregarPasta(pasta); err != nil || aviso != nil || m.UA != "Novo/2" || c == nil {
+	if c, m, aviso, err := CarregarPasta(pasta); err != nil || aviso != nil || m.MarcaBytes != 9 || c == nil {
 		t.Fatal("carregar a pasta depois das recusas", err, aviso)
 	}
 	// Regra própria quebrada: o motor sobe sem as próprias e avisa.
@@ -138,7 +144,86 @@ func TestM1Pacote(t *testing.T) {
 	if _, m, aviso, err := CarregarPasta(pasta); err != nil || aviso == nil || len(m.JWTSegredos) != 10 {
 		t.Fatal("própria quebrada", err, aviso)
 	}
-	if _, m, _, err := CarregarPasta(filepath.Join(dados, "nao-existe")); err != nil || m.UA != Motor().UA {
+	if _, m, _, err := CarregarPasta(filepath.Join(dados, "nao-existe")); err != nil || m.MarcaBytes != Motor().MarcaBytes {
 		t.Fatal("sem pasta: embutidas")
+	}
+	// Executável atualizado com regras embutidas mais novas que o pacote da pasta: valem as embutidas (e as próprias).
+	os.Remove(filepath.Join(pasta, "proprias", "quebrada.json"))
+	os.WriteFile(filepath.Join(pasta, ArquivoManifesto), []byte(`{"versao":1,"geradoEm":"`+embutido.Add(-time.Hour).Format(time.RFC3339)+`"}`), 0o644)
+	if _, m, aviso, err := CarregarPasta(pasta); err != nil || aviso != nil || m.MarcaBytes == 9 || len(m.JWTSegredos) != 11 {
+		t.Fatal("pacote mais velho que o embutido não pode valer", err, aviso)
+	}
+	os.Remove(filepath.Join(pasta, ArquivoManifesto))
+	if _, m, _, err := CarregarPasta(pasta); err != nil || m.MarcaBytes == 9 {
+		t.Fatal("sem pacote.json o pacote não vale", err)
+	}
+	// Nem instala pacote assinado mais velho que o embutido.
+	antigo, _ := EmpacotarPadrao(embutido)
+	if _, err := InstalarPacote(t.TempDir(), antigo, assinar(antigo)); !errors.Is(err, ErrPacoteAntigo) {
+		t.Fatal("pacote do mesmo dia do embutido:", err)
+	}
+}
+
+// TestM1Carimbo: quem muda internal/regras/padrao tem de carimbar de novo (senão um pacote antigo valeria).
+func TestM1Carimbo(t *testing.T) {
+	m, quando := ManifestoEmbutido()
+	if quando.IsZero() || m.Conteudo != ResumoConteudo(ArquivosPadrao()) {
+		t.Fatal("as regras embutidas mudaram depois do último carimbo: rode go run ./cmd/empacotar-regras -carimbar (ou node ferramentas/carimbar-regras.mjs)")
+	}
+}
+
+// TestM1PacoteTrocaTudo: servicos, cadastro, integracoes, rede, navegador e dominio vêm do pacote e trocam com Usar;
+// um pacote com um desses quebrado é recusado inteiro.
+func TestM1PacoteTrocaTudo(t *testing.T) {
+	priv := m1ChaveTeste(t)
+	assinar := func(b []byte) string { return assinatura.Assinar(priv, assinatura.Regras, b) }
+	_, embutido := ManifestoEmbutido()
+	quando := func(h int) string {
+		return `{"versao":1,"geradoEm":"` + embutido.Add(time.Duration(h)*time.Hour).Format(time.RFC3339) + `"}`
+	}
+	pasta := filepath.Join(t.TempDir(), "regras")
+	trocar := func(nome, de, para string) string {
+		b := string(ArquivosPadrao()[nome])
+		if !strings.Contains(b, de) {
+			t.Fatalf("%s não tem %q", nome, de)
+		}
+		return strings.Replace(b, de, para, 1)
+	}
+	for nome, ruim := range map[string]string{
+		"navegador.json":   trocar("navegador.json", `"spa": "`, `"spa": "((`),
+		"rede.json":        `{"portas": {"enderecoLocal": "(("}}`,
+		"servicos.json":    `{"enderecos": {}}`,
+		"integracoes.json": `{"chamados": {}}`,
+		"dominio.json":     `{"dnsPublicos": 1}`,
+		"cadastro.json":    `[]`,
+	} {
+		tgz := m1Tar(t, [][2]string{{ArquivoManifesto, quando(1)}, {nome, ruim}}, tar.TypeReg)
+		if _, err := InstalarPacote(pasta, tgz, assinar(tgz)); !errors.Is(err, ErrPacoteInvalido) {
+			t.Fatalf("%s quebrado deveria recusar o pacote: %v", nome, err)
+		}
+	}
+	tgz := m1Tar(t, [][2]string{{ArquivoManifesto, quando(2)},
+		{"servicos.json", trocar("servicos.json", `"https://crt.sh/"`, `"https://crt.exemplo/"`)},
+		{"navegador.json", trocar("navegador.json", `"sonda-navegador-"`, `"sonda-nav2-"`)},
+		{"dominio.json", trocar("dominio.json", `"diasParaRenovar": `, `"diasParaRenovar": 1`)},
+		{"cadastro.json", trocar("cadastro.json", `"rotulos": [`, `"rotulos": ["zz9", `)},
+	}, tar.TypeReg)
+	i, err := InstalarPacote(pasta, tgz, assinar(tgz))
+	if err != nil {
+		t.Fatal(err)
+	}
+	antes := Atual()
+	t.Cleanup(func() { Usar(antes) })
+	if ServicosExternos().Enderecos["crtsh"].URL == "https://crt.exemplo/" {
+		t.Fatal("instalar não troca as regras em uso; só Usar")
+	}
+	Usar(i.Conjunto)
+	if ServicosExternos().Enderecos["crtsh"].URL != "https://crt.exemplo/" || Navegador().PrefixoPerfil != "sonda-nav2-" ||
+		RegrasDominio().DiasParaRenovar != 130 || !slices.Contains(RegrasCadastro().SegundoNivel.Rotulos, "zz9") || !Rede().Email.Rotulos["zz9"] {
+		t.Fatal("as regras do pacote não entraram em uso")
+	}
+	Usar(antes)
+	if Navegador().PrefixoPerfil != "sonda-navegador-" || Rede().Email.Rotulos["zz9"] {
+		t.Fatal("voltar ao conjunto anterior volta tudo")
 	}
 }

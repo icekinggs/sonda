@@ -103,6 +103,9 @@ var acoes = map[string]string{
 	"chamados_configurados": "Configurou chamados", "chamado_aberto": "Abriu chamado", "chamado_comentado": "Comentou no chamado", "chamado_falhou": "Chamado não aberto",
 	"auditoria_exportada": "Baixou a auditoria", "certificado_vencendo": "Certificado perto de vencer",
 	"descoberta": "Procurou nomes do domínio", "integracao_criada": "Criou chave de integração", "integracao_revogada": "Revogou chave de integração", "falhas_exportadas": "Exportou planilha de falhas", "link_criado": "Criou link de relatório", "link_revogado": "Revogou link de relatório", "link_aberto": "Link de relatório aberto",
+	"backup_baixado": "Baixou backup", "backup_configurado": "Configurou backup automático", "backup_falhou": "Backup automático falhou", "backup_senha_errada": "Senha do backup errada",
+	"backup_restauracao": "Iniciou restauração de backup", "backup_restaurado": "Restaurou backup", "backup_restauracao_recusada": "Restauração de backup recusada",
+	"regras_atualizadas": "Atualizou as regras de varredura", "regras_recusadas": "Recusou pacote de regras", "regras_invalidas": "Regras instaladas não carregaram", "regras_proprias_invalidas": "Regras próprias com erro (ignoradas)",
 }
 
 // grupoAuditoria: filtro da tela de auditoria (na ordem em que aparece).
@@ -113,11 +116,11 @@ type grupoAuditoria struct {
 
 var gruposAuditoria = []grupoAuditoria{
 	{"acessos", "Acessos", []string{"login", "login_falhou", "sair", "senha_trocada", "instalar", "auditoria_exportada", "duas_etapas_ligada", "duas_etapas_desligada", "duas_etapas_redefinida", "codigos_recuperacao_gerados", "codigo_recuperacao_usado"}},
-	{"varreduras", "Varreduras", []string{"varredura_iniciada", "varredura_cancelada", "varredura_excluida", "varredura_recusada", "falha_tratada", "falha_retestada"}},
+	{"varreduras", "Varreduras", []string{"varredura_iniciada", "varredura_cancelada", "varredura_excluida", "varredura_recusada", "falha_tratada", "falha_retestada", "varreduras_enxugadas", "falhas_exportadas"}},
 	{"sistemas", "Sistemas", []string{"sistema_add", "sistema_alterado", "sistema_remove", "login_testado", "descoberta"}},
 	{"usuarios", "Usuários", []string{"usuario_criado", "usuario_alterado", "senha_redefinida", "sso_configurado"}},
-	{"atualizacoes", "Atualizações", []string{"atualizacao_config", "atualizacao_aplicada", "atualizacao_recusada", "base_falhas", "base_falhas_config"}},
-	{"configuracoes", "Configurações", []string{"config_alterada"}},
+	{"atualizacoes", "Atualizações", []string{"atualizacao_config", "atualizacao_aplicada", "atualizacao_recusada", "base_falhas", "base_falhas_config", "regras_atualizadas", "regras_recusadas", "regras_invalidas", "regras_proprias_invalidas"}},
+	{"configuracoes", "Configurações", []string{"config_alterada", "backup_baixado", "backup_configurado", "backup_falhou", "backup_senha_errada", "backup_restauracao", "backup_restaurado", "backup_restauracao_recusada"}},
 	{"avisos", "Avisos", []string{"avisos_configurados", "aviso_teste", "aviso_falhou"}},
 	{"chamados", "Chamados", []string{"chamados_configurados", "chamado_aberto", "chamado_comentado", "chamado_falhou"}},
 	{"integracoes", "Integrações", []string{"integracao_criada", "integracao_revogada"}},
@@ -126,7 +129,8 @@ var gruposAuditoria = []grupoAuditoria{
 }
 
 // risco: ações da auditoria que aparecem destacadas.
-var risco = []string{"login_falhou", "varredura_recusada", "certificado_falhou", "aviso_falhou", "chamado_falhou", "duas_etapas_desligada", "duas_etapas_redefinida", "codigo_recuperacao_usado", "atualizacao_recusada"}
+var risco = []string{"login_falhou", "varredura_recusada", "certificado_falhou", "aviso_falhou", "chamado_falhou", "duas_etapas_desligada", "duas_etapas_redefinida", "codigo_recuperacao_usado", "atualizacao_recusada",
+	"regras_recusadas", "regras_invalidas", "regras_proprias_invalidas", "backup_falhou", "backup_senha_errada", "backup_restauracao_recusada"}
 
 // ---------- Ajudantes ----------
 

@@ -7,8 +7,13 @@ package regras
 // regras.tar.gz.sig: assinatura Ed25519 (internal/assinatura, tipo "regras") dos bytes do .tar.gz.
 // Gerado por: go run ./cmd/empacotar-regras; assinado por: go run ./cmd/assinar -tipo regras regras.tar.gz
 //
-// InstalarPacote só troca as regras se: a assinatura confere; o pacote é mais novo que o instalado (impede voltar
-// para um pacote antigo, mesmo assinado); só tem arquivos .json esperados, sem caminho com .. nem absoluto, dentro
+// As regras embutidas também têm um pacote.json (padrao/pacote.json, com a data e o resumo do conteúdo): um pacote
+// em dados/regras só vale se for mais novo que ele. Assim, depois de atualizar o executável, um pacote antigo não
+// esconde as regras novas que vieram embutidas. Quem muda padrao/ carimba de novo: go run ./cmd/empacotar-regras -carimbar
+// (os exportadores em ferramentas/ já carimbam); o teste TestM1Carimbo avisa se esqueceu.
+//
+// InstalarPacote só troca as regras se: a assinatura confere; o pacote é mais novo que o instalado e que o embutido
+// (impede voltar para um pacote antigo, mesmo assinado); só tem arquivos .json esperados, sem caminho com .. nem absoluto, dentro
 // dos limites de tamanho; e tudo carrega (Carregar e CarregarMotor) antes de trocar. Arquivo com nome desconhecido
 // é ignorado. A pasta proprias/ (regras do administrador) nunca é tocada.
 
@@ -17,6 +22,8 @@ import (
 	"bytes"
 	"compress/gzip"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -41,7 +48,50 @@ const ArquivoManifesto = "pacote.json"
 // Manifesto do pacote.
 type Manifesto struct {
 	Versao   int    `json:"versao"`
-	GeradoEm string `json:"geradoEm"` // RFC 3339
+	GeradoEm string `json:"geradoEm"`           // RFC 3339
+	Conteudo string `json:"conteudo,omitempty"` // só no embutido: ResumoConteudo dos outros arquivos de padrao/
+}
+
+// ResumoConteudo: SHA-256 dos arquivos de regras (menos o pacote.json), em ordem de nome, sem \r (o mesmo
+// resultado com fim de linha do Windows). O ferramentas/carimbar-regras.mjs calcula igual.
+func ResumoConteudo(arquivos map[string][]byte) string {
+	nomes := make([]string, 0, len(arquivos))
+	for n := range arquivos {
+		if n != ArquivoManifesto {
+			nomes = append(nomes, n)
+		}
+	}
+	sort.Strings(nomes)
+	h := sha256.New()
+	for _, n := range nomes {
+		h.Write([]byte(n))
+		h.Write([]byte{0})
+		h.Write(bytes.ReplaceAll(arquivos[n], []byte("\r"), nil))
+		h.Write([]byte{0})
+	}
+	return hex.EncodeToString(h.Sum(nil))
+}
+
+// ManifestoEmbutido: o padrao/pacote.json e a data dele (zero se faltar ou estiver errado: aí qualquer pacote vale).
+func ManifestoEmbutido() (Manifesto, time.Time) {
+	var m Manifesto
+	b, err := padrao.ReadFile("padrao/" + ArquivoManifesto)
+	if err != nil || json.Unmarshal(b, &m) != nil {
+		return Manifesto{}, time.Time{}
+	}
+	t, _ := time.Parse(time.RFC3339Nano, m.GeradoEm)
+	return m, t
+}
+
+// pacoteVale: a pasta tem um pacote instalado mais novo que as regras embutidas.
+func pacoteVale(pasta string) bool {
+	b, err := os.ReadFile(filepath.Join(pasta, ArquivoManifesto))
+	if err != nil {
+		return false
+	}
+	t, err := lerManifesto(b)
+	_, embutido := ManifestoEmbutido()
+	return err == nil && t.After(embutido)
 }
 
 var (
@@ -164,6 +214,9 @@ func InstalarPacote(pastaRegras string, tgz []byte, sig string) (*Instalacao, er
 	if err != nil {
 		return nil, fmt.Errorf("%w: %s sem data válida", ErrPacoteInvalido, ArquivoManifesto)
 	}
+	if _, embutido := ManifestoEmbutido(); !novo.After(embutido) {
+		return nil, ErrPacoteAntigo // as regras que vieram no executável já são mais novas
+	}
 	if b, err := os.ReadFile(filepath.Join(pastaRegras, ArquivoManifesto)); err == nil {
 		if atual, err := lerManifesto(b); err == nil && !novo.After(atual) {
 			return nil, ErrPacoteAntigo
@@ -218,20 +271,25 @@ func InstalarPacote(pastaRegras string, tgz []byte, sig string) (*Instalacao, er
 }
 
 // CarregarPasta: as regras de dados/regras (pacote instalado) com as próprias de dados/regras/proprias.
-// Se as próprias não carregam, devolve o motor sem elas e o motivo em aviso. Pasta inexistente = embutidas.
+// O pacote só vale se for mais novo que as regras embutidas (senão, ou sem pacote.json, ficam as embutidas; as
+// próprias valem do mesmo jeito). Se as próprias não carregam, devolve o motor sem elas e o motivo em aviso.
+// Pasta inexistente = embutidas.
 func CarregarPasta(pastaRegras string) (c *Conjunto, m *RegrasMotor, aviso error, err error) {
 	if _, e := os.Stat(pastaRegras); e != nil {
 		pastaRegras = ""
 	}
-	if c, err = Carregar(pastaRegras); err != nil {
-		return nil, nil, nil, err
-	}
-	proprias := ""
+	pacote, proprias := "", ""
 	if pastaRegras != "" {
 		proprias = filepath.Join(pastaRegras, "proprias")
+		if pacoteVale(pastaRegras) {
+			pacote = pastaRegras
+		}
 	}
-	if m, aviso = CarregarMotor(pastaRegras, proprias); aviso != nil {
-		if m, err = CarregarMotor(pastaRegras, ""); err != nil {
+	if c, err = Carregar(pacote); err != nil {
+		return nil, nil, nil, err
+	}
+	if m, aviso = CarregarMotor(pacote, proprias); aviso != nil {
+		if m, err = CarregarMotor(pacote, ""); err != nil {
 			return nil, nil, nil, err
 		}
 	}
@@ -286,6 +344,12 @@ func BaixarPacote(ctx context.Context, endereco string) (tgz []byte, sig string,
 		return nil, "", err
 	}
 	return tgz, string(s), nil
+}
+
+// Carimbo: o padrao/pacote.json para as regras de agora (data e resumo do conteúdo).
+func Carimbo(arquivos map[string][]byte, geradoEm time.Time) []byte {
+	b, _ := json.MarshalIndent(Manifesto{Versao: 1, GeradoEm: geradoEm.UTC().Format(time.RFC3339), Conteudo: ResumoConteudo(arquivos)}, "", " ")
+	return append(b, '\n')
 }
 
 // EmpacotarPadrao: o regras.tar.gz das regras embutidas (ordem e datas fixas: o mesmo conteúdo gera os mesmos bytes).

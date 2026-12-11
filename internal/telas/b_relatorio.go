@@ -331,9 +331,12 @@ func bNormasHTML(g *Grupo) string {
 
 // ---------- CVE e CWE ----------
 
-func bLinkNvd(id string) string { return "https://nvd.nist.gov/vuln/detail/" + bEncodeURI(id) }
+// Endereços das páginas de referência: servicos.json (links).
+func bLinkNvd(id string) string {
+	return regras.Preencher(regras.ServicosExternos().Links.CVE, "id", bEncodeURI(id))
+}
 func bLinkCwe(n int) string {
-	return "https://cwe.mitre.org/data/definitions/" + strconv.Itoa(n) + ".html"
+	return regras.Preencher(regras.ServicosExternos().Links.CWE, "numero", strconv.Itoa(n))
 }
 
 const bExterno = `target="_blank" rel="noopener noreferrer"`

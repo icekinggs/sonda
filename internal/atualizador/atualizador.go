@@ -143,7 +143,7 @@ func Novo(o Opcoes) *Atualizador {
 	if o.Cliente == nil {
 		o.Cliente = &http.Client{}
 	}
-	a := &Atualizador{o: o, cfg: config{Repo: "icekinggs/sonda", Ramo: "main"}}
+	a := &Atualizador{o: o, cfg: config{Repo: regras.ServicosExternos().Projeto.Repositorio, Ramo: regras.ServicosExternos().Projeto.Ramo}}
 	banco.LerJSON(filepath.Join(o.Dir, ArqConfig), &a.cfg)
 	var f telas.FalhaAtualizacao
 	if b, err := os.ReadFile(filepath.Join(o.Dir, ArqFalhou)); err == nil && json.Unmarshal(b, &f) == nil {

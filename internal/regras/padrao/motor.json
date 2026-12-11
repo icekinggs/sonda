@@ -6,7 +6,6 @@
   "divisaoFrases": "No JavaScript: /(?<=[.!?:])\\s+|\\s{2,}/. Sem lookbehind no RE2: a pontuação é capturada no grupo 1 e o motor a devolve para o fim da frase anterior.",
   "geral": "Expressões na sintaxe do Go (RE2). \\s, \\w, \\d e \\b só tratam ASCII (no JavaScript \\s inclui espaços Unicode, como o espaço não separável)."
  },
- "ua": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36 Sonda/1.0",
  "expressoes": {
   "estatico": "(?i)\\.(png|jpe?g|gif|svg|ico|webp|avif|css|js|mjs|map|woff2?|ttf|eot|otf|mp4|webm|mp3|wav|pdf|zip|gz|rar|7z|exe|msi|dmg|apk|docx?|xlsx?|pptx?)(\\?|$)",
   "perigoso": "(?i)log-?out|sign-?out|sair|deslogar|encerrar|excluir|delete|remove|remover|destroy|apagar",
@@ -379,12 +378,6 @@
   "supersecret"
  ],
  "tls": {
-  "cifrasFracas": "DES-CBC3-SHA:ECDHE-RSA-DES-CBC3-SHA:EDH-RSA-DES-CBC3-SHA:RC4-SHA:RC4-MD5:ECDHE-RSA-RC4-SHA:NULL-SHA:NULL-MD5:NULL-SHA256:EXP-RC4-MD5:EXP-DES-CBC-SHA:DES-CBC-SHA@SECLEVEL=0",
-  "cifrasSemPfs": "AES128-GCM-SHA256:AES256-GCM-SHA384:AES128-SHA:AES256-SHA:AES128-SHA256:AES256-SHA256",
-  "cifrasAntigas": "DEFAULT@SECLEVEL=0",
-  "versaoAntigaMin": "TLSv1",
-  "versaoAntigaMax": "TLSv1.1",
-  "versaoCifraFracaMax": "TLSv1.2",
   "chaveRsaMinima": 2048
  },
  "cabecalhos": {

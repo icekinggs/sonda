@@ -60,6 +60,26 @@ func m3PrecisaNavegador(t *testing.T) {
 	if AcharNavegador() == "" {
 		t.Skip("sem Edge/Chrome nesta máquina: navegador não testado")
 	}
+	m3TempProprio(t)
+}
+
+// m3TempProprio: pasta temporária só deste teste (os.TempDir lê TMP/TEMP no Windows e TMPDIR no resto). Sem ela,
+// a contagem de perfis em m3PerfisSobrando via os navegadores abertos ao mesmo tempo por outros pacotes de teste
+// (go test ./... roda pacotes em paralelo, todos na mesma pasta temporária) e acusava perfil "esquecido".
+func m3TempProprio(t *testing.T) {
+	t.Helper()
+	pasta, err := os.MkdirTemp("", "sonda-teste-navegador-")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, v := range []string{"TMP", "TEMP", "TMPDIR"} {
+		t.Setenv(v, pasta)
+	}
+	if os.TempDir() != pasta {
+		t.Fatalf("a pasta temporária não mudou: %s", os.TempDir())
+	}
+	// Sem t.TempDir: no Windows o navegador que acabou de sair ainda pode segurar arquivo e o teste falharia na limpeza.
+	t.Cleanup(func() { os.RemoveAll(pasta) })
 }
 
 // Site de teste: uma SPA mínima e um SSO de mentira (e-mail → senha → código → "continuar conectado?" → volta).

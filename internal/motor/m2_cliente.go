@@ -531,7 +531,7 @@ func AnalisarJwt(tok string) string {
 	}
 	alg := m2TextoJs(cab["alg"])
 	if strings.EqualFold(alg, "none") {
-		return "o sistema emite o token sem assinatura (alg: none)"
+		return regras.Motor().Msg("jwtSemAssinatura")
 	}
 	var nova func() hash.Hash
 	switch alg {
@@ -544,11 +544,12 @@ func AnalisarJwt(tok string) string {
 	default:
 		return ""
 	}
-	for _, seg := range regras.Rede().JWT.Segredos {
+	// Segredos de motor.json: as regras próprias do administrador somam a eles.
+	for _, seg := range regras.Motor().JWTSegredos {
 		m := hmac.New(nova, []byte(seg))
 		m.Write([]byte(p[0] + "." + p[1]))
 		if base64.RawURLEncoding.EncodeToString(m.Sum(nil)) == p[2] {
-			return `assinado com o segredo fraco "` + seg + `"`
+			return regras.Motor().Msg("jwtSegredoFraco", "segredo", seg)
 		}
 	}
 	return ""

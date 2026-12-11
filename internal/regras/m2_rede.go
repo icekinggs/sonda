@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"regexp"
 	"strings"
-	"sync"
 )
 
 // ---------- Rede (rede.json): cliente HTTP do motor, TLS, Nuclei, OpenAPI, descoberta, portas, tomada e e-mail ----------
@@ -191,27 +190,14 @@ type RegrasRede struct {
 	Email      RegrasEmail      `json:"email"`
 }
 
-var (
-	redeUma sync.Once
-	rede    *RegrasRede
-)
-
-// Rede: lido e compilado uma vez do arquivo embutido.
-func Rede() *RegrasRede {
-	redeUma.Do(func() {
-		b, err := padrao.ReadFile("padrao/rede.json")
-		if err == nil {
-			rede, err = LerRede(b)
-		}
-		if err != nil {
-			panic("rede.json inválido: " + err.Error())
-		}
-	})
-	return rede
-}
+// Rede: rede.json das regras em uso (embutido ou do pacote instalado), já compilado.
+func Rede() *RegrasRede { return demais().rede }
 
 // LerRede decodifica e prepara (expressões e bytes do TLS) um rede.json.
-func LerRede(b []byte) (*RegrasRede, error) {
+// Os rótulos de segundo nível do e-mail somam os de cadastro.json das regras em uso.
+func LerRede(b []byte) (*RegrasRede, error) { return lerRede(b, RegrasCadastro()) }
+
+func lerRede(b []byte, cad *Cadastro) (*RegrasRede, error) {
 	r := &RegrasRede{}
 	if err := json.Unmarshal(b, r); err != nil {
 		return nil, err
@@ -280,7 +266,7 @@ func LerRede(b []byte) (*RegrasRede, error) {
 
 	e := &r.Email
 	e.Rotulos = map[string]bool{}
-	for _, x := range append(append([]string{}, RegrasCadastro().SegundoNivel.Rotulos...), e.SegundoNivel...) {
+	for _, x := range append(append([]string{}, cad.SegundoNivel.Rotulos...), e.SegundoNivel...) {
 		e.Rotulos[strings.ToLower(x)] = true
 	}
 	e.ReSpf, e.ReSpfTodos, e.ReSpfRedirect = re("email.spf", e.Spf), re("email.spfTodos", e.SpfTodos), re("email.spfRedirect", e.SpfRedirect)

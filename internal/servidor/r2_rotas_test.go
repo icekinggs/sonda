@@ -164,6 +164,9 @@ func TestR2Sistemas(t *testing.T) {
 	if st, _, html := a.pedir("/sistemas/"+sis.ID, nil); st != 200 || !strings.Contains(html, "Salvar alterações") {
 		t.Fatal("tela de edição")
 	}
+	loginAntes := ganchoTestarLogin
+	ganchoTestarLogin = nil
+	defer func() { ganchoTestarLogin = loginAntes }()
 	_, _, html = a.pedir("/sistemas/"+sis.ID+"/testar", map[string]string{})
 	r2Contem(t, html, "App de teste: esta versão ainda não testa o login automático", "testar sem motor")
 	if got := a.ultimaAuditoria(); got != "login_testado|App de teste: falhou" {

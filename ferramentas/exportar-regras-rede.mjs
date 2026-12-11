@@ -4,6 +4,7 @@
 // Expressões que o RE2 do Go não aceita (lookahead) são reescritas aqui, conferindo o texto original:
 // se o scanner.js mudar, o script para e pede revisão.
 import { writeFile, readFile } from 'node:fs/promises';
+import { carimbar } from './carimbar-regras.mjs';
 const S = await import('../app/scanner.js');
 const fonte = await readFile(new URL('../app/scanner.js', import.meta.url), 'utf8');
 const destino = new URL('../internal/regras/padrao/rede.json', import.meta.url);
@@ -156,3 +157,4 @@ const regras = {
 };
 await writeFile(destino, JSON.stringify(regras, null, 1) + '\n');
 console.log('ok: rede.json com', portas.length, 'portas,', provedores.length, 'provedores,', caminhosApi.length, 'caminhos de API');
+await carimbar(); // regras mudaram: data nova no padrao/pacote.json

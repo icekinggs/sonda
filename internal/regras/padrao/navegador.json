@@ -65,6 +65,7 @@
     ]
   },
   "arquivoPorta": "DevToolsActivePort",
+  "enderecoVersao": "http://127.0.0.1:{porta}/json/version",
   "prefixoPerfil": "sonda-navegador-",
   "bloqueadasNavegando": [
     "*logout*",
