@@ -120,6 +120,14 @@ var (
 	m2Transportes    [2]*http.Transport
 )
 
+// m2ConfigTls: conferindo, confere como o navegador (completa a cadeia pelo AIA); inseguro, aceita qualquer um.
+func m2ConfigTls(inseguro bool) *tls.Config {
+	if inseguro {
+		return &tls.Config{InsecureSkipVerify: true}
+	}
+	return &tls.Config{InsecureSkipVerify: true, VerifyConnection: m2ConferirConexao}
+}
+
 // m2Cliente: um transporte para cada modo (conferindo ou não o certificado). Como o http do Node: só HTTP/1.1,
 // sem proxy, sem pedir compressão e sem seguir redirecionamento.
 func m2Cliente(inseguro bool) *http.Client {
@@ -127,7 +135,7 @@ func m2Cliente(inseguro bool) *http.Client {
 		for i := range m2Transportes {
 			m2Transportes[i] = &http.Transport{
 				DialContext:         (&net.Dialer{KeepAlive: 30 * time.Second}).DialContext,
-				TLSClientConfig:     &tls.Config{InsecureSkipVerify: i == 1},
+				TLSClientConfig:     m2ConfigTls(i == 1),
 				DisableCompression:  true,
 				MaxIdleConnsPerHost: 8,
 				IdleConnTimeout:     30 * time.Second,

@@ -23,6 +23,8 @@ const (
 
 // varredura: o estado de uma chamada de Varrer.
 type varredura struct {
+	interna  bool
+	redeUma  sync.Once
 	ctx      context.Context
 	op       OpcoesVarrer
 	m        *regras.RegrasMotor
@@ -295,7 +297,14 @@ func (v *varredura) roteiro() error {
 			return err
 		}
 		for _, a := range ConferirPortas(v.ctx, v.inicio.Hostname(), v.op.Portas) {
-			if v.quer(a.ID) {
+			if !v.quer(a.ID) {
+				continue
+			}
+			if a.ID == "porta_exposta" && v.redeInterna() {
+				info := v.infoCom(a.ID, regras.Rede().Portas.SevRedeInterna, m.Msg("portaRedeInterna"))
+				info.Risco = m.Msg("portaRedeInternaRisco")
+				v.add(a.ID, v.origem, a.Evidencia, info, nil)
+			} else {
 				v.add(a.ID, v.origem, a.Evidencia, nil, nil)
 			}
 		}
@@ -310,8 +319,8 @@ func (v *varredura) roteiro() error {
 			v.add("subdominio_tomavel", v.origem, t.Motivo, info, nil)
 		}
 	}
-	// E-mail do domínio: SPF e DMARC (só consulta DNS)
-	if v.quer("email_sem_spf", "email_sem_dmarc") {
+	// E-mail do domínio: SPF e DMARC (só consulta DNS). Não vale para sistema só da rede interna.
+	if v.quer("email_sem_spf", "email_sem_dmarc") && !v.redeInterna() {
 		if err := v.fase(m.Msg("faseEmail")); err != nil {
 			return err
 		}

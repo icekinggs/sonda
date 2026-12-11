@@ -50,6 +50,12 @@
    "risco": "Qualquer site pode fazer requisições como o usuário logado e ler as respostas.",
    "correcao": "Responder Access-Control-Allow-Origin só para uma lista fixa de domínios da empresa."
   },
+  "tls_cadeia_incompleta": {
+   "sev": "média",
+   "titulo": "Certificado HTTPS sem a cadeia completa",
+   "risco": "O certificado é válido, mas o servidor não envia o certificado intermediário da autoridade. O navegador costuma completar sozinho e mostra o cadeado, mas aplicativos, integrações, APIs, celulares antigos, Java, curl e monitoramentos recusam a conexão ou exigem desligar a conferência do certificado, o que abre espaço para interceptação.",
+   "correcao": "Configurar o servidor para enviar o certificado do site junto com o intermediário (no nginx e no Apache, o arquivo \"fullchain\"; no IIS, importar o intermediário em \"Autoridades de Certificação Intermediárias\" do computador). Conferir depois em ssllabs.com/ssltest ou com: openssl s_client -connect SITE:443 -showcerts"
+  },
   "tls_invalido": {
    "sev": "alta",
    "titulo": "Certificado HTTPS inválido",

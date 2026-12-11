@@ -34,6 +34,7 @@ type OpcoesVarredura struct {
 	TestarPost  bool
 	TestarForca bool
 	Inseguro    bool
+	Rede        string // "" = descobre pelo IP; "interna" ou "externa"
 	AoProgredir func(fase string, achados []banco.Achado)
 	AoPedir     func(metodo, endereco string, status int, duracao time.Duration)
 }

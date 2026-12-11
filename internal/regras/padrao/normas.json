@@ -221,6 +221,13 @@
    "pci": [],
    "dados": false
   },
+  "tls_cadeia_incompleta": {
+   "owasp": "A02",
+   "pci": [
+    "4.2.1"
+   ],
+   "dados": true
+  },
   "tls_invalido": {
    "owasp": "A02",
    "pci": [
@@ -570,6 +577,7 @@
   "email_sem_spf": 290,
   "email_sem_dmarc": 290,
   "tls_invalido": 295,
+  "tls_cadeia_incompleta": 295,
   "tls_antigo": 327,
   "tls_expirando": 298,
   "tls_cifra_fraca": 327,

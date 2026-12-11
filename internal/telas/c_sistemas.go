@@ -227,6 +227,16 @@ func admCampoResponsavel(r *banco.Responsavel, agora time.Time) string {
   </fieldset>`
 }
 
+// campoRede: onde o sistema fica (só na Sonda 2; a versão em JavaScript não tem).
+func campoRede(atual string) string {
+	op := func(v, t string) string {
+		return `<option value="` + v + `"` + dSelected(atual == v) + `>` + t + `</option>`
+	}
+	return campo("campo-rede", "Onde o sistema fica", `<span class="selecao"><select class="entrada" name="rede">`+
+		op("", "Descobrir pelo endereço (IP interno = rede interna)")+op("externa", "Na internet")+op("interna", "Só na rede interna")+
+		`</select>`+ic("baixo")+`</span>`, opCampo{Dica: "Sistema só da rede interna não passa pelos testes que valem apenas na internet, como a proteção contra e-mail falso do domínio, e porta aberta conta como risco da rede interna. Os testes da aplicação são os mesmos."})
+}
+
 // TelaSistemaForm: cadastrar (s sem ID, ou nil) ou editar um sistema. Com erro, s é o rascunho do que foi digitado.
 func TelaSistemaForm(c *Ctx, s *banco.Sistema) string {
 	if s == nil {
@@ -302,6 +312,7 @@ func TelaSistemaForm(c *Ctx, s *banco.Sistema) string {
   ` + campo("campo-nome", "Nome", `<input class="entrada" name="nome" type="text" maxlength="80" placeholder="Ex.: Portal do Cliente (homologação)" required value="`+Esc(s.Nome)+`">`) + `
   ` + campo("campo-url", "Endereço do sistema", `<input class="entrada entrada--mono" name="url" type="url" maxlength="300" placeholder="https://homologacao.empresa.com.br/sistema" required spellcheck="false" autocapitalize="none" inputmode="url" value="`+Esc(s.URL)+`">`, opCampo{Dica: "A varredura não sai deste caminho."}) + `
   <label class="caixa-selecao"><input type="checkbox" name="inseguro" value="1" aria-describedby="cert-dica"` + marcado(s.Inseguro) + `><span class="caixa-selecao-texto">Aceitar certificado interno</span><span class="campo-dica" id="cert-dica">Marque se o sistema usa certificado emitido pela CA da própria empresa ou autoassinado. Sem isso, a varredura para em erro de certificado.</span></label>
+  ` + campoRede(s.Rede) + `
   ` + campo("obs", "Observação", `<textarea class="entrada" name="obs" rows="2" maxlength="120" placeholder="Ex.: Evitar entre 18h e 20h">`+Esc(s.Obs)+`</textarea>`, opCampo{Opc: true}) + `
   ` + admCampoResponsavel(s.Responsavel, agora) + `
   <fieldset class="formulario-grupo" aria-describedby="login-nota">

@@ -64,6 +64,7 @@ type OpcoesVarrer struct {
 	Reteste     *Reteste
 	OpenAPI     string // endereço da especificação ("" = procura nos caminhos comuns)
 	Navegador   string // NavegadorAuto ("" também), NavegadorSempre ou NavegadorNunca
+	Rede        string // RedeInterna, RedeExterna ou "" (descobre: todos os IPs do endereço internos = rede interna)
 	// Injetáveis nos testes: DNS (e-mail e tomada), página do provedor (tomada) e portas (nil = as das regras,
 	// que nunca testam a própria máquina).
 	DNS    Resolvedor

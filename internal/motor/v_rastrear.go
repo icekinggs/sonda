@@ -11,7 +11,7 @@ import (
 
 func (v *varredura) conferirHttps() {
 	m := v.m
-	if !v.quer("sem_https", "tls_invalido", "tls_expirando", "tls_antigo", "tls_cifra_fraca", "tls_sem_pfs", "tls_chave_fraca") {
+	if !v.quer("sem_https", "tls_invalido", "tls_cadeia_incompleta", "tls_expirando", "tls_antigo", "tls_cifra_fraca", "tls_sem_pfs", "tls_chave_fraca") {
 		return // reteste de outra falha
 	}
 	if !v.https {
@@ -27,9 +27,18 @@ func (v *varredura) conferirHttps() {
 	if t == nil {
 		v.add("tls_invalido", v.origem, m.Msg("tlsSemConexao"), nil, nil)
 	} else {
-		if !t.Autorizado {
+		switch {
+		case t.Erro == CadeiaIncompleta:
+			emissor := ""
+			if t.Cert != nil {
+				emissor = t.Cert.Issuer.CommonName
+			}
+			v.add("tls_cadeia_incompleta", v.origem, m.Msg("tlsCadeiaIncompleta", "emissor", emissor), nil, nil)
+		case !t.Autorizado:
 			v.add("tls_invalido", v.origem, t.Erro, nil, nil)
-		} else if t.Cert != nil {
+		}
+		// O prazo vale mesmo com outro problema no certificado: vencer derruba o acesso de qualquer jeito.
+		if t.Cert != nil && t.Erro != "CERT_HAS_EXPIRED" {
 			if p := PrazoCertificado(t.Cert, time.Now()); p.Sev != "" {
 				d := strconv.Itoa(p.Dias)
 				quando, prazo := m.Msg("tlsDaquiA", "dias", d), m.Msg("tlsDias", "dias", d)

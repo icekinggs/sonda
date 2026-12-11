@@ -501,6 +501,10 @@ func (s *Servidor) r2SalvarSistema(w http.ResponseWriter, p *Pedido, atual *banc
 		x.Nome, x.URL, x.Obs, x.Responsavel, x.Inseguro = nome, endereco, obs, responsavel, f.Get("inseguro") == "1"
 		x.Login, x.Login2, x.Agenda, x.Bloqueio, x.Manutencao = login, login2, agenda, bloqueio, manutencao
 		x.OpenAPI, x.Navegador, x.Perfil = openapi, f.Get("navegador") == "1", perfil
+		x.Rede = ""
+		if r := f.Get("rede"); r == "interna" || r == "externa" {
+			x.Rede = r
+		}
 	}
 	s.D.Mu.Lock()
 	if atual != nil {

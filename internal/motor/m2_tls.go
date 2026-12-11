@@ -51,6 +51,10 @@ func PrazoCertificado(cert *x509.Certificate, agora time.Time) Prazo {
 	return Prazo{Dias: dias, Sev: sev, Vence: fim.Local().Format("02/01/2006"), VenceIso: fim.UTC().Format("2006-01-02T15:04:05.000Z"), Emissor: emissor}
 }
 
+// CadeiaIncompleta: o código de ConexaoTls.Erro quando o certificado é válido mas o servidor não manda o
+// intermediário (a cadeia confere depois de buscá-lo pelo AIA, como o navegador faz).
+const CadeiaIncompleta = "CADEIA_INCOMPLETA"
+
 // ConexaoTls: o que a conexão comum mostrou.
 type ConexaoTls struct {
 	Autorizado bool
@@ -90,6 +94,15 @@ func ConectarTls(ctx context.Context, host string, porta int) *ConexaoTls {
 		t.BitsRsa = k.N.BitLen()
 	}
 	t.Erro = m2ConferirCadeia(st.PeerCertificates, host, time.Now())
+	if t.Erro == "UNABLE_TO_VERIFY_LEAF_SIGNATURE" || t.Erro == "UNABLE_TO_GET_ISSUER_CERT_LOCALLY" {
+		nome := host
+		if net.ParseIP(host) != nil {
+			nome = ""
+		}
+		if completou, err := m2VerificarComAia(ctx, st.PeerCertificates, nome, time.Now()); completou && err == nil {
+			t.Erro = CadeiaIncompleta
+		}
+	}
 	t.Autorizado = t.Erro == ""
 	return t
 }
@@ -102,7 +115,7 @@ func m2ConferirCadeia(cadeia []*x509.Certificate, host string, agora time.Time) 
 		inter.AddCert(c)
 	}
 	verificar := func(t time.Time) error {
-		_, err := folha.Verify(x509.VerifyOptions{Intermediates: inter, CurrentTime: t})
+		_, err := folha.Verify(x509.VerifyOptions{Intermediates: inter, CurrentTime: t, Roots: m2Raizes})
 		return err
 	}
 	desconhecido := func() string {
@@ -175,7 +188,7 @@ func CertificadoDe(ctx context.Context, endereco string) *Certificado {
 	if t.Cert == nil {
 		return &Certificado{Erro: "O servidor não mandou certificado"}
 	}
-	return &Certificado{Prazo: PrazoCertificado(t.Cert, time.Now()), Valido: t.Autorizado, Erro: t.Erro}
+	return &Certificado{Prazo: PrazoCertificado(t.Cert, time.Now()), Valido: t.Autorizado || t.Erro == CadeiaIncompleta, Erro: t.Erro}
 }
 
 // ---------- Sondas: ClientHello à mão ----------

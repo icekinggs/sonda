@@ -53,6 +53,12 @@
    }
   ],
   "tempoMs": 8000,
+  "aia": {
+   "comentario": "Cadeia incompleta: como o navegador, busca o certificado intermediário no endereço que o próprio certificado indica (AIA). Só serve para completar a cadeia; a confiança continua vindo das autoridades do sistema.",
+   "tempoMs": 8000,
+   "maxBytes": 65536,
+   "niveis": 3
+  },
   "sondas": {
    "antigo": {
     "versaoRegistro": "0301",
@@ -428,6 +434,7 @@
    }
   },
   "enderecoLocal": "^(localhost|127\\.|::1$|0\\.)",
+  "sevRedeInterna": "média",
   "tempoMs": 2500,
   "maxDados": 4096
  },

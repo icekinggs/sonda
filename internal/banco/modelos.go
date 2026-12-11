@@ -97,6 +97,7 @@ type Sistema struct {
 	OpenAPI     *string       `json:"openapi"`
 	Navegador   bool          `json:"navegador"`
 	Perfil      string        `json:"perfil,omitempty"`
+	Rede        string        `json:"rede,omitempty"` // "" = descobre pelo IP; "interna" ou "externa"
 	CriadoPor   string        `json:"criadoPor,omitempty"`
 	CriadoEm    string        `json:"criadoEm,omitempty"`
 	Resto       Resto         `json:"-"`

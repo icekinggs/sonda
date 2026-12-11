@@ -69,7 +69,15 @@ type SondaTls struct {
 type RegrasTls struct {
 	Prazo   []PrazoTls          `json:"prazo"` // do menor para o maior: a primeira faixa que couber vale
 	TempoMs int                 `json:"tempoMs"`
+	AIA     AiaTls              `json:"aia"`
 	Sondas  map[string]SondaTls `json:"sondas"` // antigo, cifraFraca, semPfs
+}
+
+// AiaTls: busca do certificado intermediário que o servidor não mandou (como os navegadores fazem).
+type AiaTls struct {
+	TempoMs  int `json:"tempoMs"`
+	MaxBytes int `json:"maxBytes"`
+	Niveis   int `json:"niveis"`
 }
 
 type RegrasNuclei struct {
@@ -134,11 +142,12 @@ type TesteSemSenha struct {
 }
 
 type RegrasPortas struct {
-	Lista         []PortaServico           `json:"lista"`
-	SemSenha      map[string]TesteSemSenha `json:"semSenha"`
-	EnderecoLocal string                   `json:"enderecoLocal"`
-	TempoMs       int                      `json:"tempoMs"`
-	MaxDados      int                      `json:"maxDados"`
+	Lista          []PortaServico           `json:"lista"`
+	SemSenha       map[string]TesteSemSenha `json:"semSenha"`
+	EnderecoLocal  string                   `json:"enderecoLocal"`
+	SevRedeInterna string                   `json:"sevRedeInterna"` // porta aberta num sistema da rede interna
+	TempoMs        int                      `json:"tempoMs"`
+	MaxDados       int                      `json:"maxDados"`
 
 	ReLocal *regexp.Regexp `json:"-"`
 }

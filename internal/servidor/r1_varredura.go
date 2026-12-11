@@ -287,7 +287,7 @@ func iniciarVarredura(s *Servidor, u *banco.Usuario, f url.Values, ip string, ag
 		}
 	}
 	paginas = min(max(paginas, 1), 500)
-	op := OpcoesVarredura{Perfil: perfil, Alvo: alvo, Base: sis.URL, Navegador: "auto", Cabecalhos: cabecalhos, MaxPaginas: paginas, Inseguro: sis.Inseguro}
+	op := OpcoesVarredura{Perfil: perfil, Alvo: alvo, Base: sis.URL, Navegador: "auto", Cabecalhos: cabecalhos, MaxPaginas: paginas, Inseguro: sis.Inseguro, Rede: sis.Rede}
 	if usarLogin {
 		op.Login, op.Login2 = r1LoginDe(d, sis), r1LoginDe2(d, sis)
 	}

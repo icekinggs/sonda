@@ -3,6 +3,7 @@ package telas
 import (
 	"encoding/json"
 	"os"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -130,7 +131,12 @@ func TestTelaSistemas(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
-		texto(t, "telaSistemaForm "+itoa(i)+" "+x.ID, TelaSistemaForm(x.C.ctx(), s), x.HTML)
+		rede := ""
+		if s != nil {
+			rede = s.Rede
+		}
+		html := strings.Replace(TelaSistemaForm(x.C.ctx(), s), "\n  "+campoRede(rede), "", 1) // campo novo da Sonda 2
+		texto(t, "telaSistemaForm "+itoa(i)+" "+x.ID, html, x.HTML)
 	}
 }
 
