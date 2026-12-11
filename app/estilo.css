@@ -1289,6 +1289,23 @@ th .marcador-g {
 .vazio-auditoria { display: flex; align-items: center; gap: var(--e-4); padding: var(--e-6) 0; color: var(--texto-3); font-size: var(--t-13); }
 .vazio-auditoria p { margin: 0; }
 .base-suporte { margin-top: var(--e-8); }
+/* Diário da varredura em andamento */
+.diario { margin-top: var(--e-8); }
+.diario-lista { list-style: none; margin: var(--e-3) 0 0; padding: var(--e-2) 0; border: var(--linha); border-radius: var(--r-3); background: var(--superficie); max-height: 460px; overflow: auto; font-family: var(--fonte-mono, ui-monospace, monospace); font-size: var(--t-12); }
+.diario-linha { display: grid; grid-template-columns: 64px 40px 52px minmax(0, 1fr) auto; gap: var(--e-3); align-items: baseline; padding: 3px var(--e-4); }
+.diario-linha:hover { background: var(--superficie); }
+.diario-linha--etapa { grid-template-columns: 64px minmax(0, 1fr); padding-top: var(--e-2); padding-bottom: var(--e-2); border-top: var(--linha); }
+.diario-linha--etapa:first-child { border-top: 0; }
+.diario-hora, .diario-ms { color: var(--texto-3); font-variant-numeric: tabular-nums; }
+.diario-ms { text-align: right; }
+.diario-etapa { color: var(--texto); font-weight: var(--peso-forte); font-family: var(--fonte, inherit); font-size: var(--t-13); }
+.diario-metodo { color: var(--texto-2); }
+.diario-url { color: var(--texto); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.diario-status { color: var(--texto-2); font-variant-numeric: tabular-nums; }
+.diario-status--redir { color: var(--marca-texto); }
+.diario-status--aviso { color: var(--aviso-texto); }
+.diario-status--erro { color: var(--erro-texto); }
+@media (max-width: 760px) { .diario-linha { grid-template-columns: 56px 36px minmax(0, 1fr); } .diario-metodo, .diario-ms { display: none; } }
 .base-suporte .tabela-envoltorio { margin-top: var(--e-3); }
 @media (max-width: 1100px) {
   .filtros-auditoria { grid-template-columns: repeat(3, minmax(0, 1fr)); }

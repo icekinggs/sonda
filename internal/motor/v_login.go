@@ -97,7 +97,22 @@ func vChavesOrdenadas(m map[string]string) []string {
 // pedir: uma requisição pelo limitador (sem cookies nem cabeçalhos da varredura).
 func (v *varredura) pedir(endereco string, op OpcoesPedido) *Resposta {
 	op.Inseguro = v.op.Inseguro
-	return ComLimite(v.lim, func() *Resposta { return Pedir(v.ctx, endereco, op) })
+	return ComLimite(v.lim, func() *Resposta {
+		inicio := time.Now()
+		r := Pedir(v.ctx, endereco, op)
+		if v.op.AoPedir != nil && v.ctx.Err() == nil {
+			status := 0
+			if r != nil {
+				status = r.Status
+			}
+			metodo := op.Metodo
+			if metodo == "" {
+				metodo = "GET"
+			}
+			v.op.AoPedir(metodo, endereco, status, time.Since(inicio))
+		}
+		return r
+	})
 }
 
 // cru: requisição com os cookies do pote (sem seguir redirecionamento).

@@ -12,6 +12,7 @@ import (
 	"net/http/httptest"
 	"regexp"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -72,9 +73,19 @@ func TestVVarreduraCompleta(t *testing.T) {
 	}
 	m3TempProprio(t)
 	site := vNovoSite()
-	r := vVarrer(t, OpcoesVarrer{Alvo: site.URL + "/"})
+	var pedidos atomic.Int64
+	var viuBusca atomic.Bool
+	r := vVarrer(t, OpcoesVarrer{Alvo: site.URL + "/", AoPedir: func(metodo, endereco string, status int, _ time.Duration) {
+		pedidos.Add(1)
+		if strings.Contains(endereco, "/busca") && metodo != "" && status != 0 {
+			viuBusca.Store(true)
+		}
+	}})
 	site.Close()
 	a := r.Achados
+	if pedidos.Load() < 50 || !viuBusca.Load() {
+		t.Fatalf("AoPedir: %d requisições, viu /busca: %v", pedidos.Load(), viuBusca.Load())
+	}
 
 	for _, c := range [][2]string{{"sem_https"}, {"sem_csp"}, {"sem_clickjacking"}, {"versao_exposta"}, {"cookie_sem_httponly"}, {"cors_aberto"},
 		{"arquivo_sensivel", "/.env"}, {"xss_refletido", "/busca"}, {"sqli", "/produto"}, {"open_redirect", "/ir"},

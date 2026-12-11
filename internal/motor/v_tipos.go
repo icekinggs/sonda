@@ -19,6 +19,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"time"
 	"unicode/utf16"
 
 	"github.com/icekinggs/sonda/internal/banco"
@@ -70,6 +71,8 @@ type OpcoesVarrer struct {
 	Portas []regras.PortaServico
 	// AoProgredir: a cada fase, com uma cópia dos achados até ali.
 	AoProgredir func(fase string, achados []banco.Achado)
+	// AoPedir: a cada requisição ao sistema (status 0 = sem resposta), para o diário da tela de andamento.
+	AoPedir func(metodo, endereco string, status int, duracao time.Duration)
 }
 
 // Sessao: resultado de um login ({ ok, detalhe } no JavaScript). Também serve para a API e o navegador.

@@ -2,6 +2,7 @@ package servidor
 
 import (
 	"context"
+	"time"
 
 	"github.com/icekinggs/sonda/internal/banco"
 )
@@ -34,6 +35,7 @@ type OpcoesVarredura struct {
 	TestarForca bool
 	Inseguro    bool
 	AoProgredir func(fase string, achados []banco.Achado)
+	AoPedir     func(metodo, endereco string, status int, duracao time.Duration)
 }
 
 // motorVarredura: devolve os campos que o JS mesclava na varredura (Object.assign(v, r)).

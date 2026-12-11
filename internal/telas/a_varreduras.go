@@ -391,5 +391,5 @@ func TelaAndamento(c Ctx, v *banco.Varredura, quem string) string {
     `+lista+`
     <p class="minimo texto-3 mt-4">O relatório completo, com risco, correção e evidência de cada falha, fica pronto quando a varredura terminar.</p>
   </section>
-</div>`, &c, "varreduras", "4")
+</div>`+diarioHTML(v.ID), &c, "varreduras", "4")
 }

@@ -303,11 +303,14 @@ func iniciarVarredura(s *Servidor, u *banco.Usuario, f url.Values, ip string, ag
 		op.TestarPost = f.Get("post") == "1"
 	}
 	op.TestarForca = !(pf.Forca != nil && !*pf.Forca) && f.Get("forca") == "1"
+	dv := diarioNovo(v.ID)
 	op.AoProgredir = func(fase string, achados []banco.Achado) {
 		d.Mu.Lock()
 		v.Fase, v.Achados = fase, achados
 		d.Mu.Unlock()
+		dv.fase(fase)
 	}
+	op.AoPedir = dv.pedido
 	logado := v.Logado
 	d.Mu.Unlock()
 
@@ -344,6 +347,7 @@ func r1Rodar(s *Servidor, v *banco.Varredura, ctl *r1Controle, op OpcoesVarredur
 	interrompida := ctl.interrompida
 	e.mu.Unlock()
 	if interrompida { // a Sonda está desligando e já gravou como interrompida
+		diarioFim(v.ID)
 		return
 	}
 	d.Mu.Lock()
@@ -363,6 +367,7 @@ func r1Rodar(s *Servidor, v *banco.Varredura, ctl *r1Controle, op OpcoesVarredur
 		v.Achados = []banco.Achado{}
 	}
 	d.Mu.Unlock()
+	diarioFim(v.ID)
 	d.SalvarVarredura(v)
 	terminouVarredura(s, v)
 }

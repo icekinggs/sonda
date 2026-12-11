@@ -42,7 +42,7 @@ func init() {
 	motorVarredura = func(ctx context.Context, op OpcoesVarredura) (map[string]any, error) {
 		r, err := motor.Varrer(ctx, motor.OpcoesVarrer{Perfil: op.Perfil, Alvo: op.Alvo, Base: op.Base, Login: v1Credencial(op.Login), Login2: v1Credencial(op.Login2),
 			Cabecalhos: op.Cabecalhos, MaxPaginas: op.MaxPaginas, TestarPost: op.TestarPost, TestarForca: op.TestarForca, Inseguro: op.Inseguro,
-			OpenAPI: op.OpenAPI, Navegador: v1Navegador(op.Navegador), AoProgredir: op.AoProgredir})
+			OpenAPI: op.OpenAPI, Navegador: v1Navegador(op.Navegador), AoProgredir: op.AoProgredir, AoPedir: op.AoPedir})
 		if err != nil {
 			return nil, err
 		}
