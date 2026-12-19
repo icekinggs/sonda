@@ -18,7 +18,7 @@ import (
 
 func init() {
 	registrar(rotaIA)
-	aoTerminarVarredura = append(aoTerminarVarredura, r4TriagemDoFim)
+	antesDeConcluir = append(antesDeConcluir, r4RevisaoNaVarredura)
 }
 
 // r4Cfg: a configuração com a chave aberta (só na hora de usar). ok=false se a IA está desligada.
@@ -26,20 +26,23 @@ func (s *Servidor) r4Cfg() (ia.Config, bool, bool) {
 	d := s.D
 	d.Mu.RLock()
 	x := d.Preferencias.IA
-	if x == nil || x.Chave == "" {
+	if x == nil {
 		d.Mu.RUnlock()
 		return ia.Config{}, false, false
 	}
-	cifrada, modelo, auto := x.Chave, x.Modelo, x.Triagem
+	c := ia.Config{Provedor: x.Provedor, Endereco: x.Endereco, Modelo: x.Modelo}
+	cifrada, auto := x.Chave, x.Triagem
 	d.Mu.RUnlock()
-	chave, err := d.Cofre.Decifrar(cifrada)
-	if err != nil || chave == "" {
+	if cifrada != "" {
+		chave, err := d.Cofre.Decifrar(cifrada)
+		if err != nil || chave == "" {
+			return ia.Config{}, false, false
+		}
+		c.Chave = chave
+	} else if !ia.Provedor(c.Provedor).SemChave {
 		return ia.Config{}, false, false
 	}
-	if !ia.ModeloValido(modelo) {
-		modelo = ia.ModeloPadrao()
-	}
-	return ia.Config{Chave: chave, Modelo: modelo}, auto, true
+	return c, auto, true
 }
 
 // Um pedido de IA por varredura de cada vez (o botão apertado duas vezes não paga duas vezes).
@@ -115,11 +118,17 @@ func (s *Servidor) r4Triagem(ctx context.Context, cfg ia.Config, v *banco.Varred
 	}
 	op, modelo, err := ia.Triagem(ctx, cfg, falhas, hosts)
 	if err != nil {
-		d.Auditar(quem, "ia_falhou", nome+": segunda opinião: "+err.Error(), ip)
+		d.Auditar(quem, "ia_falhou", nome+": revisão: "+err.Error(), ip)
 		return 0, err
 	}
 	em := banco.AgoraISO()
+	duvidosa := map[string]bool{} // só Provável e Indício podem ser descartadas (Confirmada tem prova)
+	for _, f := range falhas {
+		duvidosa[f.ID] = f.Certeza == regras.CertezaProvavel || f.Certeza == regras.CertezaIndicio
+	}
+	descartadas := 0
 	d.Mu.Lock()
+	filtrar := d.Preferencias.IA != nil && d.Preferencias.IA.Filtrar
 	if v.IA == nil {
 		v.IA = &banco.AnaliseIA{}
 	}
@@ -127,27 +136,45 @@ func (s *Servidor) r4Triagem(ctx context.Context, cfg ia.Config, v *banco.Varred
 		v.IA.Triagem = map[string]*banco.OpiniaoIA{}
 	}
 	for id, o := range op {
-		v.IA.Triagem[id] = &banco.OpiniaoIA{Veredito: o.Veredito, Motivo: o.Motivo, Modelo: modelo, Em: em}
+		x := &banco.OpiniaoIA{Veredito: o.Veredito, Motivo: o.Motivo, Modelo: modelo, Em: em}
+		if filtrar && duvidosa[id] && o.Veredito == ia.VereditoFalsoPositivo {
+			x.Descartada = true
+			descartadas++
+		}
+		v.IA.Triagem[id] = x
 	}
 	v.IA.Erro = ""
 	d.Mu.Unlock()
 	d.SalvarVarredura(v)
-	d.Auditar(quem, "ia_usada", nome+": segunda opinião sobre "+r3Plural(len(op), "falha", "falhas")+" ("+modelo+")", ip)
+	det := nome + ": revisão de " + r3Plural(len(op), "falha", "falhas")
+	if descartadas > 0 {
+		det += ", " + r3Plural(descartadas, "descartada", "descartadas") + " como alarme falso"
+	}
+	d.Auditar(quem, "ia_usada", det+" ("+modelo+")", ip)
 	return len(op), nil
 }
 
-// r4TriagemDoFim: fim de varredura concluída: segunda opinião automática, se ligada.
-func r4TriagemDoFim(s *Servidor, v *banco.Varredura) {
+// r4RevisaoNaVarredura: última etapa da varredura, com a IA ligada e a revisão automática marcada. Roda antes
+// de a varredura ficar concluída, então relatório, avisos e chamados já saem revisados. Se a IA falhar, a
+// varredura conclui do mesmo jeito e o erro aparece no relatório.
+func r4RevisaoNaVarredura(ctxVarredura context.Context, s *Servidor, v *banco.Varredura) {
 	cfg, auto, ok := s.r4Cfg()
-	d := s.D
-	d.Mu.RLock()
-	pular := !ok || !auto || v.Situacao != "concluída"
-	d.Mu.RUnlock()
-	if pular || !r4Ocupar(v.ID) {
+	if !ok || !auto || !r4Ocupar(v.ID) {
 		return
 	}
 	defer r4Liberar(v.ID)
-	ctx, fim := context.WithTimeout(context.Background(), 5*time.Minute)
+	d := s.D
+	d.Mu.Lock()
+	n := len(r4Duvidosas(v))
+	if n > 0 {
+		v.Fase = "Revisão pela IA"
+	}
+	d.Mu.Unlock()
+	if n == 0 {
+		return
+	}
+	d.SalvarVarredura(v)
+	ctx, fim := context.WithTimeout(ctxVarredura, 5*time.Minute)
 	defer fim()
 	if _, err := s.r4Triagem(ctx, cfg, v, "sonda", ""); err != nil {
 		d.Mu.Lock()
@@ -156,7 +183,6 @@ func r4TriagemDoFim(s *Servidor, v *banco.Varredura) {
 		}
 		v.IA.Erro = err.Error()
 		d.Mu.Unlock()
-		d.SalvarVarredura(v)
 	}
 }
 
@@ -167,6 +193,10 @@ func (s *Servidor) r4AcaoIA(w http.ResponseWriter, p *Pedido, v *banco.Varredura
 		c := p.C
 		c.Erro = m
 		s.r1Relatorio(w, status, c, v)
+	}
+	if acao == "/ia-manter" {
+		s.r4Manter(w, p, v)
+		return
 	}
 	cfg, _, ok := s.r4Cfg()
 	if !ok {
@@ -266,6 +296,34 @@ func (s *Servidor) r4AcaoIA(w http.ResponseWriter, p *Pedido, v *banco.Varredura
 	}
 }
 
+// r4Manter: "Manter no relatório" numa falha que a IA descartou (funciona com a IA desligada também).
+func (s *Servidor) r4Manter(w http.ResponseWriter, p *Pedido, v *banco.Varredura) {
+	d, u := s.D, p.U
+	fid := p.F.Get("falha")
+	d.Mu.Lock()
+	var o *banco.OpiniaoIA
+	if v.IA != nil {
+		o = v.IA.Triagem[fid]
+	}
+	if o != nil && o.Descartada && o.MantidaPor == "" {
+		o.MantidaPor, o.MantidaEm = u.Login, banco.AgoraISO()
+	} else {
+		o = nil
+	}
+	titulo := fid
+	for _, g := range telas.Agrupar(v.Achados) {
+		if g.ID == fid {
+			titulo = g.Info.Titulo
+		}
+	}
+	d.Mu.Unlock()
+	if o != nil {
+		d.SalvarVarredura(v)
+		d.Auditar(u.Login, "ia_mantida", v.Sistema+": "+titulo+" volta ao relatório (a IA tinha descartado)", p.IP)
+	}
+	s.Ir(w, "/varreduras/"+v.ID+"#"+r1Ancora(fid))
+}
+
 func primeiros(l []string, n int) []string {
 	if len(l) > n {
 		return l[:n]
@@ -343,7 +401,7 @@ func rotaIA(s *Servidor, w http.ResponseWriter, p *Pedido) bool {
 		tela(p.C, 200)
 		return true
 	}
-	form := map[string]string{"modelo": umaLinha(f.Get("modelo"), 60), "triagem": umaLinha(f.Get("triagem"), 2)}
+	form := map[string]string{"provedor": umaLinha(f.Get("provedor"), 40), "endereco": strings.TrimSpace(umaLinha(f.Get("endereco"), 300)), "modelo": strings.TrimSpace(umaLinha(f.Get("modelo"), 120)), "triagem": umaLinha(f.Get("triagem"), 2), "filtrar": umaLinha(f.Get("filtrar"), 2)}
 	erro := func(m string) bool { tela(r3Ctx(p, "", m, form), 400); return true }
 	if f.Get("desligar") == "1" {
 		d.Mu.Lock()
@@ -357,9 +415,27 @@ func rotaIA(s *Servidor, w http.ResponseWriter, p *Pedido) bool {
 		tela(r3Ctx(p, "Inteligência artificial desligada. A chave foi apagada.", "", nil), 200)
 		return true
 	}
+	prov, ok := regras.ServicosExternos().IA.ProvedorIADe(form["provedor"])
+	if !ok {
+		return erro("Escolha um dos provedores da lista.")
+	}
+	endereco := strings.TrimRight(form["endereco"], "/")
+	if endereco == prov.URL {
+		endereco = ""
+	}
+	if prov.Protocolo == regras.ProtocoloAnthropic {
+		endereco = ""
+	} else if endereco == "" && prov.URL == "" {
+		return erro("Informe o endereço da API (algo como https://ia.empresa.com.br/v1).")
+	}
+	if endereco != "" {
+		if err := ia.EnderecoValido(endereco); err != nil {
+			return erro("Endereço da API: " + err.Error() + ".")
+		}
+	}
 	modelo := form["modelo"]
-	if !ia.ModeloValido(modelo) {
-		return erro("Escolha um dos modelos da lista.")
+	if modelo != "" && !ia.ModeloValido(modelo) {
+		return erro("Nome de modelo inválido. Use o nome exato que o provedor mostra (ex.: " + prov.Modelo + ").")
 	}
 	d.Mu.RLock()
 	ant := banco.ConfigIA{}
@@ -367,25 +443,51 @@ func rotaIA(s *Servidor, w http.ResponseWriter, p *Pedido) bool {
 		ant = *d.Preferencias.IA
 	}
 	d.Mu.RUnlock()
+	if ant.Provedor == "" && ant.Chave != "" {
+		ant.Provedor = regras.ProtocoloAnthropic
+	}
+	mesmo := ant.Provedor == prov.ID && ant.Endereco == endereco
 	nova := strings.TrimSpace(f.Get("chave"))
 	if tamanhoJS(nova) > 300 || reEspacoJS.MatchString(nova) {
 		return erro("Chave inválida.")
 	}
-	chave := ant.Chave
+	chave := ""
+	if mesmo {
+		chave = ant.Chave // a chave salva só vale para o mesmo provedor e endereço
+	}
 	if nova != "" {
 		chave = d.Cofre.Cifrar(nova)
 	}
-	if chave == "" {
-		return erro("Informe a chave da API da Anthropic.")
+	if chave == "" && !prov.SemChave {
+		if ant.Chave != "" && !mesmo {
+			return erro("Mudou o provedor ou o endereço: informe a chave de novo.")
+		}
+		return erro("Informe a chave da API.")
 	}
-	cfg := &banco.ConfigIA{Chave: chave, Modelo: modelo, Triagem: form["triagem"] == "1", Por: p.U.Login, Em: banco.AgoraISO()}
+	modelos := []string(nil)
+	if mesmo {
+		modelos = ant.Modelos
+	}
+	cfg := &banco.ConfigIA{Provedor: prov.ID, Endereco: endereco, Chave: chave, Modelo: modelo, Modelos: modelos, Triagem: form["triagem"] == "1" || form["filtrar"] == "1", Filtrar: form["filtrar"] == "1", Por: p.U.Login, Em: banco.AgoraISO()}
 	d.Mu.Lock()
 	d.Preferencias.IA = cfg
 	d.Mu.Unlock()
 	d.SalvarPreferencias()
-	det := "Ligada com " + modelo
-	if cfg.Triagem {
-		det += "; segunda opinião automática"
+	nomeModelo := modelo
+	if nomeModelo == "" && prov.Protocolo == regras.ProtocoloAnthropic {
+		nomeModelo = ia.ModeloPadrao()
+	}
+	det := "Ligada: " + prov.Nome
+	if endereco != "" {
+		det += " em " + endereco
+	}
+	if nomeModelo != "" {
+		det += ", " + nomeModelo
+	}
+	if cfg.Filtrar {
+		det += "; revisa cada varredura e tira alarmes falsos"
+	} else if cfg.Triagem {
+		det += "; revisa cada varredura"
 	}
 	if nova != "" {
 		det += "; chave nova"
@@ -395,12 +497,29 @@ func rotaIA(s *Servidor, w http.ResponseWriter, p *Pedido) bool {
 		c, _, _ := s.r4Cfg()
 		ctx, fim := context.WithTimeout(p.Req.Context(), time.Minute)
 		defer fim()
-		quem, err := ia.Testar(ctx, c)
-		if err != nil {
-			tela(r3Ctx(p, "", "Salvo, mas o teste falhou: "+err.Error()+".", nil), 502)
-		} else {
-			tela(r3Ctx(p, "Salvo. A Anthropic respondeu ("+quem+").", "", nil), 200)
+		quem, lista, err := ia.Testar(ctx, c)
+		if len(lista) > 0 {
+			d.Mu.Lock()
+			if d.Preferencias.IA == cfg {
+				cfg.Modelos = lista
+			}
+			d.Mu.Unlock()
+			d.SalvarPreferencias()
 		}
+		switch {
+		case err == ia.ErrSemModelo && len(lista) > 0:
+			tela(r3Ctx(p, "Salvo. O provedor respondeu e mostrou "+r3Plural(len(lista), "modelo", "modelos")+": escolha um no campo Modelo e salve de novo.", "", nil), 200)
+		case err == ia.ErrSemModelo:
+			tela(r3Ctx(p, "", "Salvo, mas falta o modelo: escreva o nome exato que o provedor usa.", nil), 400)
+		case err != nil:
+			tela(r3Ctx(p, "", "Salvo, mas o teste falhou: "+err.Error()+".", nil), 502)
+		default:
+			tela(r3Ctx(p, "Salvo. A IA respondeu ("+quem+").", "", nil), 200)
+		}
+		return true
+	}
+	if modelo == "" && prov.Protocolo != regras.ProtocoloAnthropic {
+		tela(r3Ctx(p, "Salvo. Falta o modelo: use Salvar e testar para ver a lista do provedor.", "", nil), 200)
 		return true
 	}
 	tela(r3Ctx(p, "Inteligência artificial salva.", "", nil), 200)

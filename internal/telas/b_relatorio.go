@@ -563,6 +563,16 @@ func bResumoIAImpressao(v *banco.Varredura) string {
 `
 }
 
+// bTextoFora: a explicação da seção Desconsideradas (menciona a IA só se ela descartou alguma).
+func bTextoFora(v *banco.Varredura, fora []Grupo, sem, com string) string {
+	for _, g := range fora {
+		if !desconsiderada(v.SistemaID, g.ID) {
+			return com
+		}
+	}
+	return sem
+}
+
 // bMilhar: 1240 → "1.240".
 func bMilhar(n int) string {
 	t := strconv.Itoa(n)
@@ -749,7 +759,7 @@ func TelaRelatorio(c *Ctx, v *banco.Varredura, quem string, op OpRelatorio) stri
 		}
 	}
 	gestao := func(g *Grupo) *bGestao {
-		x := &bGestao{C: c, V: v, Aberta: !desconsiderada(v.SistemaID, g.ID), Nova: idsAnt != nil && !idsAnt[g.ID],
+		x := &bGestao{C: c, V: v, Aberta: !foraDasContas(v, g.ID), Nova: idsAnt != nil && !idsAnt[g.ID],
 			Retestar: maisRecente && v.SistemaID != "", Reteste: bLerReteste(v, g.ID)}
 		if v.SistemaID != "" {
 			x.Trat = tratamentoDe(v.SistemaID, g.ID)
@@ -762,7 +772,7 @@ func TelaRelatorio(c *Ctx, v *banco.Varredura, quem string, op OpRelatorio) stri
 	}
 	var ativos, fora []Grupo
 	for _, g := range grupos {
-		if desconsiderada(v.SistemaID, g.ID) {
+		if foraDasContas(v, g.ID) {
 			fora = append(fora, g)
 		} else {
 			ativos = append(ativos, g)
@@ -771,7 +781,7 @@ func TelaRelatorio(c *Ctx, v *banco.Varredura, quem string, op OpRelatorio) stri
 	cves := bCVEsDaVarredura(ativos)
 	secaoFora := ""
 	if len(fora) > 0 {
-		secaoFora = `<section class="grupo-gravidade" aria-labelledby="grupo-desconsideradas"><h3 class="grupo-gravidade-titulo" id="grupo-desconsideradas">Desconsideradas <span class="contagem">` + strconv.Itoa(len(fora)) + `</span></h3><p class="secao-descricao mb-4">Marcadas como falso positivo ou risco aceito. Não entram na contagem nem no risco geral. Para voltar a contar, mude a situação para Aberta.</p>`
+		secaoFora = `<section class="grupo-gravidade" aria-labelledby="grupo-desconsideradas"><h3 class="grupo-gravidade-titulo" id="grupo-desconsideradas">Desconsideradas <span class="contagem">` + strconv.Itoa(len(fora)) + `</span></h3><p class="secao-descricao mb-4">` + bTextoFora(v, fora, "Marcadas como falso positivo ou risco aceito. Não entram na contagem nem no risco geral. Para voltar a contar, mude a situação para Aberta.", "Marcadas como falso positivo ou risco aceito, ou descartadas pela IA como alarme falso. Não entram na contagem nem no risco geral. Para voltar a contar, mude a situação para Aberta (nas descartadas pela IA, use Manter no relatório).") + `</p>`
 		for i := range fora {
 			secaoFora += bFalhaHTML(&fora[i], gestao(&fora[i]))
 		}
@@ -1125,7 +1135,7 @@ func TelaImpressao(c *Ctx, v *banco.Varredura, quem string, op OpImpressao) stri
 	pior := piorSev(n)
 	var grupos, fora []Grupo
 	for _, g := range todos {
-		if desconsiderada(v.SistemaID, g.ID) {
+		if foraDasContas(v, g.ID) {
 			fora = append(fora, g)
 		} else {
 			grupos = append(grupos, g)
@@ -1257,9 +1267,13 @@ func TelaImpressao(c *Ctx, v *banco.Varredura, quem string, op OpImpressao) stri
 	}
 	desc := ""
 	if len(fora) > 0 {
-		desc = `<h2 class="doc-secao-titulo">Desconsideradas</h2><p class="doc-nota">Falhas marcadas como falso positivo ou risco aceito. Não entram no resumo acima.</p><ul class="doc-desconsideradas">`
+		desc = `<h2 class="doc-secao-titulo">Desconsideradas</h2><p class="doc-nota">` + bTextoFora(v, fora, "Falhas marcadas como falso positivo ou risco aceito. Não entram no resumo acima.", "Falhas marcadas como falso positivo ou risco aceito, ou descartadas pela IA como alarme falso. Não entram no resumo acima.") + `</p><ul class="doc-desconsideradas">`
 		for _, g := range fora {
 			t := tratamentoDe(v.SistemaID, g.ID)
+			if !desconsiderada(v.SistemaID, g.ID) {
+				desc += `<li><strong>` + Esc(g.Info.Titulo) + `</strong>: descartada pela IA como alarme falso (` + Esc(v.IA.Triagem[g.ID].Motivo) + `)</li>`
+				continue
+			}
 			quemT := t.Nome
 			if quemT == "" {
 				quemT = t.Por

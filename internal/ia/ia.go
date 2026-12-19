@@ -1,4 +1,5 @@
-// Package ia: a inteligência artificial da Sonda (Claude, da Anthropic), pela biblioteca oficial.
+// Package ia: a inteligência artificial da Sonda. Anthropic (Claude) pela biblioteca oficial; os demais
+// provedores (OpenAI, Gemini, DeepSeek, Mistral, Groq, OpenRouter, Ollama...) pelo padrão compatível com OpenAI.
 //
 // Três usos, todos defensivos e só com a IA ligada pelo administrador:
 //   - Triagem: segunda opinião sobre as falhas que o motor não conseguiu provar (provável e indício).
@@ -15,6 +16,8 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"net/netip"
+	"net/url"
 	"regexp"
 	"strings"
 	"time"
@@ -26,10 +29,12 @@ import (
 	"github.com/icekinggs/sonda/internal/regras"
 )
 
-// Config: a chave (já decifrada) e o modelo escolhido.
+// Config: o provedor, o endereço (vazio = o do provedor), a chave (já decifrada) e o modelo escolhido.
 type Config struct {
-	Chave  string
-	Modelo string
+	Provedor string
+	Endereco string
+	Chave    string
+	Modelo   string
 }
 
 // Falha: o que a triagem recebe de cada tipo de falha (já mascarado por quem chama, ou aqui por Mascarar).
@@ -60,31 +65,103 @@ const (
 var (
 	ErrRecusou     = errors.New("a IA recusou analisar este conteúdo pela política de uso")
 	ErrCortada     = errors.New("a resposta da IA veio cortada; tente de novo")
-	ErrChave       = errors.New("a chave da API foi recusada pela Anthropic (confira a chave e se a conta tem crédito)")
-	ErrLimite      = errors.New("a Anthropic recusou por limite de uso ou sobrecarga; tente de novo em alguns minutos")
+	ErrChave       = errors.New("a chave da API foi recusada pelo provedor (confira a chave e se a conta tem crédito)")
+	ErrLimite      = errors.New("o provedor recusou por limite de uso ou sobrecarga; tente de novo em alguns minutos")
+	ErrSemModelo   = errors.New("escolha o modelo")
 	ErrSemResposta = errors.New("a IA não devolveu texto")
 )
 
 // servico: o bloco "ia" das regras em uso.
 func servico() regras.ServicoIA { return regras.ServicosExternos().IA }
 
-// ModeloValido: o modelo está na lista das regras.
-func ModeloValido(id string) bool { _, ok := servico().ModeloIADe(id); return ok }
+var reModelo = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._:/@+-]{0,119}$`)
 
-// ModeloPadrao: o modelo usado quando o administrador não escolhe outro.
+// ModeloValido: nome de modelo bem formado (cada provedor tem os seus; quem confere de verdade é o teste).
+func ModeloValido(id string) bool { return reModelo.MatchString(id) }
+
+// ModeloPadrao: o modelo usado quando o administrador não escolhe outro (só na Anthropic).
 func ModeloPadrao() string { return servico().Padrao }
+
+// Provedor: o provedor da configuração (o da Anthropic se o id não existe mais nas regras).
+func Provedor(id string) regras.ProvedorIA {
+	sv := servico()
+	if p, ok := sv.ProvedorIADe(id); ok {
+		return p
+	}
+	return regras.ProvedorIA{ID: regras.ProtocoloAnthropic, Nome: "Anthropic (Claude)", Protocolo: regras.ProtocoloAnthropic}
+}
+
+// Completar: preenche o modelo padrão (Anthropic) e confere o que falta para usar.
+func (c Config) Completar() (Config, error) {
+	p := Provedor(c.Provedor)
+	c.Provedor = p.ID
+	if c.Modelo == "" && p.Protocolo == regras.ProtocoloAnthropic {
+		c.Modelo = ModeloPadrao()
+	}
+	if c.Modelo == "" {
+		return c, ErrSemModelo
+	}
+	return c, nil
+}
+
+// URL: o endereço da API que a configuração usa.
+func (c Config) URL() string {
+	if c.Endereco != "" {
+		return c.Endereco
+	}
+	p := Provedor(c.Provedor)
+	if p.Protocolo == regras.ProtocoloAnthropic {
+		return regras.Endereco("anthropic")
+	}
+	return p.URL
+}
+
+// EnderecoValido: https; http só para a própria máquina ou rede interna (Ollama, LM Studio, servidor da empresa).
+// Sem usuário e senha na URL (a chave vai no cabeçalho).
+func EnderecoValido(e string) error {
+	u, err := url.Parse(e)
+	if err != nil || u.Host == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" || len(e) > 300 {
+		return errors.New("endereço inválido: use algo como https://api.exemplo.com/v1")
+	}
+	switch u.Scheme {
+	case "https":
+		return nil
+	case "http":
+		h := u.Hostname()
+		if h == "localhost" {
+			return nil
+		}
+		if ip, err := netip.ParseAddr(h); err == nil && (ip.IsLoopback() || ip.IsPrivate()) {
+			return nil
+		}
+		return errors.New("sem HTTPS só vale para a própria máquina ou a rede interna; use https://")
+	}
+	return errors.New("o endereço precisa começar com https://")
+}
 
 func cliente(cfg Config) anthropic.Client {
 	return anthropic.NewClient(
 		option.WithAPIKey(cfg.Chave),
-		option.WithBaseURL(regras.Endereco("anthropic")),
+		option.WithBaseURL(cfg.URL()),
 		option.WithRequestTimeout(4*time.Minute),
 		option.WithMaxRetries(2),
 	)
 }
 
-// pedir: uma mensagem ao Claude; devolve o texto e o modelo que respondeu (pode ser o reserva).
-func pedir(ctx context.Context, cfg Config, instrucoes, texto string, esquema any, maxTokens int64) (string, string, error) {
+// pedir: uma mensagem à IA; devolve o texto e o modelo que respondeu (pode ser o reserva).
+func pedir(ctx context.Context, cfg Config, instrucoes, texto string, esquema json.RawMessage, maxTokens int64) (string, string, error) {
+	cfg, err := cfg.Completar()
+	if err != nil {
+		return "", "", err
+	}
+	if Provedor(cfg.Provedor).Protocolo == regras.ProtocoloOpenAI {
+		return pedirOpenAI(ctx, cfg, instrucoes, texto, esquema)
+	}
+	return pedirAnthropic(ctx, cfg, instrucoes, texto, esquema, maxTokens)
+}
+
+// pedirAnthropic: pela biblioteca oficial, com saída estruturada, esforço e modelo reserva.
+func pedirAnthropic(ctx context.Context, cfg Config, instrucoes, texto string, esquema json.RawMessage, maxTokens int64) (string, string, error) {
 	sv := servico()
 	if maxTokens <= 0 {
 		maxTokens = sv.TokensResposta
@@ -154,10 +231,22 @@ func traduzir(err error) error {
 	return errors.New("não consegui falar com a Anthropic (confira se o servidor da Sonda alcança api.anthropic.com)")
 }
 
-// Testar: um pedido mínimo, para conferir chave e modelo.
-func Testar(ctx context.Context, cfg Config) (string, error) {
+// Testar: confere chave e modelo com um pedido mínimo. Nos provedores compatíveis com OpenAI, também lista os
+// modelos disponíveis (sugestões do campo Modelo); sem modelo escolhido, devolve a lista e ErrSemModelo.
+func Testar(ctx context.Context, cfg Config) (string, []string, error) {
+	var modelos []string
+	if Provedor(cfg.Provedor).Protocolo == regras.ProtocoloOpenAI {
+		l, err := listarOpenAI(ctx, cfg)
+		if err != nil && cfg.Modelo == "" {
+			return "", nil, err
+		}
+		modelos = l
+	}
+	if cfg.Modelo == "" && Provedor(cfg.Provedor).Protocolo == regras.ProtocoloOpenAI {
+		return "", modelos, ErrSemModelo
+	}
 	_, modelo, err := pedir(ctx, cfg, "Responda só com a palavra ok.", "Teste de conexão da Sonda.", nil, 64)
-	return modelo, err
+	return modelo, modelos, err
 }
 
 // esquemaTriagem: a resposta da triagem em JSON (structured outputs).
@@ -184,7 +273,7 @@ func Triagem(ctx context.Context, cfg Config, falhas []Falha, hosts []string) (m
 	var r struct {
 		Falhas []struct{ ID, Veredito, Motivo string }
 	}
-	if err := json.Unmarshal([]byte(txt), &r); err != nil {
+	if err := json.Unmarshal([]byte(soJSON(txt)), &r); err != nil {
 		return nil, "", errors.New("a IA respondeu fora do formato combinado")
 	}
 	saida := map[string]Opiniao{}

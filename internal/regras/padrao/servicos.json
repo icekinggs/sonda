@@ -37,7 +37,18 @@
   "cwe": "https://cwe.mitre.org/data/definitions/{numero}.html"
  },
  "ia": {
-  "comentario": "Inteligência artificial (Claude, da Anthropic). Só é usada se o administrador ligar e colocar a chave da API na tela Inteligência artificial. Endereços e segredos saem mascarados antes de qualquer envio.",
+  "comentario": "Inteligência artificial. Só é usada se o administrador ligar na tela Inteligência artificial. Endereços e segredos saem mascarados antes de qualquer envio. Provedores: protocolo anthropic (biblioteca oficial) ou openai (padrão /chat/completions, que OpenAI, Google Gemini, DeepSeek, Mistral, Groq, OpenRouter, Ollama e outros aceitam). modelo é só o exemplo mostrado no campo; a lista real vem do botão Salvar e testar.",
+  "provedores": [
+   { "id": "anthropic", "nome": "Anthropic (Claude)", "protocolo": "anthropic", "url": "", "chave": "console.anthropic.com → API Keys", "modelo": "claude-opus-5-5" },
+   { "id": "openai", "nome": "OpenAI (ChatGPT)", "protocolo": "openai", "url": "https://api.openai.com/v1", "chave": "platform.openai.com → API keys", "modelo": "gpt-5" },
+   { "id": "gemini", "nome": "Google Gemini", "protocolo": "openai", "url": "https://generativelanguage.googleapis.com/v1beta/openai", "chave": "aistudio.google.com → Get API key", "modelo": "gemini-2.5-pro" },
+   { "id": "deepseek", "nome": "DeepSeek", "protocolo": "openai", "url": "https://api.deepseek.com/v1", "chave": "platform.deepseek.com → API keys", "modelo": "deepseek-chat" },
+   { "id": "mistral", "nome": "Mistral", "protocolo": "openai", "url": "https://api.mistral.ai/v1", "chave": "console.mistral.ai → API keys", "modelo": "mistral-large-latest" },
+   { "id": "groq", "nome": "Groq", "protocolo": "openai", "url": "https://api.groq.com/openai/v1", "chave": "console.groq.com → API keys", "modelo": "llama-3.3-70b-versatile" },
+   { "id": "openrouter", "nome": "OpenRouter (vários modelos com uma chave)", "protocolo": "openai", "url": "https://openrouter.ai/api/v1", "chave": "openrouter.ai → Keys", "modelo": "openai/gpt-5" },
+   { "id": "ollama", "nome": "Ollama (IA no próprio servidor, nada sai da rede)", "protocolo": "openai", "url": "http://localhost:11434/v1", "semChave": true, "chave": "Sem chave. Instale o Ollama no servidor e baixe um modelo (ollama pull llama3.1)", "modelo": "llama3.1" },
+   { "id": "outro", "nome": "Outro compatível com OpenAI (LM Studio, vLLM, Azure, empresa...)", "protocolo": "openai", "url": "", "livre": true, "chave": "A chave do serviço, se ele pedir", "modelo": "nome-do-modelo" }
+  ],
   "modelos": [
    {
     "id": "claude-opus-5-5",

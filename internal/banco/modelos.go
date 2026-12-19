@@ -141,7 +141,11 @@ type OpiniaoIA struct {
 	Motivo   string `json:"motivo"`
 	Modelo   string `json:"modelo"`
 	Em       string `json:"em"`
-	Resto    Resto  `json:"-"`
+	// Descartada: a IA julgou alarme falso com o filtro ligado; a falha sai das contas até alguém manter.
+	Descartada bool   `json:"descartada,omitempty"`
+	MantidaPor string `json:"mantidaPor,omitempty"`
+	MantidaEm  string `json:"mantidaEm,omitempty"`
+	Resto      Resto  `json:"-"`
 }
 
 // TextoIA: um texto escrito pela IA (explicação de uma falha ou resumo da varredura).
@@ -164,12 +168,16 @@ type AnaliseIA struct {
 
 // ConfigIA: a inteligência artificial (preferencias.ia). Chave cifrada no cofre.
 type ConfigIA struct {
-	Chave   string `json:"chave"`
-	Modelo  string `json:"modelo"`
-	Triagem bool   `json:"triagem,omitempty"` // segunda opinião automática no fim da varredura
-	Por     string `json:"por,omitempty"`
-	Em      string `json:"em,omitempty"`
-	Resto   Resto  `json:"-"`
+	Provedor string   `json:"provedor,omitempty"` // id em servicos.json ia.provedores ("" = anthropic)
+	Endereco string   `json:"endereco,omitempty"` // URL da API (provedor "outro" ou endereço trocado)
+	Chave    string   `json:"chave"`
+	Modelo   string   `json:"modelo"`
+	Modelos  []string `json:"modelos,omitempty"` // os que o provedor listou no último teste (sugestões do campo)
+	Triagem  bool     `json:"triagem,omitempty"` // revisão pela IA no fim de cada varredura
+	Filtrar  bool     `json:"filtrar,omitempty"` // tirar das contas o que a revisão julgar alarme falso
+	Por      string   `json:"por,omitempty"`
+	Em       string   `json:"em,omitempty"`
+	Resto    Resto    `json:"-"`
 }
 
 // Precisao: o que a varredura fez para não errar (testes de ataque enviados, barrados e alarmes descartados).

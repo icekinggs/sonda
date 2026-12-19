@@ -14,6 +14,10 @@ import (
 // já gravada. Avisos e chamados se penduram aqui.
 var aoTerminarVarredura []func(s *Servidor, v *banco.Varredura)
 
+// antesDeConcluir: etapas finais de uma varredura que deu certo, rodadas em ordem antes de ela ficar
+// "concluída" (a revisão pela IA). ctx cai se alguém cancelar; aí a varredura conclui sem a etapa.
+var antesDeConcluir []func(ctx context.Context, s *Servidor, v *banco.Varredura)
+
 func terminouVarredura(s *Servidor, v *banco.Varredura) {
 	for _, f := range aoTerminarVarredura {
 		go f(s, v)

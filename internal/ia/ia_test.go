@@ -107,7 +107,7 @@ func TestEscreverEErros(t *testing.T) {
 		t.Errorf("recusa: %v", err)
 	}
 	f.parada, f.status = "end_turn", 401
-	if _, err := Testar(context.Background(), Config{Chave: "errada", Modelo: "claude-opus-5-5"}); err != ErrChave {
+	if _, _, err := Testar(context.Background(), Config{Chave: "errada", Modelo: "claude-opus-5-5"}); err != ErrChave {
 		t.Errorf("chave errada: %v", err)
 	}
 }

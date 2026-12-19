@@ -75,11 +75,25 @@ func desconsiderada(sid, fid string) bool {
 	return t != nil && (t.Estado == "risco_aceito" || t.Estado == "falso_positivo")
 }
 
-// abertos: achados da varredura sem os desconsiderados (risco aceito, falso positivo).
+// descartadaIA: a revisão pela IA julgou alarme falso (com o filtro ligado) e ninguém mandou manter.
+func descartadaIA(v *banco.Varredura, fid string) bool {
+	if v == nil || v.IA == nil {
+		return false
+	}
+	o := v.IA.Triagem[fid]
+	return o != nil && o.Descartada && o.MantidaPor == ""
+}
+
+// foraDasContas: desconsiderada pela equipe ou descartada pela IA.
+func foraDasContas(v *banco.Varredura, fid string) bool {
+	return desconsiderada(v.SistemaID, fid) || descartadaIA(v, fid)
+}
+
+// abertos: achados da varredura sem os desconsiderados (risco aceito, falso positivo, descartados pela IA).
 func abertos(v *banco.Varredura) []banco.Achado {
 	var l []banco.Achado
 	for _, a := range v.Achados {
-		if !desconsiderada(v.SistemaID, a.ID) {
+		if !foraDasContas(v, a.ID) {
 			l = append(l, a)
 		}
 	}

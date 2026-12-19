@@ -9,63 +9,101 @@ import (
 
 // ---------- Inteligência artificial (Sonda 2.2) ----------
 
-// IALigada: o administrador configurou a IA (há chave salva).
-func IALigada() bool {
-	return D != nil && D.Preferencias.IA != nil && D.Preferencias.IA.Chave != ""
-}
+// IALigada: o administrador ligou a IA.
+func IALigada() bool { return D != nil && D.Preferencias.IA != nil }
 
 // TelaIA: a configuração da inteligência artificial. cfg nil = desligada.
 func TelaIA(c Ctx, cfg *banco.ConfigIA) string {
 	sv := regras.ServicosExternos().IA
+	ligada := cfg != nil
 	if cfg == nil {
 		cfg = &banco.ConfigIA{}
 	}
-	modelo := dOuForm(&c, "modelo", cfg.Modelo)
-	if modelo == "" {
-		modelo = sv.Padrao
+	provID := dOuForm(&c, "provedor", cfg.Provedor)
+	if provID == "" {
+		provID = regras.ProtocoloAnthropic
 	}
+	prov, _ := sv.ProvedorIADe(provID)
 	var ops strings.Builder
-	for _, m := range sv.Modelos {
-		ops.WriteString(`<option value="` + Esc(m.ID) + `"` + dSelected(modelo == m.ID) + `>` + Esc(m.Nome) + `</option>`)
+	for _, p := range sv.Provedores {
+		ops.WriteString(`<option value="` + Esc(p.ID) + `"` + dSelected(p.ID == provID) + `>` + Esc(p.Nome) + `</option>`)
+	}
+	modelo := dOuForm(&c, "modelo", cfg.Modelo)
+	endereco := dOuForm(&c, "endereco", cfg.Endereco)
+	// Sugestões do campo Modelo: os da Anthropic e os que o provedor listou no último teste.
+	var sug strings.Builder
+	if prov.Protocolo == regras.ProtocoloAnthropic {
+		for _, m := range sv.Modelos {
+			sug.WriteString(`<option value="` + Esc(m.ID) + `">` + Esc(m.Nome) + `</option>`)
+		}
+	}
+	for _, m := range cfg.Modelos {
+		sug.WriteString(`<option value="` + Esc(m) + `"></option>`)
 	}
 	ph := ""
 	if cfg.Chave != "" {
 		ph = ` placeholder="••••••••  (salva)"`
 	}
-	situacao := alerta("info", `<strong>Desligada.</strong> Nada é enviado para fora da Sonda enquanto não houver chave salva.`)
-	if cfg.Chave != "" {
-		auto := "segunda opinião automática desligada"
-		if cfg.Triagem {
-			auto = "segunda opinião automática ligada"
+	situacao := alerta("info", `<strong>Desligada.</strong> Nada é enviado para fora da Sonda enquanto a IA não for ligada aqui.`)
+	if ligada {
+		auto := "revisão automática desligada"
+		switch {
+		case cfg.Triagem && cfg.Filtrar:
+			auto = "revisa cada varredura e tira do relatório os alarmes falsos"
+		case cfg.Triagem:
+			auto = "revisa cada varredura (só opina, não tira nada do relatório)"
 		}
-		situacao = alerta("sucesso", `<strong>Ligada</strong> com `+Esc(nomeModeloIA(cfg.Modelo))+`; `+auto+`.`)
+		qual := Esc(prov.Nome)
+		if m := nomeModeloIA(cfg.Modelo); m != "" && (cfg.Modelo != "" || prov.Protocolo == regras.ProtocoloAnthropic) {
+			qual += ", " + Esc(m)
+		}
+		if cfg.Modelo == "" && prov.Protocolo != regras.ProtocoloAnthropic {
+			situacao = alerta("aviso", `<strong>Falta o modelo.</strong> `+qual+` está salvo, mas sem modelo escolhido. Use <strong>Salvar e testar</strong> para ver a lista.`)
+		} else {
+			situacao = alerta("sucesso", `<strong>Ligada</strong> com `+qual+`; `+auto+`.`)
+		}
 	}
 	desligar := ""
-	if cfg.Chave != "" {
+	if ligada {
 		desligar = `<button class="botao botao--fantasma" type="submit" name="desligar" value="1">` + ic("x") + `Desligar e apagar a chave</button>`
 	}
-	corpo := cabecalho("Inteligência artificial", opCabecalho{Sub: "Segunda opinião sobre as falhas duvidosas, explicação de cada falha para quem vai corrigir e resumo para a diretoria, com o Claude, da Anthropic."}) + avisos(&c) + situacao + `
+	dicaEnd := "Em branco: o endereço padrão do provedor escolhido. Preencha para usar um servidor da empresa ou outro endereço (https://; http só na própria máquina ou na rede interna)."
+	exModelo := prov.Modelo
+	if exModelo == "" {
+		exModelo = "nome-do-modelo"
+	}
+	dicaChave := "Onde criar: " + prov.Chave + ". Use uma chave só para a Sonda, com limite de gasto. Em branco mantém a chave salva."
+	if prov.SemChave {
+		dicaChave = prov.Chave + "."
+	}
+	corpo := cabecalho("Inteligência artificial", opCabecalho{Sub: "Revisão das falhas duvidosas durante a varredura, explicação de cada falha para quem vai corrigir e resumo para a diretoria. Funciona com Claude, ChatGPT, Gemini, DeepSeek, Mistral, Groq, OpenRouter, Ollama e qualquer serviço compatível com OpenAI."}) + avisos(&c) + situacao + `
 <div class="grade-lateral grade-lateral--larga">
 <form class="formulario" method="post" action="/ia">` + campoCsrf(&c) + `
   <button class="visualmente-oculto" type="submit" tabindex="-1" aria-hidden="true">Salvar</button>
-  <fieldset class="formulario-grupo"><legend class="formulario-grupo-titulo">Acesso</legend>
-    ` + campo("ia-chave", "Chave da API da Anthropic", `<input class="entrada entrada--mono" id="ia-chave" name="chave" type="password" maxlength="300" autocomplete="new-password" spellcheck="false"`+ph+`>`, opCampo{Dica: "Crie em console.anthropic.com → API Keys. Use uma chave só para a Sonda, num espaço de trabalho com limite de gasto. Em branco mantém a chave salva."}) + `
-    <div class="campo"><label class="campo-rotulo" for="ia-modelo">Modelo</label><span class="selecao"><select class="entrada" id="ia-modelo" name="modelo">` + ops.String() + `</select>` + ic("baixo") + `</span></div>
+  <fieldset class="formulario-grupo"><legend class="formulario-grupo-titulo">Provedor</legend>
+    <div class="campo"><label class="campo-rotulo" for="ia-provedor">Serviço de IA</label><span class="selecao"><select class="entrada" id="ia-provedor" name="provedor">` + ops.String() + `</select>` + ic("baixo") + `</span><span class="campo-dica">Ao trocar de serviço, salve uma vez: a dica da chave e as sugestões de modelo se ajustam.</span></div>
+    ` + campo("ia-endereco", "Endereço da API", `<input class="entrada entrada--mono" id="ia-endereco" name="endereco" type="url" maxlength="300" spellcheck="false" value="`+Esc(endereco)+`" placeholder="`+Esc(prov.URL)+`">`, opCampo{Dica: dicaEnd}) + `
+    ` + campo("ia-chave", "Chave da API", `<input class="entrada entrada--mono" id="ia-chave" name="chave" type="password" maxlength="300" autocomplete="new-password" spellcheck="false"`+ph+`>`, opCampo{Dica: dicaChave}) + `
+    ` + campo("ia-modelo", "Modelo", `<input class="entrada entrada--mono" id="ia-modelo" name="modelo" maxlength="120" spellcheck="false" autocomplete="off" list="ia-modelos" value="`+Esc(modelo)+`" placeholder="ex.: `+Esc(exModelo)+`"><datalist id="ia-modelos">`+sug.String()+`</datalist>`, opCampo{Dica: "O nome exato que o provedor usa. Salvar e testar mostra os modelos disponíveis para a sua chave."}) + `
   </fieldset>
   <fieldset class="formulario-grupo"><legend class="formulario-grupo-titulo">Automático</legend>
-    <label class="caixa-selecao"><input type="checkbox" name="triagem" value="1"` + dChecked(dMarcadoForm(&c, "triagem", cfg.Triagem)) + `><span class="caixa-selecao-texto">Segunda opinião no fim de cada varredura</span><span class="campo-dica">Só para as falhas Provável e Indício (as Confirmadas já têm prova). A IA diz se a evidência sustenta a falha ou parece alarme falso. Nada é marcado sozinho: quem decide é a equipe.</span></label>
+    <label class="caixa-selecao"><input type="checkbox" name="triagem" value="1"` + dChecked(dMarcadoForm(&c, "triagem", cfg.Triagem || !ligada)) + `><span class="caixa-selecao-texto">Revisar com IA em cada varredura</span><span class="campo-dica">Última etapa da varredura, antes do relatório sair. A IA confere as falhas Provável e Indício (as Confirmadas já têm prova) e diz se a evidência sustenta a falha.</span></label>
+    <label class="caixa-selecao"><input type="checkbox" name="filtrar" value="1"` + dChecked(dMarcadoForm(&c, "filtrar", cfg.Filtrar || !ligada)) + `><span class="caixa-selecao-texto">Tirar do relatório o que a IA julgar alarme falso</span><span class="campo-dica">A falha vai para Desconsideradas, com o motivo, e sai da contagem, do risco geral, dos avisos e dos chamados. Qualquer pessoa da equipe desfaz com Manter no relatório. Falha Confirmada nunca é tirada.</span></label>
   </fieldset>
   <div class="formulario-acoes"><button class="botao botao--primario" type="submit">Salvar</button><button class="botao botao--secundario" type="submit" name="testar" value="1">` + ic("check") + `Salvar e testar</button>` + desligar + `</div>
 </form>
 <aside class="prosa pequeno">
   <h2 class="lado-titulo">Como funciona</h2>
   <p>No relatório aparecem os botões <strong>Explicar com IA</strong> em cada falha e <strong>Resumo para a diretoria</strong>. O texto fica guardado na varredura: pedir de novo não gasta de novo.</p>
-  <p>A IA é uma segunda opinião. O nível de certeza da Sonda (Confirmada, Provável, Indício) continua valendo, e só a equipe marca falso positivo.</p>
+  <p>Com a revisão ligada, a varredura tem uma última etapa, <strong>Revisão pela IA</strong>: o relatório só sai depois dela. Se a IA falhar ou demorar, a varredura termina normalmente e o relatório avisa.</p>
+  <p>A IA nunca mexe nas falhas Confirmadas, e o que ela tira fica visível em Desconsideradas para a equipe conferir.</p>
+  <h2 class="lado-titulo mt-4">Qual escolher</h2>
+  <p>Para análise de segurança, prefira os modelos maiores de cada provedor. Com o <strong>Ollama</strong> a IA roda no próprio servidor e nada sai da rede, mas a qualidade depende do modelo e da máquina.</p>
   <h2 class="lado-titulo mt-4">Privacidade</h2>
   <p>Antes de enviar, a Sonda troca o endereço do sistema por <code>[sistema]</code> e esconde e-mails, IPs, tokens, senhas e cookies. Vão só o tipo da falha, o caminho da página e o trecho da evidência.</p>
   <p>A chave fica cifrada no servidor e nunca volta para a tela. Cada uso fica na auditoria.</p>
   <h2 class="lado-titulo mt-4">Custo</h2>
-  <p>A Anthropic cobra por uso, na conta da chave. Uma explicação ou um resumo custa centavos; a segunda opinião automática é um pedido por varredura.</p>
+  <p>O provedor cobra por uso, na conta da chave. Uma explicação ou um resumo custa centavos; a revisão automática é um pedido por varredura.</p>
 </aside>
 </div>`
 	return Layout("Inteligência artificial", corpo, &c, "ia", "")
@@ -150,7 +188,7 @@ func AnteriorDe(v *banco.Varredura) *banco.Varredura { return anteriorDe(v) }
 
 var vereditosIA = map[string][3]string{ // rótulo do selo, classe, frase
 	"real":           {"IA: parece real", "selo--erro", "A IA acha que a evidência sustenta a falha."},
-	"falso_positivo": {"IA: parece alarme falso", "selo--sucesso", "A IA acha que pode ser alarme falso. Confira antes de marcar como falso positivo."},
+	"falso_positivo": {"IA: parece alarme falso", "selo--sucesso", "A IA acha que é alarme falso."},
 	"incerto":        {"IA: incerta", "selo--contorno", "A IA não conseguiu concluir só com a evidência."},
 }
 
@@ -171,6 +209,9 @@ func bSeloIA(g *Grupo, x *bGestao) string {
 	if !ok {
 		return ""
 	}
+	if descartadaIA(x.V, g.ID) {
+		return `<span class="selo selo--sucesso">` + ic("ia") + `Descartada pela IA</span>`
+	}
 	return `<span class="selo ` + r[1] + `">` + ic("ia") + r[0] + `</span>`
 }
 
@@ -184,7 +225,13 @@ func bSecaoIA(g *Grupo, x *bGestao) string {
 	if a != nil && a.Triagem[g.ID] != nil {
 		o := a.Triagem[g.ID]
 		r := vereditosIA[o.Veredito]
-		s += `<p class="ia-opiniao"><strong>Segunda opinião:</strong> ` + Esc(r[2]) + ` ` + Esc(o.Motivo) + ` <span class="texto-3 minimo">(` + Esc(nomeModeloIA(o.Modelo)) + `, ` + dataCompleta(o.Em) + `)</span></p>`
+		s += `<p class="ia-opiniao"><strong>Revisão pela IA:</strong> ` + Esc(r[2]) + ` ` + Esc(o.Motivo) + ` <span class="texto-3 minimo">(` + Esc(nomeModeloIA(o.Modelo)) + `, ` + dataCompleta(o.Em) + `)</span></p>`
+		switch {
+		case descartadaIA(x.V, g.ID):
+			s += `<form class="nao-imprimir acoes" method="post" action="/varreduras/` + x.V.ID + `/ia-manter">` + campoCsrf(x.C) + `<input type="hidden" name="falha" value="` + Esc(g.ID) + `"><span class="campo-dica">Fora da contagem e do risco geral porque a IA julgou alarme falso.</span><button class="botao botao--secundario botao--pequeno" type="submit">` + ic("check") + `Manter no relatório</button></form>`
+		case o.Descartada && o.MantidaPor != "":
+			s += `<p class="texto-3 minimo">A IA tinha descartado; ` + Esc(o.MantidaPor) + ` manteve no relatório em ` + dataCompleta(o.MantidaEm) + `.</p>`
+		}
 	}
 	if a != nil && a.Explicacoes[g.ID] != nil {
 		e := a.Explicacoes[g.ID]
@@ -221,7 +268,7 @@ func bBlocoIA(c *Ctx, v *banco.Varredura, grupos []Grupo) string {
 		}
 	}
 	if duvidosas > 0 {
-		botoes += `<form method="post" action="/varreduras/` + v.ID + `/ia-triagem">` + campoCsrf(c) + `<button class="botao botao--secundario botao--pequeno" type="submit">` + ic("ia") + `Segunda opinião sobre ` + plural(duvidosas, "falha duvidosa", "falhas duvidosas") + `</button></form>`
+		botoes += `<form method="post" action="/varreduras/` + v.ID + `/ia-triagem">` + campoCsrf(c) + `<button class="botao botao--secundario botao--pequeno" type="submit">` + ic("ia") + `Revisar com IA ` + plural(duvidosas, "falha duvidosa", "falhas duvidosas") + `</button></form>`
 	}
 	erro := ""
 	if a != nil && a.Erro != "" {

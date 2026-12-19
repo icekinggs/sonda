@@ -341,6 +341,18 @@ func r1Rodar(s *Servidor, v *banco.Varredura, ctl *r1Controle, op OpcoesVarredur
 			r, err = motorVarredura(ctl.ctx, op)
 		}()
 	}
+	if err == nil && len(antesDeConcluir) > 0 {
+		d.Mu.Lock()
+		r1Mesclar(v, r)
+		r = nil
+		d.Mu.Unlock()
+		for _, f := range antesDeConcluir {
+			func() {
+				defer func() { recover() }() // uma etapa extra nunca derruba a varredura
+				f(ctl.ctx, s, v)
+			}()
+		}
+	}
 	e := r1Est(s)
 	e.mu.Lock()
 	delete(e.rodando, v.ID)

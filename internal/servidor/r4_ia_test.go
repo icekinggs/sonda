@@ -1,6 +1,7 @@
 package servidor
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"strings"
@@ -23,6 +24,15 @@ func TestR4IA(t *testing.T) {
 			w.Write([]byte(`{"type":"error","error":{"type":"authentication_error","message":"invalid"}}`))
 			return true
 		}
+		switch r.URL.Path {
+		case "/v1/models":
+			w.Write([]byte(`{"data":[{"id":"modelo-b"},{"id":"modelo-a"}]}`))
+			return true
+		case "/v1/chat/completions":
+			b, _ := json.Marshal(map[string]any{"model": "modelo-a", "choices": []map[string]any{{"finish_reason": "stop", "message": map[string]any{"role": "assistant", "content": resposta.Load().(string)}}}})
+			w.Write(b)
+			return true
+		}
 		parada := "end_turn"
 		if recusar.Load() {
 			parada = "refusal"
@@ -37,18 +47,21 @@ func TestR4IA(t *testing.T) {
 	// Tela e menu
 	r3Tem(t, a.pedir("/ia", nil).html, "Desligada.", "tela desligada")
 	r3Tem(t, a.pedir("/", nil).html, `href="/ia"`, "menu")
-	r3Tem(t, a.pedir("/ia", map[string]string{"modelo": "gpt-qualquer", "chave": "sk-ant-boa"}).html, "Escolha um dos modelos", "modelo fora da lista")
-	r3Tem(t, a.pedir("/ia", map[string]string{"modelo": "claude-opus-5-5"}).html, "Informe a chave", "sem chave")
-	r := a.pedir("/ia", map[string]string{"modelo": "claude-opus-5-5", "chave": "sk-ant-errada", "testar": "1"})
+	r3Tem(t, a.pedir("/ia", map[string]string{"provedor": "inventado", "chave": "sk-ant-boa"}).html, "Escolha um dos provedores", "provedor fora da lista")
+	r3Tem(t, a.pedir("/ia", map[string]string{"provedor": "anthropic", "modelo": "claude opus; rm"}).html, "Nome de modelo inválido", "modelo mal formado")
+	r3Tem(t, a.pedir("/ia", map[string]string{"provedor": "anthropic", "modelo": "claude-opus-5-5"}).html, "Informe a chave", "sem chave")
+	r3Tem(t, a.pedir("/ia", map[string]string{"provedor": "outro", "chave": "x"}).html, "Informe o endereço da API", "outro sem endereço")
+	r3Tem(t, a.pedir("/ia", map[string]string{"provedor": "outro", "endereco": "http://ia.exemplo.com/v1", "chave": "x"}).html, "sem HTTPS só vale", "http na internet")
+	r := a.pedir("/ia", map[string]string{"provedor": "anthropic", "modelo": "claude-opus-5-5", "chave": "sk-ant-errada", "testar": "1"})
 	if r.status != 502 || !strings.Contains(r.html, "chave da API foi recusada") {
 		t.Fatalf("chave errada: %d", r.status)
 	}
-	r3Tem(t, a.pedir("/ia", map[string]string{"modelo": "claude-opus-5-5", "chave": "sk-ant-boa", "triagem": "1", "testar": "1"}).html, "A Anthropic respondeu", "teste ok")
+	r3Tem(t, a.pedir("/ia", map[string]string{"provedor": "anthropic", "modelo": "claude-opus-5-5", "chave": "sk-ant-boa", "triagem": "1", "testar": "1"}).html, "A IA respondeu", "teste ok")
 	if strings.Contains(a.arquivo("preferencias.json"), "sk-ant-boa") {
 		t.Fatal("chave gravada aberta")
 	}
-	r3Tem(t, a.pedir("/ia", nil).html, "segunda opinião automática ligada", "situação")
-	r3Tem(t, a.auditoria(), "ia_configurada|Ligada com claude-opus-5-5; segunda opinião automática; chave nova", "auditoria")
+	r3Tem(t, a.pedir("/ia", nil).html, "revisa cada varredura (só opina", "situação")
+	r3Tem(t, a.auditoria(), "ia_configurada|Ligada: Anthropic (Claude), claude-opus-5-5; revisa cada varredura; chave nova", "auditoria")
 
 	// Varredura com uma falha confirmada e uma duvidosa
 	sis := &banco.Sistema{ID: banco.NovoID(), Nome: "Loja", URL: "https://loja.empresa.com.br"}
@@ -60,7 +73,7 @@ func TestR4IA(t *testing.T) {
 		}}
 	a.s.D.Varreduras[v.ID] = v
 	resposta.Store(`{"falhas":[{"id":"sqli_cego_bool","veredito":"falso_positivo","motivo":"A página muda sozinha."}]}`)
-	r4TriagemDoFim(a.s, v)
+	r4RevisaoNaVarredura(context.Background(), a.s, v)
 	if v.IA == nil || v.IA.Triagem["sqli_cego_bool"] == nil || v.IA.Triagem["sqli_cego_bool"].Veredito != "falso_positivo" || v.IA.Triagem["arquivo_sensivel"] != nil {
 		t.Fatalf("triagem automática: %+v", v.IA)
 	}
@@ -74,6 +87,10 @@ func TestR4IA(t *testing.T) {
 	r3Tem(t, rel, "A página muda sozinha.", "motivo")
 	r3Tem(t, rel, "/ia-explicar", "botão explicar")
 	r3Tem(t, rel, "Resumo para a diretoria", "botão resumo")
+
+	if v.IA.Triagem["sqli_cego_bool"].Descartada || !strings.Contains(rel, "Possível SQL Injection") && !strings.Contains(rel, "sqli") {
+		t.Fatal("sem o filtro, a IA só opina")
+	}
 
 	// Explicar uma falha
 	resposta.Store("A chave do .env vazou.\n- Bloqueie o arquivo no servidor.\n```\nlocation ~ /\\. { deny all; }\n```")
@@ -100,13 +117,82 @@ func TestR4IA(t *testing.T) {
 	r3Tem(t, a.auditoria(), "ia_falhou|Loja: explicar", "falha auditada")
 	r3Tem(t, a.auditoria(), "ia_usada|Loja: resumo para a diretoria", "uso auditado")
 
+	// Revisão dentro da varredura, com o filtro: o alarme falso sai das contas antes de a varredura concluir.
+	resposta.Store(`{"falhas":[{"id":"sqli_cego_bool","veredito":"falso_positivo","motivo":"A página muda sozinha."},{"id":"arquivo_sensivel","veredito":"falso_positivo","motivo":"x"}]}`)
+	recusar.Store(false)
+	r3Tem(t, a.pedir("/ia", map[string]string{"provedor": "anthropic", "modelo": "claude-opus-5-5", "triagem": "1", "filtrar": "1"}).html, "tira do relatório os alarmes falsos", "filtro ligado")
+	antes := motorVarredura
+	defer func() { motorVarredura = antes }()
+	var faseNaRevisao string
+	motorVarredura = func(ctx context.Context, op OpcoesVarredura) (map[string]any, error) {
+		return map[string]any{"paginas": 2, "achados": []banco.Achado{
+			{ID: "sqli_cego_bool", URL: "GET " + op.Alvo + "?id=1", Evidencia: "tamanho mudou", Certeza: "indicio"},
+			{ID: "arquivo_sensivel", URL: op.Alvo + ".env", Evidencia: "APP_KEY=x", Certeza: "confirmada"},
+		}}, nil
+	}
+	antesDeConcluir = append(antesDeConcluir, func(_ context.Context, s *Servidor, v *banco.Varredura) { faseNaRevisao = v.Situacao })
+	defer func() { antesDeConcluir = antesDeConcluir[:len(antesDeConcluir)-1] }()
+	sis2 := &banco.Sistema{ID: banco.NovoID(), Nome: "Portal", URL: "http://127.0.0.1:9/portal"}
+	a.s.D.Sistemas = append(a.s.D.Sistemas, sis2)
+	r = a.pedir("/varreduras", map[string]string{"sistema": sis2.ID})
+	if r.status != 303 {
+		t.Fatalf("iniciar: %d %s", r.status, r.html)
+	}
+	id := strings.TrimPrefix(r.local, "/varreduras/")
+	var v2 *banco.Varredura
+	if !r3Esperar(func() bool {
+		a.s.D.Mu.RLock()
+		defer a.s.D.Mu.RUnlock()
+		v2 = a.s.D.Varreduras[id]
+		return v2 != nil && v2.Situacao == "concluída"
+	}) {
+		t.Fatal("a varredura não concluiu")
+	}
+	if faseNaRevisao != "rodando" {
+		t.Fatalf("a revisão rodou com a varredura %q (devia ser antes de concluir)", faseNaRevisao)
+	}
+	o := v2.IA.Triagem["sqli_cego_bool"]
+	if o == nil || !o.Descartada || v2.IA.Triagem["arquivo_sensivel"] != nil {
+		t.Fatalf("filtro: %+v", v2.IA.Triagem)
+	}
+	rel = a.pedir("/varreduras/"+id, nil).html
+	r3Tem(t, rel, "Descartada pela IA", "selo de descartada")
+	r3Tem(t, rel, "descartadas pela IA como alarme falso", "seção desconsideradas")
+	r3Tem(t, rel, "/ia-manter", "botão manter")
+	r3Tem(t, a.pedir("/varreduras/"+id+"/imprimir", nil).html, "descartada pela IA como alarme falso (A página muda sozinha.)", "impressão")
+	r3Tem(t, a.auditoria(), "ia_usada|Portal: revisão de 1 falha, 1 descartada como alarme falso", "auditoria do filtro")
+	if r = a.pedir("/varreduras/"+id+"/ia-manter", map[string]string{"falha": "sqli_cego_bool"}); r.status != 303 || o.MantidaPor != "admin" {
+		t.Fatalf("manter: %d %+v", r.status, o)
+	}
+	if strings.Contains(a.pedir("/varreduras/"+id, nil).html, "/ia-manter") {
+		t.Fatal("continuou descartada depois de manter")
+	}
+	r3Tem(t, a.auditoria(), "ia_mantida|Portal: ", "auditoria de manter")
+
+	// Outro provedor (compatível com OpenAI): a chave salva da Anthropic não serve; o teste lista os modelos.
+	r3Tem(t, a.pedir("/ia", map[string]string{"provedor": "outro", "endereco": api.URL + "/v1"}).html, "informe a chave de novo", "trocou de provedor")
+	r = a.pedir("/ia", map[string]string{"provedor": "outro", "endereco": api.URL + "/v1", "chave": "sk-ant-boa", "testar": "1"})
+	r3Tem(t, r.html, "mostrou 2 modelos", "lista de modelos")
+	r3Tem(t, r.html, `<option value="modelo-a">`, "sugestões no campo")
+	r3Tem(t, r.html, "Falta o modelo", "aviso sem modelo")
+	resposta.Store("ok")
+	recusar.Store(false)
+	r3Tem(t, a.pedir("/ia", map[string]string{"provedor": "outro", "endereco": api.URL + "/v1", "modelo": "modelo-a", "testar": "1"}).html, "A IA respondeu (modelo-a)", "teste no compatível")
+	resposta.Store("Resumo vindo de outro provedor.")
+	v.IA.Resumo = nil
+	if r = a.pedir("/varreduras/"+v.ID+"/ia-resumo", map[string]string{}); r.status != 303 {
+		t.Fatalf("resumo compatível: %d %s", r.status, r.html)
+	}
+	r3Tem(t, a.pedir("/varreduras/"+v.ID, nil).html, "Resumo vindo de outro provedor.", "resumo do compatível")
+	r3Tem(t, a.auditoria(), "ia_usada|Loja: resumo para a diretoria (modelo-a)", "uso auditado no compatível")
+
 	// Desligar apaga a chave; os botões somem, o que já foi escrito fica.
 	r3Tem(t, a.pedir("/ia", map[string]string{"desligar": "1"}).html, "A chave foi apagada", "desligar")
 	if strings.Contains(a.arquivo("preferencias.json"), `"ia"`) {
 		t.Fatal("configuração da IA ficou gravada")
 	}
 	rel = a.pedir("/varreduras/"+v.ID, nil).html
-	if strings.Contains(rel, "/ia-explicar") || !strings.Contains(rel, "Situação boa.") {
+	if strings.Contains(rel, "/ia-explicar") || !strings.Contains(rel, "Resumo vindo de outro provedor.") {
 		t.Fatal("desligada: sem botões, com o texto antigo")
 	}
 }

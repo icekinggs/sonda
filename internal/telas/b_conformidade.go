@@ -166,7 +166,7 @@ func TelaConformidade(c *Ctx, v *banco.Varredura, quem string, op OpConformidade
 	}
 	var fora []Grupo
 	for _, g := range Agrupar(v.Achados) {
-		if desconsiderada(v.SistemaID, g.ID) {
+		if foraDasContas(v, g.ID) {
 			fora = append(fora, g)
 		}
 	}

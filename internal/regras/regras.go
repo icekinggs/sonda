@@ -482,20 +482,53 @@ type ModeloIA struct {
 	Reserva bool   `json:"reserva"`
 }
 
+// ProvedorIA: um serviço de IA que o administrador pode escolher. Protocolo "anthropic" (biblioteca oficial)
+// ou "openai" (padrão /chat/completions). URL vazia: anthropic usa enderecos.anthropic; livre exige a URL na tela.
+type ProvedorIA struct {
+	ID        string `json:"id"`
+	Nome      string `json:"nome"`
+	Protocolo string `json:"protocolo"`
+	URL       string `json:"url"`
+	SemChave  bool   `json:"semChave,omitempty"`
+	Livre     bool   `json:"livre,omitempty"`
+	Chave     string `json:"chave"`  // onde criar a chave (dica da tela)
+	Modelo    string `json:"modelo"` // exemplo mostrado no campo
+}
+
+// Protocolos de IA.
+const (
+	ProtocoloAnthropic = "anthropic"
+	ProtocoloOpenAI    = "openai"
+)
+
 // ServicoIA: o bloco "ia" do servicos.json.
 type ServicoIA struct {
-	Modelos        []ModeloIA `json:"modelos"`
-	Padrao         string     `json:"padrao"`
-	MaxTriagem     int        `json:"maxTriagem"`
-	MaxLocais      int        `json:"maxLocais"`
-	MaxEvidencia   int        `json:"maxEvidencia"`
-	TokensResposta int64      `json:"tokensResposta"`
-	Esforco        string     `json:"esforco"`
+	Provedores     []ProvedorIA `json:"provedores"`
+	Modelos        []ModeloIA   `json:"modelos"`
+	Padrao         string       `json:"padrao"`
+	MaxTriagem     int          `json:"maxTriagem"`
+	MaxLocais      int          `json:"maxLocais"`
+	MaxEvidencia   int          `json:"maxEvidencia"`
+	TokensResposta int64        `json:"tokensResposta"`
+	Esforco        string       `json:"esforco"`
 	Instrucoes     struct {
 		Triagem  string `json:"triagem"`
 		Explicar string `json:"explicar"`
 		Resumo   string `json:"resumo"`
 	} `json:"instrucoes"`
+}
+
+// ProvedorIADe: o provedor com esse id ("" = anthropic, das configurações anteriores à 2.3).
+func (s ServicoIA) ProvedorIADe(id string) (ProvedorIA, bool) {
+	if id == "" {
+		id = ProtocoloAnthropic
+	}
+	for _, p := range s.Provedores {
+		if p.ID == id {
+			return p, true
+		}
+	}
+	return ProvedorIA{}, false
 }
 
 // ModeloIADe: o modelo com esse id (ok=false se não está na lista).
