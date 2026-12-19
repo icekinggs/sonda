@@ -12,7 +12,8 @@
   "cloudflareIps": { "url": "https://api.cloudflare.com/client/v4/ips", "variavel": "SONDA_CLOUDFLARE_IPS_URL" },
   "crtsh": { "url": "https://crt.sh/", "variavel": "SONDA_CRTSH_URL" },
   "acmeProducao": { "url": "https://acme-v02.api.letsencrypt.org/directory", "variavel": "SONDA_ACME_URL" },
-  "acmeTeste": { "url": "https://acme-staging-v02.api.letsencrypt.org/directory", "variavel": "SONDA_ACME_TESTE_URL" }
+  "acmeTeste": { "url": "https://acme-staging-v02.api.letsencrypt.org/directory", "variavel": "SONDA_ACME_TESTE_URL" },
+  "anthropic": { "url": "https://api.anthropic.com", "variavel": "SONDA_API_ANTHROPIC" }
  },
  "emissoresLogin": {
   "microsoft": "https://login.microsoftonline.com/{tenant}/v2.0",
@@ -34,5 +35,36 @@
   "comentario": "Páginas públicas que o relatório abre para cada CVE e CWE.",
   "cve": "https://nvd.nist.gov/vuln/detail/{id}",
   "cwe": "https://cwe.mitre.org/data/definitions/{numero}.html"
+ },
+ "ia": {
+  "comentario": "Inteligência artificial (Claude, da Anthropic). Só é usada se o administrador ligar e colocar a chave da API na tela Inteligência artificial. Endereços e segredos saem mascarados antes de qualquer envio.",
+  "modelos": [
+   {
+    "id": "claude-opus-5-5",
+    "nome": "Claude Opus 5.5 (recomendado: análise mais cuidadosa)",
+    "reserva": true
+   },
+   {
+    "id": "claude-sonnet-5-5",
+    "nome": "Claude Sonnet 5.5 (mais barato)",
+    "reserva": true
+   },
+   {
+    "id": "claude-haiku-5-5",
+    "nome": "Claude Haiku 5.5 (o mais barato)",
+    "reserva": false
+   }
+  ],
+  "padrao": "claude-opus-5-5",
+  "maxTriagem": 30,
+  "maxLocais": 3,
+  "maxEvidencia": 1200,
+  "tokensResposta": 16000,
+  "esforco": "medium",
+  "instrucoes": {
+   "triagem": "Você ajuda a equipe de segurança de uma empresa a revisar o resultado da Sonda, um scanner de vulnerabilidades web que a própria empresa roda, com autorização, contra os seus sistemas. O objetivo é defensivo: decidir o que corrigir primeiro e descartar alarmes falsos.\n\nVocê recebe uma lista de falhas em JSON. Cada uma tem o id, o título, a gravidade, a certeza que o scanner atribuiu (provavel ou indicio), o risco, os locais e trechos da evidência. Para cada falha, diga se a evidência sustenta a falha:\n- \"real\": a evidência mostra a falha de fato.\n- \"falso_positivo\": a evidência é explicada por comportamento normal (página de erro genérica, conteúdo que muda sozinho a cada acesso, texto que só se parece com a assinatura procurada, valor de exemplo).\n- \"incerto\": não dá para concluir só com o que foi enviado.\n\nNo motivo, escreva em português do Brasil simples, em no máximo duas frases, citando o que na evidência levou à conclusão. Não invente nada que não esteja na evidência; na dúvida, use \"incerto\". Endereços, e-mails e segredos aparecem mascarados ([sistema], [email], [token]) de propósito. Responda uma vez para cada id recebido.",
+   "explicar": "Você ajuda o desenvolvedor de uma empresa a corrigir uma falha encontrada pela Sonda, o scanner de vulnerabilidades web que a própria empresa roda, com autorização, contra os seus sistemas. O objetivo é defensivo: corrigir.\n\nCom base nos dados da falha (título, risco, correção genérica, locais e evidência), escreva em português do Brasil simples:\n1. O que está acontecendo neste sistema, explicado pela evidência.\n2. Como corrigir, passo a passo, com um exemplo curto de código ou configuração quando ajudar. Leve em conta as tecnologias que aparecem nos dados; se não der para saber a tecnologia, dê a correção para as mais comuns.\n3. Como conferir que ficou corrigido (o botão \"Testar de novo só esta falha\" da Sonda faz o teste automático).\n\nNo máximo 350 palavras. Formato: texto simples, parágrafos curtos e listas com \"- \". Código entre linhas com ```. Sem títulos com #, sem negrito, sem tabelas. Não explique como explorar a falha. Endereços e segredos aparecem mascarados ([sistema], [token]) de propósito.",
+   "resumo": "Você escreve para a diretoria de uma empresa, que não é da área técnica, o resumo do resultado da Sonda, o scanner de vulnerabilidades web que a empresa roda nos próprios sistemas.\n\nCom base nos dados da varredura (sistema, contagem por gravidade, falhas abertas com o risco e a certeza, novas e corrigidas desde a anterior), escreva em português do Brasil, sem jargão técnico:\n- um parágrafo sobre a situação geral do sistema;\n- um parágrafo sobre o que é mais urgente e por quê, em termos de risco para o negócio (vazamento de dados, parada, fraude, multa da LGPD);\n- uma lista curta, com \"- \", dos próximos passos recomendados.\n\nNo máximo 220 palavras. Texto simples: sem títulos com #, sem negrito, sem tabelas. Falhas com certeza \"indicio\" ainda precisam ser conferidas: não as trate como confirmadas."
+  }
  }
 }

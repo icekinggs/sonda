@@ -116,7 +116,7 @@ func navegacao(u *banco.Usuario, ativo string, rodando int, sufixo string) strin
 	if u.Papel == "admin" {
 		adm = `<div class="nav-grupo"><p class="nav-grupo-titulo" id="nav-admin` + sufixo + `">Administração</p><ul class="nav-grupo" aria-labelledby="nav-admin` + sufixo + `">` +
 			item("/sistemas", "sistemas", "Sistemas", "sistemas") + item("/usuarios", "usuarios", "Usuários", "usuarios") + item("/auditoria", "auditoria", "Auditoria", "auditoria") +
-			item("/atualizacoes", "atualizar", "Atualizações", "atualizacoes") + item("/avisos", "sino", "Avisos", "avisos") + item("/chamados", "chamado", "Chamados", "chamados") +
+			item("/atualizacoes", "atualizar", "Atualizações", "atualizacoes") + item("/avisos", "sino", "Avisos", "avisos") + item("/chamados", "chamado", "Chamados", "chamados") + item("/ia", "ia", "Inteligência artificial", "ia") +
 			item("/integracoes", "terminal", "Integrações", "integracoes") + item("/endereco", "globo", "Endereço e HTTPS", "endereco") + item("/backup", "caixa", "Backup", "backup") +
 			item("/configuracoes", "ajustes", "Configurações", "configuracoes") + `</ul></div>`
 	}

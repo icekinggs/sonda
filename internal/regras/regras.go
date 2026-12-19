@@ -465,11 +465,47 @@ type Servicos struct {
 		Pagina      string `json:"pagina"`
 		Commit      string `json:"commit"` // {repositorio}, {sha}
 	} `json:"projeto"`
+	// IA: modelos, limites e instruções da inteligência artificial (Claude). Ver internal/ia.
+	IA ServicoIA `json:"ia"`
 	// Links: páginas públicas de referência abertas pelo relatório.
 	Links struct {
 		CVE string `json:"cve"` // {id}
 		CWE string `json:"cwe"` // {numero}
 	} `json:"links"`
+}
+
+// ModeloIA: um modelo que o administrador pode escolher. Reserva: aceita o modelo reserva do servidor quando
+// o pedido é recusado pela política de uso (fallbacks "default" da API).
+type ModeloIA struct {
+	ID      string `json:"id"`
+	Nome    string `json:"nome"`
+	Reserva bool   `json:"reserva"`
+}
+
+// ServicoIA: o bloco "ia" do servicos.json.
+type ServicoIA struct {
+	Modelos        []ModeloIA `json:"modelos"`
+	Padrao         string     `json:"padrao"`
+	MaxTriagem     int        `json:"maxTriagem"`
+	MaxLocais      int        `json:"maxLocais"`
+	MaxEvidencia   int        `json:"maxEvidencia"`
+	TokensResposta int64      `json:"tokensResposta"`
+	Esforco        string     `json:"esforco"`
+	Instrucoes     struct {
+		Triagem  string `json:"triagem"`
+		Explicar string `json:"explicar"`
+		Resumo   string `json:"resumo"`
+	} `json:"instrucoes"`
+}
+
+// ModeloIADe: o modelo com esse id (ok=false se não está na lista).
+func (s ServicoIA) ModeloIADe(id string) (ModeloIA, bool) {
+	for _, m := range s.Modelos {
+		if m.ID == id {
+			return m, true
+		}
+	}
+	return ModeloIA{}, false
 }
 
 // ServicosExternos: servicos.json das regras em uso (embutido ou do pacote instalado).

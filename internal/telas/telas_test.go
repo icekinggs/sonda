@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -94,6 +95,8 @@ func igual(t *testing.T, nome string, goV, jsV any) {
 // texto compara HTML e mostra onde começa a diferença.
 func texto(t *testing.T, nome, goV, jsV string) {
 	t.Helper()
+	goV = strings.ReplaceAll(goV, navIA, "")                                                 // item de menu novo da Sonda 2.2 (a versão JS não tem a IA)
+	goV = strings.ReplaceAll(goV, `<option value="ia">Inteligência artificial</option>`, "") // filtro da auditoria
 	if goV == jsV {
 		return
 	}
@@ -104,6 +107,9 @@ func texto(t *testing.T, nome, goV, jsV string) {
 	ini := max(0, i-80)
 	t.Errorf("%s difere na posição %d\n Go: …%s\n JS: …%s", nome, i, goV[ini:min(len(goV), i+80)], jsV[ini:min(len(jsV), i+80)])
 }
+
+// navIA: o item "Inteligência artificial" do menu de administração.
+var navIA = `<li><a class="nav-item" href="/ia">` + ic("ia") + `<span>Inteligência artificial</span></a></li>`
 
 func TestEsc(t *testing.T) {
 	var l [][2]string

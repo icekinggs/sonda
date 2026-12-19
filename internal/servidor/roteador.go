@@ -30,7 +30,7 @@ func registrarAntes(r ...Rota) { antesDoPorteiro = append(antesDoPorteiro, r...)
 func registrarPublica(r ...RotaPublica) { rotasPublicas = append(rotasPublicas, r...) }
 
 // Caminhos só de administrador (e tudo abaixo deles).
-var soAdmin = []string{"/sistemas", "/usuarios", "/auditoria", "/atualizacoes", "/configuracoes", "/endereco", "/avisos", "/chamados", "/backup", "/integracoes"}
+var soAdmin = []string{"/sistemas", "/usuarios", "/auditoria", "/atualizacoes", "/configuracoes", "/endereco", "/avisos", "/chamados", "/backup", "/integracoes", "/ia"}
 
 var reVolta = regexp.MustCompile(`^/[^/\\]`)
 

@@ -63,7 +63,7 @@ var motorReteste func(ctx context.Context, op OpcoesReteste) (ResultadoReteste, 
 
 var (
 	r1ReEvolucao   = regexp.MustCompile(`^/evolucao/([0-9a-f-]{36})$`)
-	r1ReVarredura  = regexp.MustCompile(`^/varreduras/([0-9a-f-]{36})(\.json|/imprimir|/cancelar|/excluir|/tratar|/retestar|/chamado|/conformidade|/compartilhar|/compartilhar/revogar)?$`)
+	r1ReVarredura  = regexp.MustCompile(`^/varreduras/([0-9a-f-]{36})(\.json|/imprimir|/cancelar|/excluir|/tratar|/retestar|/chamado|/conformidade|/compartilhar|/compartilhar/revogar|/ia-explicar|/ia-resumo|/ia-triagem)?$`)
 	r1ReUUID       = regexp.MustCompile(`^[0-9a-f-]{36}$`)
 	r1ReHostLivre  = regexp.MustCompile(`(?i)^[a-z0-9.-]{1,253}(:\d{1,5})?$`)
 	r1ReHostBase   = regexp.MustCompile(`^[A-Za-z0-9.:\[\]-]{1,260}$`)
@@ -414,6 +414,9 @@ func r1DaVarredura(s *Servidor, w http.ResponseWriter, p *Pedido) bool {
 		return true
 	case acao == "/retestar" && f != nil:
 		s.r1Retestar(w, p, v)
+		return true
+	case strings.HasPrefix(acao, "/ia-") && f != nil:
+		s.r4AcaoIA(w, p, v, acao)
 		return true
 	case acao == "/excluir" && f != nil && admin && r1Rodando(s, v.ID) == nil:
 		d.ExcluirVarredura(v.ID)

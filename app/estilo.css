@@ -3013,3 +3013,18 @@ html.tema-escuro .novidades-fundo { background: rgba(0, 0, 0, 0.6); }
 .links-ativos li { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--e-2); }
 .links-ativos li > span { display: grid; gap: 2px; }
 .compartilhar .chave-nova-valor { white-space: pre-wrap; word-break: break-all; }
+
+/* Inteligência artificial (Sonda 2.2) */
+.resumo-ia { padding: var(--e-5); }
+.resumo-ia .secao-titulo { display: inline-flex; align-items: center; gap: var(--e-2); }
+.resumo-ia .prosa ul, .ia-texto ul { margin: var(--e-2) 0 0; padding-left: 1.25em; display: grid; gap: 4px; }
+.resumo-ia .prosa ul { list-style: disc; }
+.ia-texto ul { list-style: disc; }
+.ia-texto pre.evidencia { margin-top: var(--e-2); }
+.ia-texto p + p, .ia-texto ul + p, .ia-texto pre + p { margin-top: var(--e-2); }
+.ia-opiniao { margin-bottom: var(--e-2); }
+.falha-ia form { display: flex; align-items: center; gap: var(--e-2); flex-wrap: wrap; }
+.acoes-ia form { display: inline; }
+.doc-ia { font-size: 9.5pt; }
+.doc-ia p + p { margin-top: 6pt; }
+.doc-ia ul { margin: 6pt 0 0; padding-left: 14pt; list-style: disc; }

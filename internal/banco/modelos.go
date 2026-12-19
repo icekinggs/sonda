@@ -135,6 +135,43 @@ type Achado struct {
 	Resto     Resto           `json:"-"`
 }
 
+// OpiniaoIA: a segunda opinião da IA sobre uma falha (veredito real | falso_positivo | incerto).
+type OpiniaoIA struct {
+	Veredito string `json:"veredito"`
+	Motivo   string `json:"motivo"`
+	Modelo   string `json:"modelo"`
+	Em       string `json:"em"`
+	Resto    Resto  `json:"-"`
+}
+
+// TextoIA: um texto escrito pela IA (explicação de uma falha ou resumo da varredura).
+type TextoIA struct {
+	Texto  string `json:"texto"`
+	Modelo string `json:"modelo"`
+	Em     string `json:"em"`
+	Por    string `json:"por,omitempty"` // login de quem pediu
+	Resto  Resto  `json:"-"`
+}
+
+// AnaliseIA: o que a IA disse sobre a varredura. Chaves dos mapas: id da falha.
+type AnaliseIA struct {
+	Triagem     map[string]*OpiniaoIA `json:"triagem,omitempty"`
+	Explicacoes map[string]*TextoIA   `json:"explicacoes,omitempty"`
+	Resumo      *TextoIA              `json:"resumo,omitempty"`
+	Erro        string                `json:"erro,omitempty"` // a última tentativa automática que falhou
+	Resto       Resto                 `json:"-"`
+}
+
+// ConfigIA: a inteligência artificial (preferencias.ia). Chave cifrada no cofre.
+type ConfigIA struct {
+	Chave   string `json:"chave"`
+	Modelo  string `json:"modelo"`
+	Triagem bool   `json:"triagem,omitempty"` // segunda opinião automática no fim da varredura
+	Por     string `json:"por,omitempty"`
+	Em      string `json:"em,omitempty"`
+	Resto   Resto  `json:"-"`
+}
+
 // Precisao: o que a varredura fez para não errar (testes de ataque enviados, barrados e alarmes descartados).
 type Precisao struct {
 	Enviados    int    `json:"enviados"`
@@ -170,6 +207,7 @@ type Varredura struct {
 	Retestes   map[string]json.RawMessage `json:"retestes,omitempty"`
 	Enxugada   string                     `json:"enxugada,omitempty"` // ISO de quando o prazo de guarda apagou os detalhes
 	Precisao   *Precisao                  `json:"precisao,omitempty"`
+	IA         *AnaliseIA                 `json:"ia,omitempty"`
 	Resto      Resto                      `json:"-"`
 }
 
@@ -264,6 +302,7 @@ type Preferencias struct {
 	BaseFalhas       *BaseFalhas     `json:"baseFalhas,omitempty"`
 	Avisos           *Avisos         `json:"avisos,omitempty"`
 	Chamados         *ConfigChamados `json:"chamados,omitempty"`
+	IA               *ConfigIA       `json:"ia,omitempty"`
 	Integracoes      []Integracao    `json:"integracoes,omitempty"`
 	Compartilhados   []Compartilhado `json:"compartilhados,omitempty"`
 	Descoberta       *Descoberta     `json:"descoberta,omitempty"`
@@ -444,8 +483,40 @@ func (x *Info) UnmarshalJSON(b []byte) error    { type a Info; return lerComRest
 func (x Info) MarshalJSON() ([]byte, error)     { type a Info; return gravarComResto(a(x), x.Resto) }
 func (x *Achado) UnmarshalJSON(b []byte) error  { type a Achado; return lerComRestoEm[a](b, (*a)(x)) }
 func (x Achado) MarshalJSON() ([]byte, error)   { type a Achado; return gravarComResto(a(x), x.Resto) }
-func (x *Precisao) UnmarshalJSON(b []byte) error { type a Precisao; return lerComRestoEm[a](b, (*a)(x)) }
-func (x Precisao) MarshalJSON() ([]byte, error)  { type a Precisao; return gravarComResto(a(x), x.Resto) }
+func (x *OpiniaoIA) UnmarshalJSON(b []byte) error {
+	type a OpiniaoIA
+	return lerComRestoEm[a](b, (*a)(x))
+}
+func (x OpiniaoIA) MarshalJSON() ([]byte, error) {
+	type a OpiniaoIA
+	return gravarComResto(a(x), x.Resto)
+}
+func (x *TextoIA) UnmarshalJSON(b []byte) error { type a TextoIA; return lerComRestoEm[a](b, (*a)(x)) }
+func (x TextoIA) MarshalJSON() ([]byte, error)  { type a TextoIA; return gravarComResto(a(x), x.Resto) }
+func (x *AnaliseIA) UnmarshalJSON(b []byte) error {
+	type a AnaliseIA
+	return lerComRestoEm[a](b, (*a)(x))
+}
+func (x AnaliseIA) MarshalJSON() ([]byte, error) {
+	type a AnaliseIA
+	return gravarComResto(a(x), x.Resto)
+}
+func (x *ConfigIA) UnmarshalJSON(b []byte) error {
+	type a ConfigIA
+	return lerComRestoEm[a](b, (*a)(x))
+}
+func (x ConfigIA) MarshalJSON() ([]byte, error) {
+	type a ConfigIA
+	return gravarComResto(a(x), x.Resto)
+}
+func (x *Precisao) UnmarshalJSON(b []byte) error {
+	type a Precisao
+	return lerComRestoEm[a](b, (*a)(x))
+}
+func (x Precisao) MarshalJSON() ([]byte, error) {
+	type a Precisao
+	return gravarComResto(a(x), x.Resto)
+}
 func (x *Varredura) UnmarshalJSON(b []byte) error {
 	type a Varredura
 	return lerComRestoEm[a](b, (*a)(x))

@@ -553,6 +553,16 @@ func bTemCerteza(grupos []Grupo) bool {
 	return false
 }
 
+// bResumoIAImpressao: o resumo para a diretoria escrito pela IA, se houver (versão para imprimir).
+func bResumoIAImpressao(v *banco.Varredura) string {
+	if v.IA == nil || v.IA.Resumo == nil {
+		return ""
+	}
+	r := v.IA.Resumo
+	return `<h2 class="doc-secao-titulo">Para a diretoria</h2><div class="doc-ia">` + TextoIAHTML(r.Texto) + `</div><p class="doc-nota">Texto escrito com inteligência artificial (` + Esc(nomeModeloIA(r.Modelo)) + `) em ` + dataCompleta(r.Em) + `, a partir das falhas acima.</p>
+`
+}
+
 // bMilhar: 1240 → "1.240".
 func bMilhar(n int) string {
 	t := strconv.Itoa(n)
@@ -587,7 +597,7 @@ func bFalhaHTML(g *Grupo, x *bGestao) string {
 		mais = `<li><details class="mais-locais"><summary>` + ic("direita", "icone--14") + `Mostrar mais ` + strconv.Itoa(len(locais)-bMostrar) + ` locais</summary><ul class="locais">` + strings.Join(locais[bMostrar:], "") + `</ul></details></li>`
 	}
 	cves, _ := bRefsGrupo(g)
-	selos := bSeloCerteza(g)
+	selos := bSeloCerteza(g) + bSeloIA(g, x)
 	if x != nil {
 		if x.Nova {
 			selos += `<span class="selo selo--aviso">nova</span>`
@@ -624,7 +634,7 @@ func bFalhaHTML(g *Grupo, x *bGestao) string {
     ` + bReferenciasHTML(g) + `
     <div class="falha-secao"><h4 class="falha-secao-titulo">Normas</h4>` + bNormasHTML(g) + `</div>
     <div class="falha-secao"><h4 class="falha-secao-titulo">Onde</h4><ul class="locais">` + strings.Join(locais[:min(bMostrar, len(locais))], "") + mais + `</ul></div>
-    ` + trat + `
+    ` + bSecaoIA(g, x) + trat + `
   </div>
 </details>`
 }
@@ -1019,7 +1029,7 @@ func TelaRelatorio(c *Ctx, v *banco.Varredura, quem string, op OpRelatorio) stri
 	if admin && v.Situacao == "concluída" {
 		compartilhar = bBlocoCompartilhar(c, v, op.Links)
 	}
-	return Layout(tituloTela, cabeca+regua+`
+	return Layout(tituloTela, cabeca+regua+bBlocoIA(c, v, ativos)+`
 <div class="relatorio-corpo">
   <section aria-labelledby="t-falhas">
     <div class="secao-cabecalho"><h2 class="secao-titulo" id="t-falhas">Falhas abertas`+ateParada+` <span class="contagem">`+strconv.Itoa(total)+`</span></h2><span class="secao-descricao">Agrupadas por tipo, da mais grave para a mais leve. Críticas e altas já vêm abertas.`+legenda+`</span></div>
@@ -1289,7 +1299,7 @@ func TelaImpressao(c *Ctx, v *banco.Varredura, quem string, op OpImpressao) stri
 <h2 class="doc-secao-titulo">Resumo</h2>
 <div class="doc-contagens">` + contagens + `</div>
 <p class="doc-risco">` + risco + `</p>
-` + top5 + `
+` + bResumoIAImpressao(v) + top5 + `
 ` + compara + `
 ` + falhas + `
 ` + desc + `
