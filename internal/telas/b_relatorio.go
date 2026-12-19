@@ -512,6 +512,71 @@ func bCVEsDaVarredura(grupos []Grupo) []bCVE {
 	return bOrdenarCVEs(l)
 }
 
+// bCertezaGrupo: a certeza mais forte entre os locais da falha ("" = relatório anterior à 2.1).
+func bCertezaGrupo(g *Grupo) string {
+	melhor := ""
+	for _, a := range g.Itens {
+		if a.Certeza != "" && (melhor == "" || regras.ForcaCerteza(a.Certeza) < regras.ForcaCerteza(melhor)) {
+			melhor = a.Certeza
+		}
+	}
+	return melhor
+}
+
+// bSeloCerteza: o selo com o nível de certeza da falha (vazio em relatório antigo).
+func bSeloCerteza(g *Grupo) string {
+	n := bCertezaGrupo(g)
+	if n == "" {
+		return ""
+	}
+	c, ok := regras.Atual().Certezas[n]
+	if !ok {
+		return ""
+	}
+	classe := "selo selo-certeza"
+	switch n {
+	case regras.CertezaConfirmada:
+		classe += " selo--marca"
+	case regras.CertezaIndicio:
+		classe += " selo--contorno"
+	}
+	return `<span class="` + classe + `" title="` + Esc(c.Explica) + `">` + Esc(c.Nome) + `</span>`
+}
+
+// bTemCerteza: algum grupo tem nível de certeza (varredura feita a partir da 2.1).
+func bTemCerteza(grupos []Grupo) bool {
+	for i := range grupos {
+		if bCertezaGrupo(&grupos[i]) != "" {
+			return true
+		}
+	}
+	return false
+}
+
+// bMilhar: 1240 → "1.240".
+func bMilhar(n int) string {
+	t := strconv.Itoa(n)
+	for i := len(t) - 3; i > 0 && t[i-1] != '-'; i -= 3 {
+		t = t[:i] + "." + t[i:]
+	}
+	return t
+}
+
+// bPrecisaoTexto: a linha "Testes de ataque" do relatório.
+func bPrecisaoTexto(p *banco.Precisao) string {
+	s := bMilhar(p.Enviados) + ` enviados`
+	if p.Bloqueados > 0 {
+		s += ` · <strong>` + bMilhar(p.Bloqueados) + ` barrados</strong>`
+		if p.Firewall != "" {
+			s += ` (` + Esc(p.Firewall) + `)`
+		}
+	}
+	if p.Descartados > 0 {
+		s += ` · ` + plural(p.Descartados, "alarme descartado", "alarmes descartados") + ` na confirmação`
+	}
+	return s
+}
+
 func bFalhaHTML(g *Grupo, x *bGestao) string {
 	locais := make([]string, len(g.Itens))
 	for i := range g.Itens {
@@ -522,7 +587,7 @@ func bFalhaHTML(g *Grupo, x *bGestao) string {
 		mais = `<li><details class="mais-locais"><summary>` + ic("direita", "icone--14") + `Mostrar mais ` + strconv.Itoa(len(locais)-bMostrar) + ` locais</summary><ul class="locais">` + strings.Join(locais[bMostrar:], "") + `</ul></details></li>`
 	}
 	cves, _ := bRefsGrupo(g)
-	selos := ""
+	selos := bSeloCerteza(g)
 	if x != nil {
 		if x.Nova {
 			selos += `<span class="selo selo--aviso">nova</span>`
@@ -743,6 +808,9 @@ func TelaRelatorio(c *Ctx, v *banco.Varredura, quem string, op OpRelatorio) stri
 	if a := bLerInfo(v.Navegador); a != nil {
 		meta = append(meta, [2]string{"Navegador", Esc(a.Detalhe)})
 	}
+	if v.Precisao != nil {
+		meta = append(meta, [2]string{"Testes de ataque", bPrecisaoTexto(v.Precisao)})
+	}
 	qs := ""
 	if v.SistemaID != "" {
 		qs = "?sistema=" + bEncodeURI(v.SistemaID)
@@ -943,6 +1011,10 @@ func TelaRelatorio(c *Ctx, v *banco.Varredura, quem string, op OpRelatorio) stri
     </section>`
 		indice += `<li><a href="#t-cves"><span>CVEs</span><span class="num">` + strconv.Itoa(len(cves)) + `</span></a></li>`
 	}
+	legenda := ""
+	if bTemCerteza(ativos) {
+		legenda = ` O selo ao lado do título diz a certeza: <strong>Confirmada</strong> (há prova), <strong>Provável</strong> ou <strong>Indício</strong> (confira à mão).`
+	}
 	compartilhar := ""
 	if admin && v.Situacao == "concluída" {
 		compartilhar = bBlocoCompartilhar(c, v, op.Links)
@@ -950,7 +1022,7 @@ func TelaRelatorio(c *Ctx, v *banco.Varredura, quem string, op OpRelatorio) stri
 	return Layout(tituloTela, cabeca+regua+`
 <div class="relatorio-corpo">
   <section aria-labelledby="t-falhas">
-    <div class="secao-cabecalho"><h2 class="secao-titulo" id="t-falhas">Falhas abertas`+ateParada+` <span class="contagem">`+strconv.Itoa(total)+`</span></h2><span class="secao-descricao">Agrupadas por tipo, da mais grave para a mais leve. Críticas e altas já vêm abertas.</span></div>
+    <div class="secao-cabecalho"><h2 class="secao-titulo" id="t-falhas">Falhas abertas`+ateParada+` <span class="contagem">`+strconv.Itoa(total)+`</span></h2><span class="secao-descricao">Agrupadas por tipo, da mais grave para a mais leve. Críticas e altas já vêm abertas.`+legenda+`</span></div>
     `+secoes+`
     `+secaoCVEs+`
   </section>

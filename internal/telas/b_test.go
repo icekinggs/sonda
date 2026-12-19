@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/icekinggs/sonda/internal/banco"
@@ -169,6 +170,11 @@ func TestRelatorioRodando(t *testing.T) {
 }
 
 func TestAjudantesB(t *testing.T) {
+	for n, s := range map[int]string{0: "0", 999: "999", 1240: "1.240", 1234567: "1.234.567"} {
+		if g := bMilhar(n); g != s {
+			t.Errorf("bMilhar(%d) = %s", n, g)
+		}
+	}
 	for x, s := range map[float64]string{0: "0.0", 0.25: "0.3", 0.05: "0.1", 31.25: "31.3", 1.45: "1.4", 994: "994.0", 333.3333333: "333.3", 2.5: "2.5"} {
 		if g := bToFixed1(x); g != s {
 			t.Errorf("toFixed(%v) = %s, esperado %s", x, g, s)
@@ -177,4 +183,36 @@ func TestAjudantesB(t *testing.T) {
 	if g := bEncodeURI("a b/ç~*'()!-_.?&="); g != "a%20b%2F%C3%A7~*'()!-_.%3F%26%3D" {
 		t.Error("encodeURIComponent:", g)
 	}
+}
+
+// Sonda 2.1: o nível de certeza aparece em cada falha e a linha "Testes de ataque" nos dados da varredura.
+func TestRelatorioCerteza(t *testing.T) {
+	comDadosB(t, func(r *referenciaB) {
+		var v *banco.Varredura
+		for _, x := range D.Varreduras {
+			if x.Situacao == "concluída" && len(x.Achados) > 1 && x.SistemaID != "" {
+				v = x
+				break
+			}
+		}
+		if v == nil {
+			t.Fatal("sem varredura de exemplo")
+		}
+		copia := *v
+		copia.Achados = append([]banco.Achado{}, v.Achados...)
+		copia.Achados[0].Certeza = "indicio"
+		copia.Precisao = &banco.Precisao{Enviados: 120, Bloqueados: 3, Descartados: 2, Firewall: "Cloudflare"}
+		c := &Ctx{U: usuarioB(r.Casos[0].U), CSRF: "tok", Agora: agora}
+		html := TelaRelatorio(c, &copia, "Ana", OpRelatorio{})
+		for _, x := range []string{`selo-certeza selo--contorno" title="A resposta mudou`, `>Indício</span>`, "<dt>Testes de ataque</dt><dd>120 enviados · <strong>3 barrados</strong> (Cloudflare) · 2 alarmes descartados na confirmação</dd>",
+			"O selo ao lado do título diz a certeza"} {
+			if !strings.Contains(html, x) {
+				t.Errorf("relatório sem %q", x)
+			}
+		}
+		// Relatório anterior à 2.1: sem selo nem legenda.
+		if html := TelaRelatorio(c, v, "Ana", OpRelatorio{}); strings.Contains(html, "selo-certeza") || strings.Contains(html, "Testes de ataque") {
+			t.Error("relatório antigo não ganha selo de certeza")
+		}
+	})
 }

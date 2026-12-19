@@ -7,6 +7,7 @@ import (
 	"errors"
 	"net/url"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -78,6 +79,12 @@ type varredura struct {
 	pendentes  []vSsrfPendente
 	feitas     int
 	totalTeste int
+
+	// Precisão: testes de ataque enviados, barrados por firewall e alarmes descartados na confirmação
+	enviados    int
+	bloqueados  int
+	descartados int
+	firewall    string
 
 	usouNuclei    *bool
 	infoApi       *Sessao
@@ -210,8 +217,16 @@ func (v *varredura) fase(f string) error {
 	return nil
 }
 
-// add: um achado (repetido = mesmo id, local e começo da evidência, ignorado).
+// add: um achado com a certeza padrão da falha (repetido = mesmo id, local e começo da evidência, ignorado).
 func (v *varredura) add(id, local, evidencia string, info *banco.Info, ponto []byte) {
+	v.addC(id, local, evidencia, info, ponto, "")
+}
+
+// addC: um achado com nível de certeza próprio ("" = o padrão da falha nas regras).
+func (v *varredura) addC(id, local, evidencia string, info *banco.Info, ponto []byte, certeza string) {
+	if certeza == "" {
+		certeza = v.cat.CertezaDe(id)
+	}
 	lim := v.m.Limites
 	k := id + "|" + local + "|" + vFatia16(evidencia, 0, lim.ChaveEvidencia)
 	corte := lim.Evidencia
@@ -224,7 +239,69 @@ func (v *varredura) add(id, local, evidencia string, info *banco.Info, ponto []b
 		return
 	}
 	v.chaves[k] = true
-	v.achados = append(v.achados, banco.Achado{ID: id, URL: local, Evidencia: vFatia16(evidencia, 0, corte), Info: info, Ponto: ponto})
+	v.achados = append(v.achados, banco.Achado{ID: id, URL: local, Evidencia: vFatia16(evidencia, 0, corte), Info: info, Ponto: ponto, Certeza: certeza})
+}
+
+// descartar: um alarme que não se repetiu na confirmação (não entra no relatório, só na contagem).
+func (v *varredura) descartar() {
+	v.mu.Lock()
+	v.descartados++
+	v.mu.Unlock()
+}
+
+// notarAtaque: conta um teste de ataque e se ele foi barrado por firewall (comparando com a resposta normal).
+func (v *varredura) notarAtaque(base, r *Resposta) {
+	pr := &v.m.Precisao
+	barrado := false
+	if r != nil {
+		statusBase := 0
+		corpoBase := ""
+		if base != nil {
+			statusBase, corpoBase = base.Status, base.Corpo
+		}
+		for _, s := range pr.StatusBloqueio {
+			if r.Status == s && statusBase != s {
+				barrado = true
+			}
+		}
+		if ex := v.m.Expressoes.Bloqueio; !barrado && ex.Regexp != nil && ex.MatchString(r.Corpo) && !ex.MatchString(corpoBase) {
+			barrado = true
+		}
+	}
+	fw := ""
+	if barrado {
+		for _, f := range pr.Firewalls {
+			if r.Cabecalho(f.Cabecalho) != "" {
+				fw = f.Nome
+				break
+			}
+		}
+	}
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	v.enviados++
+	if barrado {
+		v.bloqueados++
+		if v.firewall == "" {
+			v.firewall = fw
+		}
+	}
+}
+
+// avaliarBloqueio: se o firewall barrou boa parte dos testes de ataque, o relatório avisa que está incompleto.
+func (v *varredura) avaliarBloqueio() {
+	pr := v.m.Precisao
+	v.mu.Lock()
+	env, bl, fw := v.enviados, v.bloqueados, v.firewall
+	v.mu.Unlock()
+	if v.reteste() || pr.BloqueioMinimo <= 0 || env < pr.BloqueioMinimo || float64(bl) < float64(env)*pr.BloqueioFracao {
+		return
+	}
+	nomeFw := ""
+	if fw != "" {
+		nomeFw = v.m.Msg("bloqueadosFirewall", "nome", fw)
+	}
+	v.add("testes_bloqueados", v.origem, v.m.Msg("bloqueados", "bloqueados", strconv.Itoa(bl), "total", strconv.Itoa(env), "firewall", nomeFw), nil, nil)
 }
 
 // infoCom: o texto do catálogo com outra gravidade (e outro título, se não for "").
@@ -371,6 +448,7 @@ func (v *varredura) roteiro() error {
 	}
 	v.recuperacao()
 	v.ssrfCego()
+	v.avaliarBloqueio()
 
 	// 5. Nuclei (opcional)
 	if err := v.fase(m.Msg("faseNuclei")); err != nil {
@@ -410,7 +488,8 @@ func (v *varredura) resultado() Resultado {
 	achados := append([]banco.Achado{}, v.achados...)
 	sort.SliceStable(achados, func(i, j int) bool { return ordem(achados[i]) < ordem(achados[j]) })
 	r := Resultado{Achados: achados, Paginas: v.vistas.Tam(), Parametros: v.totalTeste, UsouNuclei: v.usouNuclei, Sessao: v.sessao,
-		API: v.infoApi, Navegador: v.infoNavegador, temLogin2: v.op.Login2 != nil}
+		API: v.infoApi, Navegador: v.infoNavegador, temLogin2: v.op.Login2 != nil,
+		Precisao: &banco.Precisao{Enviados: v.enviados, Bloqueados: v.bloqueados, Descartados: v.descartados, Firewall: v.firewall}}
 	if v.op.Login2 != nil {
 		r.Sessao2 = v.sessao2
 	}

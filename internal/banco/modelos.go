@@ -131,7 +131,17 @@ type Achado struct {
 	Info      *Info           `json:"info,omitempty"`
 	Ponto     json.RawMessage `json:"ponto,omitempty"`
 	Apagado   bool            `json:"apagado,omitempty"`
+	Certeza   string          `json:"certeza,omitempty"` // confirmada | provavel | indicio ("" = relatório anterior à 2.1)
 	Resto     Resto           `json:"-"`
+}
+
+// Precisao: o que a varredura fez para não errar (testes de ataque enviados, barrados e alarmes descartados).
+type Precisao struct {
+	Enviados    int    `json:"enviados"`
+	Bloqueados  int    `json:"bloqueados"`
+	Descartados int    `json:"descartados"`
+	Firewall    string `json:"firewall,omitempty"`
+	Resto       Resto  `json:"-"`
 }
 
 type Varredura struct {
@@ -159,6 +169,7 @@ type Varredura struct {
 	UsouNuclei *bool                      `json:"usouNuclei,omitempty"` // nil = não se sabe (perfil sem Nuclei); false = não instalado
 	Retestes   map[string]json.RawMessage `json:"retestes,omitempty"`
 	Enxugada   string                     `json:"enxugada,omitempty"` // ISO de quando o prazo de guarda apagou os detalhes
+	Precisao   *Precisao                  `json:"precisao,omitempty"`
 	Resto      Resto                      `json:"-"`
 }
 
@@ -433,6 +444,8 @@ func (x *Info) UnmarshalJSON(b []byte) error    { type a Info; return lerComRest
 func (x Info) MarshalJSON() ([]byte, error)     { type a Info; return gravarComResto(a(x), x.Resto) }
 func (x *Achado) UnmarshalJSON(b []byte) error  { type a Achado; return lerComRestoEm[a](b, (*a)(x)) }
 func (x Achado) MarshalJSON() ([]byte, error)   { type a Achado; return gravarComResto(a(x), x.Resto) }
+func (x *Precisao) UnmarshalJSON(b []byte) error { type a Precisao; return lerComRestoEm[a](b, (*a)(x)) }
+func (x Precisao) MarshalJSON() ([]byte, error)  { type a Precisao; return gravarComResto(a(x), x.Resto) }
 func (x *Varredura) UnmarshalJSON(b []byte) error {
 	type a Varredura
 	return lerComRestoEm[a](b, (*a)(x))

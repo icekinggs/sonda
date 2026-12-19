@@ -23,7 +23,24 @@ type Falha struct {
 	Titulo   string `json:"titulo"`
 	Risco    string `json:"risco"`
 	Correcao string `json:"correcao"`
+	Certeza  string `json:"certeza,omitempty"` // "" = confirmada
 }
+
+// Certeza: nome e explicação de um nível de certeza (confirmada, provavel, indicio).
+type Certeza struct {
+	Nome    string `json:"nome"`
+	Explica string `json:"explica"`
+}
+
+// Níveis de certeza de uma falha, da mais forte para a mais fraca.
+const (
+	CertezaConfirmada = "confirmada"
+	CertezaProvavel   = "provavel"
+	CertezaIndicio    = "indicio"
+)
+
+// OrdemCertezas: da mais forte para a mais fraca.
+var OrdemCertezas = []string{CertezaConfirmada, CertezaProvavel, CertezaIndicio}
 
 // Categoria do OWASP Top 10: nome e se a Sonda testa ("testado") ou só em parte.
 type CategoriaOwasp struct {
@@ -60,6 +77,8 @@ type Conjunto struct {
 	Gravidades  []string
 	Catalogo    map[string]Falha
 	OrdemFalhas []string
+	Certezas    map[string]Certeza // nome e explicação de cada nível
+	CertezaPref map[string]string  // prefixo de id (componente:, nuclei:) → nível
 	Owasp       map[string]CategoriaOwasp
 	OrdemOwasp  []string
 	PCI         map[string]string
@@ -105,6 +124,29 @@ func Atual() *Conjunto {
 	return c
 }
 
+// CertezaDe: o nível de certeza padrão de uma falha (catálogo, depois prefixo do id; sem nada = confirmada).
+func (c *Conjunto) CertezaDe(id string) string {
+	if f, ok := c.Catalogo[id]; ok && f.Certeza != "" {
+		return f.Certeza
+	}
+	for p, n := range c.CertezaPref {
+		if strings.HasPrefix(id, p) {
+			return n
+		}
+	}
+	return CertezaConfirmada
+}
+
+// ForcaCerteza: 0 = confirmada (mais forte); nível desconhecido ou vazio fica depois de todos.
+func ForcaCerteza(n string) int {
+	for i, x := range OrdemCertezas {
+		if x == n {
+			return i
+		}
+	}
+	return len(OrdemCertezas)
+}
+
 // Usar troca as regras em uso (depois de carregar de uma pasta).
 func Usar(c *Conjunto) { mu.Lock(); atual = c; mu.Unlock() }
 
@@ -120,8 +162,10 @@ func Carregar(pasta string) (*Conjunto, error) {
 	}
 	c := &Conjunto{}
 	var falhas struct {
-		Gravidades []string        `json:"gravidades"`
-		Catalogo   json.RawMessage `json:"catalogo"`
+		Gravidades  []string           `json:"gravidades"`
+		Catalogo    json.RawMessage    `json:"catalogo"`
+		Certezas    map[string]Certeza `json:"certezas"`
+		CertezaPref map[string]string  `json:"certezaPrefixo"`
 	}
 	b, err := ler("falhas.json")
 	if err != nil {
@@ -131,6 +175,7 @@ func Carregar(pasta string) (*Conjunto, error) {
 		return nil, fmt.Errorf("falhas.json: %w", err)
 	}
 	c.Gravidades = falhas.Gravidades
+	c.Certezas, c.CertezaPref = falhas.Certezas, falhas.CertezaPref
 	if c.Catalogo, c.OrdemFalhas, err = mapaOrdenado[Falha](falhas.Catalogo); err != nil {
 		return nil, fmt.Errorf("falhas.json: %w", err)
 	}

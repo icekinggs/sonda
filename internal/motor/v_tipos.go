@@ -91,6 +91,7 @@ type Resultado struct {
 	Sessao2    *Sessao // só com Login2
 	API        *Sessao // só se procurou/leu especificação
 	Navegador  *Sessao // só se abriu o navegador
+	Precisao   *banco.Precisao
 	temLogin2  bool
 }
 
@@ -118,6 +119,9 @@ func (r Resultado) Campos() map[string]any {
 	}
 	if r.Navegador != nil {
 		m["navegador"] = r.Navegador
+	}
+	if r.Precisao != nil {
+		m["precisao"] = r.Precisao
 	}
 	return m
 }

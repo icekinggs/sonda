@@ -60,7 +60,8 @@
   "paginaRecuperacao": "(?i)esquec|recuper|forgot|reset|redefin|lost|recovery",
   "tokenVolatil": "(?i)\\b[a-z0-9_-]{8,}\\b",
   "divisaoFrases": "([.!?:])\\s+|\\s{2,}",
-  "espacos": "\\s+"
+  "espacos": "\\s+",
+  "bloqueio": "(?i)attention required!?\\s*\\|\\s*cloudflare|cf-error-details|sorry, you have been blocked|request (was )?blocked|the requested url was rejected|access denied.{0,200}reference\\s*#|incapsula incident|mod_security|modsecurity|not acceptable!|web application firewall|sucuri website firewall|blocked by (the )?(waf|firewall|security policy)"
  },
  "segredos": [
   {
@@ -598,6 +599,55 @@
   "crlf": "Quebra de linha no parâmetro virou um cabeçalho de resposta novo",
   "sqliBool": "A resposta muda conforme a condição SQL é verdadeira ou falsa (confirmado em dois testes)",
   "atrasoControlado": "Atraso controlado: {comAtraso}s com espera de {atraso}s contra {semAtraso}s com espera de 0s",
-  "recuperacao": "Conta que não existe: {a} · conta que existe: {b}"
+  "recuperacao": "Conta que não existe: {a} · conta que existe: {b}",
+  "bloqueados": "{bloqueados} de {total} testes de ataque foram barrados{firewall}. As falhas desses testes podem não ter aparecido.",
+  "bloqueadosFirewall": " (pelo jeito, {nome})",
+  "descartadas": "Confirmação"
+ },
+ "precisao": {
+  "confirmacoesTempo": 2,
+  "amostrasBase": 3,
+  "variacaoFator": 3,
+  "bloqueioFracao": 0.3,
+  "bloqueioMinimo": 10,
+  "statusBloqueio": [
+   403,
+   406,
+   429,
+   501,
+   999
+  ],
+  "naoExiste": "{marca}-nao-existe",
+  "sqliErroControle": "''",
+  "firewalls": [
+   {
+    "cabecalho": "cf-ray",
+    "nome": "Cloudflare"
+   },
+   {
+    "cabecalho": "x-sucuri-id",
+    "nome": "Sucuri"
+   },
+   {
+    "cabecalho": "x-iinfo",
+    "nome": "Imperva"
+   },
+   {
+    "cabecalho": "x-amzn-waf-action",
+    "nome": "AWS WAF"
+   },
+   {
+    "cabecalho": "x-akamai-transformed",
+    "nome": "Akamai"
+   },
+   {
+    "cabecalho": "x-azure-ref",
+    "nome": "Azure Front Door"
+   },
+   {
+    "cabecalho": "x-cdn",
+    "nome": "CDN"
+   }
+  ]
  }
 }

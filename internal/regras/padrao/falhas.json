@@ -12,7 +12,8 @@
    "sev": "crítica",
    "titulo": "Possível SQL Injection",
    "risco": "Um caractere especial no parâmetro fez o banco de dados devolver erro. Normalmente dá para manipular a consulta e ler ou apagar dados do banco.",
-   "correcao": "Usar consultas parametrizadas (prepared statements / ORM) em vez de montar SQL juntando texto. Nunca mostrar erro do banco para o usuário."
+   "correcao": "Usar consultas parametrizadas (prepared statements / ORM) em vez de montar SQL juntando texto. Nunca mostrar erro do banco para o usuário.",
+   "certeza": "provavel"
   },
   "path_traversal": {
    "sev": "crítica",
@@ -42,7 +43,8 @@
    "sev": "alta",
    "titulo": "XSS refletido",
    "risco": "O texto enviado no parâmetro volta na página sem tratamento. Um link malicioso roda JavaScript no navegador da vítima e pode roubar a sessão.",
-   "correcao": "Escapar toda saída no HTML (o template engine faz isso se não for desligado) e ativar Content-Security-Policy."
+   "correcao": "Escapar toda saída no HTML (o template engine faz isso se não for desligado) e ativar Content-Security-Policy.",
+   "certeza": "provavel"
   },
   "cors_aberto": {
    "sev": "alta",
@@ -120,7 +122,8 @@
    "sev": "média",
    "titulo": "O login revela quais usuários existem",
    "risco": "A mensagem de erro muda quando o usuário existe (\"senha incorreta\") e quando não existe (\"usuário não encontrado\"). Quem ataca descobre os logins válidos e concentra as tentativas de senha neles.",
-   "correcao": "Responder sempre a mesma mensagem, como \"Usuário ou senha incorretos\", com o mesmo código HTTP e o mesmo tempo de resposta."
+   "correcao": "Responder sempre a mesma mensagem, como \"Usuário ou senha incorretos\", com o mesmo código HTTP e o mesmo tempo de resposta.",
+   "certeza": "provavel"
   },
   "recuperacao_revela": {
    "sev": "média",
@@ -144,13 +147,15 @@
    "sev": "média",
    "titulo": "Mensagem de erro detalhada",
    "risco": "Stack trace / erro de banco mostra tecnologia, caminhos e trechos de código para o atacante.",
-   "correcao": "Desligar modo debug em produção e mostrar uma página de erro genérica."
+   "correcao": "Desligar modo debug em produção e mostrar uma página de erro genérica.",
+   "certeza": "provavel"
   },
   "listagem_diretorio": {
    "sev": "média",
    "titulo": "Listagem de diretório ativada",
    "risco": "Qualquer um vê todos os arquivos da pasta, inclusive os que não têm link.",
-   "correcao": "Desativar autoindex / Options -Indexes no servidor web."
+   "correcao": "Desativar autoindex / Options -Indexes no servidor web.",
+   "certeza": "provavel"
   },
   "conteudo_misto": {
    "sev": "média",
@@ -258,13 +263,15 @@
    "sev": "crítica",
    "titulo": "SQL Injection cego (por tempo)",
    "risco": "O banco não mostra erro, mas um comando enviado no parâmetro fez a resposta demorar o tempo pedido. Dá para ler o banco inteiro caractere por caractere, mesmo sem ver nenhuma mensagem.",
-   "correcao": "Usar consultas parametrizadas (prepared statements). Nunca montar SQL concatenando texto recebido."
+   "correcao": "Usar consultas parametrizadas (prepared statements). Nunca montar SQL concatenando texto recebido.",
+   "certeza": "provavel"
   },
   "cmd_injection": {
    "sev": "crítica",
    "titulo": "Execução de comando no servidor",
    "risco": "Um comando de sistema enviado no parâmetro fez a resposta demorar o tempo pedido: o servidor executou o comando. Em geral permite assumir o servidor por completo.",
-   "correcao": "Nunca passar valor recebido para o shell. Usar APIs que recebem argumentos em lista, com lista fixa do que é permitido."
+   "correcao": "Nunca passar valor recebido para o shell. Usar APIs que recebem argumentos em lista, com lista fixa do que é permitido.",
+   "certeza": "provavel"
   },
   "jwt_fraco": {
    "sev": "crítica",
@@ -282,7 +289,8 @@
    "sev": "alta",
    "titulo": "SQL Injection cego (verdadeiro/falso)",
    "risco": "A página responde de um jeito para uma condição verdadeira e de outro para uma falsa enviadas no parâmetro: dá para extrair o banco deduzindo bit a bit.",
-   "correcao": "Usar consultas parametrizadas (prepared statements)."
+   "correcao": "Usar consultas parametrizadas (prepared statements).",
+   "certeza": "indicio"
   },
   "forca_bruta": {
    "sev": "alta",
@@ -300,7 +308,8 @@
    "sev": "alta",
    "titulo": "Host header injection",
    "risco": "O servidor confia no cabeçalho Host enviado pelo cliente e o reflete em links. Muito usado para envenenar o link de redefinição de senha e levar a vítima a um site do atacante.",
-   "correcao": "Validar o Host contra uma lista fixa de domínios e montar os links com um domínio configurado, não com o Host recebido."
+   "correcao": "Validar o Host contra uma lista fixa de domínios e montar os links com um domínio configurado, não com o Host recebido.",
+   "certeza": "provavel"
   },
   "graphql_introspection": {
    "sev": "média",
@@ -367,6 +376,31 @@
    "titulo": "Script de outro site sem verificação de integridade (SRI)",
    "risco": "Um script vem de outro domínio sem o atributo integrity. Se aquele domínio for invadido, código malicioso roda no seu site.",
    "correcao": "Adicionar integrity (hash SRI) e crossorigin nas tags de script e link externas."
+  },
+  "testes_bloqueados": {
+   "sev": "info",
+   "titulo": "Testes de ataque barrados por firewall",
+   "risco": "Um firewall de aplicação (WAF) ou proteção da hospedagem barrou boa parte dos testes de ataque. As falhas que esses testes achariam podem existir e não aparecer neste relatório: o resultado está incompleto.",
+   "correcao": "Liberar o endereço IP do servidor da Sonda no firewall durante a varredura (regra de exceção só para esse IP) e rodar de novo. O firewall continua protegendo o resto do tráfego.",
+   "certeza": "confirmada"
+  }
+ },
+ "certezaPrefixo": {
+  "componente:": "provavel",
+  "nuclei:": "provavel"
+ },
+ "certezas": {
+  "confirmada": {
+   "nome": "Confirmada",
+   "explica": "A Sonda tem prova: o ataque funcionou de verdade (arquivo lido, pedido recebido, conta calculada) ou a configuração foi vista na resposta."
+  },
+  "provavel": {
+   "nome": "Provável",
+   "explica": "Evidência forte, repetida na confirmação, mas que depende de como o sistema trata o dado. Vale conferir antes de corrigir."
+  },
+  "indicio": {
+   "nome": "Indício",
+   "explica": "A resposta mudou de um jeito típico da falha. Pode ser comportamento normal do sistema: confira à mão."
   }
  }
 }

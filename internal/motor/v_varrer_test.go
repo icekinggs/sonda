@@ -109,6 +109,17 @@ func TestVVarreduraCompleta(t *testing.T) {
 		}
 	}
 
+	// Nível de certeza (2.1): prova, evidência forte ou indício.
+	for _, c := range [][2]string{{"arquivo_sensivel", "confirmada"}, {"ssti", "confirmada"}, {"path_traversal", "confirmada"},
+		{"sqli", "provavel"}, {"sqli_cego", "provavel"}, {"sqli_cego_bool", "indicio"}, {"componente:php", "provavel"}} {
+		if x := vUm(a, c[0]); x == nil || x.Certeza != c[1] {
+			t.Errorf("certeza de %s deveria ser %s: %+v", c[0], c[1], x)
+		}
+	}
+	if r.Precisao == nil || r.Precisao.Enviados < 50 || vUm(a, "testes_bloqueados") != nil {
+		t.Errorf("precisão: %+v", r.Precisao)
+	}
+
 	// Componentes com falha conhecida (CVE) e sem suporte
 	if php := vUm(a, "componente:php"); php == nil || php.Info == nil || php.Info.Sev != "crítica" {
 		t.Error("PHP 7.2.1 tem CVE crítica")

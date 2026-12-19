@@ -2,6 +2,7 @@ package motor
 
 import (
 	"context"
+	"math"
 	"net"
 	"net/http"
 	"os"
@@ -46,6 +47,11 @@ func (v *varredura) extras() {
 			vai(func() {
 				r := v.req(raiz+a.Caminho, OpcoesPedido{})
 				if r != nil && r.Status == 200 && a.Assinatura.MatchString(r.Corpo) {
+					// Site que responde 200 para qualquer endereço: um arquivo que certamente não existe não pode bater também.
+					if c := v.req(raiz+v.semArquivo(a.Caminho), OpcoesPedido{}); c != nil && c.Status == 200 && a.Assinatura.MatchString(c.Corpo) {
+						v.descartar()
+						return
+					}
 					v.add(a.Tipo, raiz+a.Caminho, m.Msg("arquivoExposto", "bytes", strconv.Itoa(m2Tam16(r.Corpo))), nil, nil)
 				}
 			})
@@ -60,7 +66,7 @@ func (v *varredura) extras() {
 			n++
 			vai(func() {
 				r := v.req(v.origem+p, OpcoesPedido{})
-				if r != nil && r.Status == 200 && ex.Listagem.MatchString(r.Corpo) {
+				if r != nil && r.Status == 200 && ex.Listagem.MatchString(r.Corpo) && v.listagemReal(v.origem+p) {
 					v.add("listagem_diretorio", v.origem+p, "", nil, nil)
 				}
 			})
@@ -153,6 +159,28 @@ func (v *varredura) extras() {
 		})
 	}
 	g.Wait()
+}
+
+// semArquivo: o mesmo caminho com o último nome trocado por um que não existe (/a/.env → /a/snd…-nao-existe.env).
+func (v *varredura) semArquivo(caminho string) string {
+	i := strings.LastIndex(caminho, "/")
+	pasta, nome := caminho[:i+1], caminho[i+1:]
+	return pasta + regras.Preencher(v.m.Precisao.NaoExiste, "marca", v.marca) + nome
+}
+
+// listagemReal: a "listagem de pasta" não aparece numa pasta que não existe (senão é a página padrão do site).
+func (v *varredura) listagemReal(endereco string) bool {
+	u := vURL(endereco, "")
+	if u == nil {
+		return true
+	}
+	u.Path = v.semArquivo(strings.TrimSuffix(u.Path, "/")) + "/"
+	u.RawQuery = ""
+	if c := v.req(u.String(), OpcoesPedido{}); c != nil && c.Status == 200 && v.m.Expressoes.Listagem.MatchString(c.Corpo) {
+		v.descartar()
+		return false
+	}
+	return true
 }
 
 // ---------- Arquivos .js do próprio site: segredos, source maps e bibliotecas com CVE ----------
@@ -292,39 +320,54 @@ func (v *varredura) testar(p *vPonto, nome string) {
 	m := v.m
 	ex := &m.Expressoes
 	pl := &m.Payloads
+	pr := &m.Precisao
 	lim := m.Limites
 	orig, _ := p.Params.Valor(nome)
 	onde := m.Msg("pontoParametro", "metodo", p.Metodo, "url", p.URL, "nome", nome)
 	ponto := p.jsonAchado(nome)
 	addP := func(id, ev string) { v.add(id, onde, ev, nil, ponto) }
+	addPC := func(id, ev, certeza string) { v.addC(id, onde, ev, nil, ponto, certeza) }
 	marca := func(s string) string { return regras.Preencher(s, "marca", v.marca) }
 	base := v.enviar(p, nome, orig)
 	corpoBase := ""
 	if base != nil {
 		corpoBase = base.Corpo
 	}
+	// ataque: um teste de ataque (conta para saber se um firewall barrou os testes).
+	ataque := func(valor string) *Resposta {
+		r := v.enviar(p, nome, valor)
+		v.notarAtaque(base, r)
+		return r
+	}
 
-	if x := v.enviar(p, nome, marca(pl.XSS)); x != nil && x.EhHtml() {
+	if x := ataque(marca(pl.XSS)); x != nil && x.EhHtml() {
 		if eco, err := regexp.Compile(marca(pl.XSSEco)); err == nil && eco.MatchString(x.Corpo) {
 			addP("xss_refletido", v.trecho(x.Corpo, strings.Index(x.Corpo, v.marca)))
 		}
 	}
 
-	if s := v.enviar(p, nome, orig+pl.SQLiErro); s != nil {
+	// SQLi por erro: a aspa dá erro de banco; se as aspas fechadas ('') não dão, a montagem do SQL está provada.
+	if s := ataque(orig + pl.SQLiErro); s != nil {
 		if se := ex.SQLErro.FindStringIndex(s.Corpo); se != nil && !ex.SQLErro.MatchString(corpoBase) {
-			addP("sqli", v.trecho(s.Corpo, se[0]))
+			certeza := ""
+			if pr.SQLiErroControle != "" {
+				if c := ataque(orig + pr.SQLiErroControle); c != nil && c.Corpo != "" && !ex.SQLErro.MatchString(c.Corpo) {
+					certeza = regras.CertezaConfirmada
+				}
+			}
+			addPC("sqli", v.trecho(s.Corpo, se[0]), certeza)
 		}
 	}
 
-	if t := v.enviar(p, nome, marca(pl.SSTI)); t != nil && strings.Contains(t.Corpo, marca(pl.SSTIEco)) {
+	if t := ataque(marca(pl.SSTI)); t != nil && strings.Contains(t.Corpo, marca(pl.SSTIEco)) {
 		addP("ssti", v.trecho(t.Corpo, strings.Index(t.Corpo, marca(pl.SSTITrecho))))
 	}
 
 	if ex.NomesRedir.MatchString(nome) {
-		o := v.enviar(p, nome, marca(pl.Redirecionamento))
-		loc := o.Cabecalho(vCabLocal)
-		if o != nil && o.Status >= 300 && o.Status < 400 && ex.RedirExterno.MatchString(loc) {
-			addP("open_redirect", m.Msg("redirLocation", "location", loc))
+		if o := ataque(marca(pl.Redirecionamento)); o != nil && o.Status >= 300 && o.Status < 400 {
+			if loc := o.Cabecalho(vCabLocal); ex.RedirExterno.MatchString(loc) {
+				addP("open_redirect", m.Msg("redirLocation", "location", loc))
+			}
 		}
 	}
 	if ex.NomesSSRF.MatchString(nome) || ex.URLAbsoluta.MatchString(orig) {
@@ -334,7 +377,7 @@ func (v *varredura) testar(p *vPonto, nome string) {
 			id := regras.Preencher(pl.SSRFId, "marca", v.marca, "n", strconv.Itoa(v.nSsrf))
 			v.mu.Unlock()
 			alvo := e.base + id
-			r := v.enviar(p, nome, alvo)
+			r := ataque(alvo)
 			if r != nil && strings.Contains(r.Corpo, regras.Preencher(pl.SSRFResposta, "id", id)) {
 				addP("ssrf", m.Msg("ssrfDireto", "alvo", alvo))
 			} else {
@@ -346,7 +389,7 @@ func (v *varredura) testar(p *vPonto, nome string) {
 	}
 	if ex.NomesArq.MatchString(nome) {
 		for _, t := range pl.Travessia {
-			a := v.enviar(p, nome, t)
+			a := ataque(t)
 			if a == nil {
 				continue
 			}
@@ -358,34 +401,37 @@ func (v *varredura) testar(p *vPonto, nome string) {
 	}
 
 	// CRLF: uma quebra de linha no parâmetro criou um cabeçalho de resposta novo.
-	if cr := v.enviar(p, nome, orig+marca(pl.CRLF)); cr.Cabecalho(pl.CRLFCabecalho) == v.marca {
+	if cr := ataque(orig + marca(pl.CRLF)); cr.Cabecalho(pl.CRLFCabecalho) == v.marca {
 		addP("crlf_injection", m.Msg("crlf"))
 	}
 
 	// SQLi cego booleano: condição verdadeira deixa a página igual à normal, condição falsa muda bastante.
-	// Todos os pares de payload têm de concordar, para não acusar página que varia sozinha.
+	// Todos os pares de payload têm de concordar, e a mudança tem de passar com folga a variação natural da página
+	// (token, horário, anúncio), medida pedindo a página normal mais vezes.
 	if b := m2Tam16(corpoBase); b > lim.CorpoMinimoBool && len(pl.SQLiBool) > 0 {
 		acertos, abortar := 0, false
+		var dfMin float64 = -1
 		for _, par := range pl.SQLiBool {
-			rt := v.enviar(p, nome, orig+par[0])
-			rf := v.enviar(p, nome, orig+par[1])
+			rt := ataque(orig + par[0])
+			rf := ataque(orig + par[1])
 			if rt == nil || rt.Corpo == "" || rf == nil || rf.Corpo == "" {
 				abortar = true
 				break
 			}
-			dt, df := float64(m2Tam16(rt.Corpo)-b), float64(m2Tam16(rf.Corpo)-b)
-			if dt < 0 {
-				dt = -dt
-			}
-			if df < 0 {
-				df = -df
-			}
+			dt, df := math.Abs(float64(m2Tam16(rt.Corpo)-b)), math.Abs(float64(m2Tam16(rf.Corpo)-b))
 			if dt <= float64(b)*lim.BoolIgual && df >= float64(b)*lim.BoolDiferente {
 				acertos++
+				if dfMin < 0 || df < dfMin {
+					dfMin = df
+				}
 			}
 		}
 		if !abortar && acertos == len(pl.SQLiBool) {
-			addP("sqli_cego_bool", m.Msg("sqliBool"))
+			if variacao := v.variacao(p, nome, orig, b); variacao >= 0 && dfMin >= variacao*pr.VariacaoFator {
+				addP("sqli_cego_bool", m.Msg("sqliBool"))
+			} else {
+				v.descartar()
+			}
 		}
 	}
 
@@ -407,28 +453,57 @@ func (v *varredura) testar(p *vPonto, nome string) {
 	if time.Since(t0) >= ms(lim.TempoBaseFator) {
 		return
 	}
+	// medir: quanto o pedido com espera de s segundos demorou (nil = sem resposta).
+	medir := func(tpl string, s int) (*Resposta, time.Duration) {
+		a0 := time.Now()
+		r := ataque(orig + m.ComTempo(tpl, s))
+		return r, time.Since(a0)
+	}
+	// atrasou: a espera pedida aconteceu e a espera 0 voltou rápido.
+	atrasou := func(tpl string) (bool, time.Duration, time.Duration) {
+		r1, d1 := medir(tpl, atraso)
+		if r1 == nil || d1 < ms(lim.TempoAtrasoFator) {
+			return false, d1, 0
+		}
+		_, d0 := medir(tpl, 0)
+		return d1-d0 >= ms(lim.TempoDiferencaFator), d1, d0
+	}
 	porTempo := func(lista []string, id string) {
 		for _, tpl := range lista {
 			if v.ctx.Err() != nil {
 				return
 			}
-			a0 := time.Now()
-			r1 := v.enviar(p, nome, orig+m.ComTempo(tpl, atraso))
-			d1 := time.Since(a0)
-			if r1 == nil || d1 < ms(lim.TempoAtrasoFator) {
+			ok, d1, d0 := atrasou(tpl)
+			if !ok {
 				continue
 			}
-			b0 := time.Now()
-			v.enviar(p, nome, orig+m.ComTempo(tpl, 0))
-			d0 := time.Since(b0)
-			if d1-d0 >= ms(lim.TempoDiferencaFator) {
-				addP(id, m.Msg("atrasoControlado", "comAtraso", vSegundos(d1), "atraso", strconv.Itoa(atraso), "semAtraso", vSegundos(d0)))
-				return
+			// Confirmação: o atraso tem de se repetir; lentidão passageira da rede não repete.
+			for i := 0; ok && i < pr.ConfirmacoesTempo; i++ {
+				ok, _, _ = atrasou(tpl)
 			}
+			if !ok {
+				v.descartar()
+				continue
+			}
+			addP(id, m.Msg("atrasoControlado", "comAtraso", vSegundos(d1), "atraso", strconv.Itoa(atraso), "semAtraso", vSegundos(d0)))
+			return
 		}
 	}
 	porTempo(m.Tempo.SQLi, "sqli_cego")
 	porTempo(m.Tempo.Comando, "cmd_injection")
+}
+
+// variacao: quanto o tamanho da página normal muda sozinho entre pedidos (-1 = algum pedido falhou).
+func (v *varredura) variacao(p *vPonto, nome, orig string, tamBase int) float64 {
+	maior := 0.0
+	for i := 1; i < v.m.Precisao.AmostrasBase; i++ {
+		r := v.enviar(p, nome, orig)
+		if r == nil || r.Corpo == "" {
+			return -1
+		}
+		maior = math.Max(maior, math.Abs(float64(m2Tam16(r.Corpo)-tamBase)))
+	}
+	return maior
 }
 
 // vSegundos: (ms / 1000).toFixed(1).

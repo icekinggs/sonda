@@ -449,7 +449,7 @@ func (v *varredura) passivo(r *Resposta) {
 	if e != nil {
 		v.add("erro_detalhado", r.URL, v.trecho(r.Corpo, e[0]), nil, nil)
 	}
-	if ex.Listagem.MatchString(r.Corpo) {
+	if ex.Listagem.MatchString(r.Corpo) && v.listagemReal(r.URL) {
 		v.add("listagem_diretorio", r.URL, "", nil, nil)
 	}
 	if v.https && r.EhHtml() {

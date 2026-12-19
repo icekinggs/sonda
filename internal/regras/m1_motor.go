@@ -147,6 +147,7 @@ type ExpressoesMotor struct {
 	PaginaRecuperacao ExprRegra `json:"paginaRecuperacao"` // endereço da recuperação de senha
 	TokenVolatil      ExprRegra `json:"tokenVolatil"`      // tokens/ids no texto (apagar só se tiver dígito)
 	DivisaoFrases     ExprRegra `json:"divisaoFrases"`     // grupo 1 = pontuação, que fica na frase anterior
+	Bloqueio          ExprRegra `json:"bloqueio"`          // página de bloqueio de firewall de aplicação (WAF)
 	Espacos           ExprRegra `json:"espacos"`           //
 }
 
@@ -166,6 +167,25 @@ type TempoMotor struct {
 	Marcador string   `json:"marcador"` // trocado pelos segundos nos payloads
 	SQLi     []string `json:"sqli"`
 	Comando  []string `json:"comando"`
+}
+
+// Firewall: cabeçalho de resposta que denuncia o firewall/CDN na frente do sistema.
+type Firewall struct {
+	Cabecalho string `json:"cabecalho"`
+	Nome      string `json:"nome"`
+}
+
+// PrecisaoMotor: confirmações antes de relatar e detecção de testes barrados (ver motor.json).
+type PrecisaoMotor struct {
+	ConfirmacoesTempo int        `json:"confirmacoesTempo"`
+	AmostrasBase      int        `json:"amostrasBase"`
+	VariacaoFator     float64    `json:"variacaoFator"`
+	BloqueioFracao    float64    `json:"bloqueioFracao"`
+	BloqueioMinimo    int        `json:"bloqueioMinimo"`
+	StatusBloqueio    []int      `json:"statusBloqueio"`
+	NaoExiste         string     `json:"naoExiste"`        // nome de arquivo que não existe; {marca}
+	SQLiErroControle  string     `json:"sqliErroControle"` // aspas fechadas: se não dá erro, o SQLi está confirmado
+	Firewalls         []Firewall `json:"firewalls"`
 }
 
 type TLSMotor struct {
@@ -274,6 +294,7 @@ type RegrasMotor struct {
 	Payloads    PayloadsMotor       `json:"payloads"`
 	MarcaBytes  int                 `json:"marcaBytes"`
 	Limites     LimitesMotor        `json:"limites"`
+	Precisao    PrecisaoMotor       `json:"precisao"`
 	Pacote      PacoteMotor         `json:"pacote"`
 	Mensagens   map[string]string   `json:"mensagens"`
 
