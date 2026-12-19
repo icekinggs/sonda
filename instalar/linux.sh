@@ -34,7 +34,7 @@ TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
 # Chave pública do projeto (a mesma embutida no executável): confere que o executável é o publicado.
 cat > "$TMP/chave.pem" <<'EOF'
 -----BEGIN PUBLIC KEY-----
-MCowBQYDK2VwAyEAwPqkoLGg0x1HhGpdRLa2tx352BMVVbcBu1xi1nrL1MY=
+MCowBQYDK2VwAyEA5DWhdeAaL6ps4bCmMoJrHyn5PjtTrfoMs8PkZ6H5X2I=
 -----END PUBLIC KEY-----
 EOF
 conferir() { # conferir ARQUIVO ARQUIVO.sig -> 0 se a assinatura confere

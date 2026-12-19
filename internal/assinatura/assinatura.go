@@ -20,7 +20,7 @@ const (
 )
 
 // chavePublica: chave Ed25519 do projeto (base64 dos 32 bytes).
-const chavePublica = "wPqkoLGg0x1HhGpdRLa2tx352BMVVbcBu1xi1nrL1MY="
+const chavePublica = "5DWhdeAaL6ps4bCmMoJrHyn5PjtTrfoMs8PkZ6H5X2I="
 
 // Prefixo: o que vem antes dos bytes assinados.
 func Prefixo(tipo string) []byte { return []byte("sonda-" + tipo + "-v1\n") }
