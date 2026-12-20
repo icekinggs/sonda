@@ -3043,3 +3043,27 @@ html.tema-escuro .novidades-fundo { background: rgba(0, 0, 0, 0.6); }
 .proprias-ia { display: grid; gap: var(--e-2); margin: 0 0 var(--e-4); padding: 0; list-style: none; }
 .propria-ia { display: flex; justify-content: space-between; align-items: flex-start; gap: var(--e-3); padding: var(--e-3); border: var(--linha); border-radius: var(--r-2); }
 .propria-ia p { margin-top: 2px; }
+
+/* Relatório: topo enxuto e filtros (Sonda 2.5) */
+.relatorio-cabecalho { gap: var(--e-4); margin-bottom: var(--e-6); }
+.relatorio-resumo { margin-top: var(--e-2); font-size: var(--t-13); color: var(--texto-2); font-variant-numeric: tabular-nums; }
+.relatorio-resumo [aria-hidden] { color: var(--texto-3); margin: 0 2px; }
+.detalhes-varredura > summary { display: inline-flex; align-items: center; gap: var(--e-1); cursor: pointer; list-style: none; font-size: var(--t-13); color: var(--texto-2); font-weight: var(--peso-medio); }
+.detalhes-varredura > summary::-webkit-details-marker { display: none; }
+.detalhes-varredura > summary:hover { color: var(--texto); }
+.detalhes-varredura > summary .icone { transition: transform var(--transicao); }
+.detalhes-varredura[open] > summary .icone { transform: rotate(90deg); }
+.detalhes-varredura[open] > .metadados { margin-top: var(--e-4); padding-top: var(--e-4); border-top: var(--linha); }
+.regua-item--ativo { background: var(--fundo-sutil); box-shadow: inset 0 -2px 0 var(--marca); }
+.filtros-falhas { display: flex; flex-wrap: wrap; align-items: center; gap: var(--e-3) var(--e-6); padding-bottom: var(--e-4); border-bottom: var(--linha); }
+.filtro-grupo { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.filtro-rotulo { font-size: var(--t-12); color: var(--texto-3); margin-right: 2px; }
+.filtro-chip { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border: var(--linha); border-radius: 999px; font-size: var(--t-13); color: var(--texto-2); text-decoration: none; background: var(--superficie); }
+.filtro-chip:hover { color: var(--texto); border-color: var(--texto-3); text-decoration: none; }
+.filtro-chip--ativo { color: var(--marca-texto); border-color: var(--marca); background: var(--fundo-sutil); font-weight: var(--peso-medio); }
+.filtro-chip .nivel { margin-right: -2px; }
+.filtro-num { font-size: var(--t-12); color: var(--texto-3); font-variant-numeric: tabular-nums; }
+.filtro-chip--ativo .filtro-num { color: inherit; }
+.filtro-resumo { flex-basis: 100%; font-size: var(--t-13); color: var(--texto-2); }
+.vazio--compacto { padding: var(--e-8) 0; }
+.relatorio-cabecalho > .alerta { margin-bottom: 0; }

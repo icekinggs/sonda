@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"regexp"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -120,7 +122,7 @@ func TestRelatorioImpressaoConformidade(t *testing.T) {
 				links = r.Links
 			}
 			sis := sistemaB(k.Sistema)
-			texto(t, "relatório "+nome, TelaRelatorio(c, v, quem, OpRelatorio{Anterior: anterior, Sistema: sis, Links: links}), k.Relatorio)
+			texto(t, "relatório "+nome, semTopoRelatorio(TelaRelatorio(c, v, quem, OpRelatorio{Anterior: anterior, Sistema: sis, Links: links})), semTopoRelatorio(k.Relatorio))
 			texto(t, "impressão "+nome, TelaImpressao(c, v, quem, OpImpressao{Anterior: anterior, Sistema: sis}), k.Impressao)
 			texto(t, "conformidade "+nome, TelaConformidade(c, v, quem, OpConformidade{Sistema: sis}), k.Conformidade)
 			D.Preferencias.Chamados, D.Preferencias.Empresa = chamados, emp
@@ -213,6 +215,86 @@ func TestRelatorioCerteza(t *testing.T) {
 		// Relatório anterior à 2.1: sem selo nem legenda.
 		if html := TelaRelatorio(c, v, "Ana", OpRelatorio{}); strings.Contains(html, "selo-certeza") || strings.Contains(html, "Testes de ataque") {
 			t.Error("relatório antigo não ganha selo de certeza")
+		}
+	})
+}
+
+// semTopoRelatorio: o relatório sem o topo redesenhado na Sonda 2.5 (cabeçalho, régua de gravidade e filtros).
+// O resto (cada falha, tratamento, retestes, CVEs, lateral) continua comparado com a versão em JavaScript.
+var reTopoRelatorio = []*regexp.Regexp{
+	regexp.MustCompile(`(?s)<header class="relatorio-cabecalho">.*?</header>`),
+	regexp.MustCompile(`(?s)<section class="regua mb-6".*?</section>`),
+	regexp.MustCompile(`(?s)<nav class="filtros-falhas.*?</nav>`),
+}
+
+func semTopoRelatorio(h string) string {
+	for _, re := range reTopoRelatorio {
+		h = re.ReplaceAllString(h, "")
+	}
+	return h
+}
+
+// Topo do relatório (Sonda 2.5): linha de resumo, menu Baixar, detalhes técnicos, aviso de firewall e filtros.
+func TestRelatorioTopoEFiltros(t *testing.T) {
+	comDadosB(t, func(r *referenciaB) {
+		var v *banco.Varredura
+		for _, x := range D.Varreduras {
+			if x.Situacao == "concluída" && len(x.Achados) > 3 && x.SistemaID != "" {
+				v = x
+				break
+			}
+		}
+		if v == nil {
+			t.Fatal("sem varredura de exemplo")
+		}
+		copia := *v
+		copia.Achados = append([]banco.Achado{}, v.Achados...)
+		for i := range copia.Achados {
+			copia.Achados[i].Certeza = []string{"confirmada", "indicio"}[i%2]
+		}
+		copia.Precisao = &banco.Precisao{Enviados: 120, Bloqueados: 3, Firewall: "Cloudflare"}
+		c := &Ctx{U: usuarioB(r.Casos[0].U), CSRF: "tok", Agora: agora}
+		todas := Agrupar(abertos(&copia))
+		h := TelaRelatorio(c, &copia, "Ana", OpRelatorio{})
+		for _, x := range []string{`<p class="relatorio-resumo">Concluída em `, "por Ana", `<details class="detalhes-varredura">`, "<dt>Parâmetros testados</dt>",
+			`href="/falhas.csv?varredura=` + copia.ID + `" download>`, `Dados completos (JSON)`, "O firewall (Cloudflare) barrou 3 testes de ataque.",
+			`<nav class="filtros-falhas`, `href="/varreduras/` + copia.ID + `?certeza=confirmada#t-falhas"`, `grupo-desconsideradas`} {
+			if !strings.Contains(h, x) && !(x == `grupo-desconsideradas` && len(Agrupar(copia.Achados)) == len(todas)) {
+				t.Errorf("relatório sem %q", x)
+			}
+		}
+		if strings.Contains(h, "Mostrando ") {
+			t.Error("sem filtro não mostra o resumo do filtro")
+		}
+		// Filtro por gravidade: só as falhas dela, régua marcada, resumo com limpar, sem desconsideradas.
+		sev := todas[0].Info.Sev
+		n := 0
+		for _, g := range todas {
+			if g.Info.Sev == sev {
+				n++
+			}
+		}
+		hf := TelaRelatorio(c, &copia, "Ana", OpRelatorio{Filtro: FiltroRelatorio{Gravidade: sev}})
+		if strings.Count(hf, `<details class="falha`) != n {
+			t.Errorf("filtro por gravidade: %d falhas, esperava %d", strings.Count(hf, `<details class="falha`), n)
+		}
+		for _, x := range []string{"Mostrando " + strconv.Itoa(n) + " de ", "Limpar filtro", `regua-item--ativo" aria-current="true"`, `filtro-chip filtro-chip--ativo`} {
+			if !strings.Contains(hf, x) {
+				t.Errorf("filtro sem %q", x)
+			}
+		}
+		if strings.Contains(hf, "grupo-desconsideradas") {
+			t.Error("filtro não mostra desconsideradas")
+		}
+		// Filtro sem resultado: mensagem e caminho de volta.
+		hv := TelaRelatorio(c, &copia, "Ana", OpRelatorio{Filtro: FiltroRelatorio{Novas: true}})
+		if !strings.Contains(hv, "Nenhuma falha com este filtro.") {
+			t.Error("filtro vazio sem mensagem")
+		}
+		// Sem bloqueio, sem aviso de firewall.
+		copia.Precisao = &banco.Precisao{Enviados: 120}
+		if strings.Contains(TelaRelatorio(c, &copia, "Ana", OpRelatorio{}), "barrou") {
+			t.Error("aviso de firewall sem bloqueio")
 		}
 	})
 }

@@ -573,6 +573,84 @@ func bResumoIAImpressao(v *banco.Varredura) string {
 `
 }
 
+// bAvisoFirewall: destaque quando o firewall barrou testes (falhas podem ter ficado escondidas).
+func bAvisoFirewall(v *banco.Varredura) string {
+	p := v.Precisao
+	if p == nil || p.Bloqueados == 0 {
+		return ""
+	}
+	quem := "Um firewall"
+	if p.Firewall != "" {
+		quem = "O firewall (" + Esc(p.Firewall) + ")"
+	}
+	return alerta("aviso", `<strong>`+quem+` barrou `+plural(p.Bloqueados, "teste de ataque", "testes de ataque")+`.</strong> Falhas podem ter ficado escondidas. Para uma varredura completa, libere o IP do servidor da Sonda no firewall durante o teste.`)
+}
+
+// bFiltros: a barra de filtros da lista de falhas (por link: funciona sem JavaScript e dá para mandar o endereço).
+func bFiltros(v *banco.Varredura, f FiltroRelatorio, ativos []Grupo, idsAnt map[string]bool, mostradas int) string {
+	if len(ativos) < 2 && !f.ativo() {
+		return ""
+	}
+	chip := func(rotulo string, n int, alvo FiltroRelatorio, ativo bool) string {
+		cls, aria := "filtro-chip", ""
+		if ativo {
+			cls, aria = "filtro-chip filtro-chip--ativo", ` aria-current="true"`
+		}
+		num := ""
+		if n >= 0 {
+			num = ` <span class="filtro-num">` + strconv.Itoa(n) + `</span>`
+		}
+		return `<a class="` + cls + `" href="` + Esc(alvo.url(v.ID)) + `"` + aria + `>` + rotulo + num + `</a>`
+	}
+	// Gravidade
+	porSev := map[string]int{}
+	porCerteza := map[string]int{}
+	novas := 0
+	for i := range ativos {
+		porSev[ativos[i].Info.Sev]++
+		porCerteza[bCertezaGrupo(&ativos[i])]++
+		if idsAnt != nil && !idsAnt[ativos[i].ID] {
+			novas++
+		}
+	}
+	semG := f
+	semG.Gravidade = ""
+	grupoG := chip("Todas", len(ativos), semG, f.Gravidade == "")
+	for _, k := range regras.Atual().Gravidades {
+		if porSev[k] == 0 {
+			continue
+		}
+		x := f
+		x.Gravidade = k
+		grupoG += chip(nivel(k)+indef(Rotulo, k), porSev[k], x, f.Gravidade == k)
+	}
+	linhas := `<div class="filtro-grupo"><span class="filtro-rotulo">Gravidade</span>` + grupoG + `</div>`
+	if bTemCerteza(ativos) {
+		semC := f
+		semC.Certeza = ""
+		grupoC := chip("Todas", -1, semC, f.Certeza == "")
+		for _, k := range regras.OrdemCertezas {
+			if porCerteza[k] == 0 {
+				continue
+			}
+			x := f
+			x.Certeza = k
+			grupoC += chip(Esc(regras.Atual().Certezas[k].Nome), porCerteza[k], x, f.Certeza == k)
+		}
+		linhas += `<div class="filtro-grupo"><span class="filtro-rotulo">Certeza</span>` + grupoC + `</div>`
+	}
+	if novas > 0 {
+		x := f
+		x.Novas = !f.Novas
+		linhas += `<div class="filtro-grupo"><span class="filtro-rotulo">Desde a anterior</span>` + chip("Só as novas", novas, x, f.Novas) + `</div>`
+	}
+	resumo := ""
+	if f.ativo() {
+		resumo = `<p class="filtro-resumo">Mostrando ` + strconv.Itoa(mostradas) + ` de ` + plural(len(ativos), "falha aberta", "falhas abertas") + `. <a href="` + Esc(FiltroRelatorio{}.url(v.ID)) + `">Limpar filtro</a></p>`
+	}
+	return `<nav class="filtros-falhas nao-imprimir mb-4" aria-label="Filtrar falhas">` + linhas + resumo + `</nav>`
+}
+
 // bTextoFora: a explicação da seção Desconsideradas (menciona a IA só se ela descartou alguma).
 func bTextoFora(v *banco.Varredura, fora []Grupo, sem, com string) string {
 	for _, g := range fora {
@@ -726,6 +804,35 @@ type OpRelatorio struct {
 	Anterior *banco.Varredura      // última concluída do mesmo sistema antes desta (nil = sem comparação)
 	Sistema  *banco.Sistema        // cadastro do sistema (nil se não existe mais)
 	Links    []banco.Compartilhado // links compartilhados desta varredura
+	Filtro   FiltroRelatorio       // o que mostrar na lista de falhas (zero = tudo)
+}
+
+// FiltroRelatorio: filtros da lista de falhas, vindos do endereço (?gravidade=&certeza=&novas=1).
+type FiltroRelatorio struct {
+	Gravidade string
+	Certeza   string
+	Novas     bool
+}
+
+func (f FiltroRelatorio) ativo() bool { return f.Gravidade != "" || f.Certeza != "" || f.Novas }
+
+// url: o endereço do relatório com este filtro.
+func (f FiltroRelatorio) url(id string) string {
+	var q []string
+	if f.Gravidade != "" {
+		q = append(q, "gravidade="+bEncodeURI(f.Gravidade))
+	}
+	if f.Certeza != "" {
+		q = append(q, "certeza="+bEncodeURI(f.Certeza))
+	}
+	if f.Novas {
+		q = append(q, "novas=1")
+	}
+	u := "/varreduras/" + id
+	if len(q) > 0 {
+		u += "?" + strings.Join(q, "&")
+	}
+	return u + "#t-falhas"
 }
 
 // TelaRelatorio: o relatório de uma varredura. Usa c.Agora (relativa, prazos, links vencidos).
@@ -871,19 +978,34 @@ func TelaRelatorio(c *Ctx, v *banco.Varredura, quem string, op OpRelatorio) stri
 	}
 	evolucao := ""
 	if v.SistemaID != "" {
-		evolucao = `<a class="botao botao--secundario" href="/evolucao/` + v.SistemaID + `">` + ic("sobe") + `Evolução do sistema</a>`
+		evolucao = `<a class="botao botao--secundario" href="/evolucao/` + v.SistemaID + `">` + ic("sobe") + `Evolução</a>`
 	}
 	metaHTML := ""
 	for _, m := range meta {
 		metaHTML += `<div class="metadado"><dt>` + m[0] + `</dt><dd>` + m[1] + `</dd></div>`
 	}
+	// Uma linha com o essencial; o resto fica em "Detalhes técnicos".
+	situacaoTxt := map[string]string{"concluída": "Concluída", "cancelada": "Cancelada", "falhou": "Falhou", "interrompida": "Interrompida"}[v.Situacao]
+	if situacaoTxt == "" {
+		situacaoTxt = Esc(v.Situacao)
+	}
+	resumoLinha := []string{situacaoTxt + ` em ` + fim, `<span title="Início: ` + dataCompleta(v.Inicio) + `">` + dur + `</span>`, `por ` + Esc(quem), `perfil ` + Esc(nomePerfil)}
+	if loginOk(v) {
+		resumoLinha = append(resumoLinha, "com login")
+	} else {
+		resumoLinha = append(resumoLinha, "sem login")
+	}
+	if temPaginas {
+		resumoLinha = append(resumoLinha, plural(int(paginas), "página", "páginas"))
+	}
+	baixar := `<details class="confirmar menu-acoes"><summary class="botao botao--secundario">` + ic("baixar") + `Baixar` + ic("baixo", "icone--14") + `</summary><div class="confirmar-caixa menu-acoes-caixa"><a class="botao botao--fantasma" href="/falhas.csv?varredura=` + v.ID + `" download>` + ic("baixar") + `Planilha (CSV)</a><a class="botao botao--fantasma" href="/varreduras/` + v.ID + `.json" download>` + ic("json") + `Dados completos (JSON)</a></div></details>`
 	cabeca := `<header class="relatorio-cabecalho">
   <div class="relatorio-topo">
-    <div class="titulo-bloco"><p class="sobretitulo">` + migalha("/varreduras", "Varreduras", "Relatório de varredura") + `</p><h1 class="titulo-pagina">` + titulo + `</h1><p class="relatorio-endereco">` + Esc(v.Alvo) + `</p></div>
-    <div class="acoes nao-imprimir"><a class="botao botao--secundario" href="/varreduras/` + v.ID + `/imprimir">` + ic("imprimir") + `Versão para imprimir</a><a class="botao botao--secundario" href="/varreduras/` + v.ID + `/conformidade">` + ic("escudo") + `Mapa de conformidade</a>` + evolucao + `<a class="botao botao--secundario" href="/falhas.csv?varredura=` + v.ID + `" download>` + ic("baixar") + `Planilha</a><a class="botao botao--secundario" href="/varreduras/` + v.ID + `.json" download>` + ic("json") + `Baixar JSON</a>` + excluir + `</div>
+    <div class="titulo-bloco"><p class="sobretitulo">` + migalha("/varreduras", "Varreduras", "Relatório de varredura") + `</p><h1 class="titulo-pagina">` + titulo + `</h1><p class="relatorio-endereco">` + Esc(v.Alvo) + `</p><p class="relatorio-resumo">` + strings.Join(resumoLinha, ` <span aria-hidden="true">·</span> `) + `</p></div>
+    <div class="acoes nao-imprimir"><a class="botao botao--secundario" href="/varreduras/` + v.ID + `/imprimir">` + ic("imprimir") + `Versão para imprimir</a><a class="botao botao--secundario" href="/varreduras/` + v.ID + `/conformidade">` + ic("escudo") + `Conformidade</a>` + evolucao + baixar + excluir + `</div>
   </div>
-  <dl class="metadados">` + metaHTML + `</dl>
-  ` + bFaixaLogin(v, sistema, admin) + `
+  <details class="detalhes-varredura"><summary>` + ic("direita", "icone--14") + `Detalhes técnicos da varredura</summary><dl class="metadados">` + metaHTML + `</dl></details>
+  ` + bAvisoFirewall(v) + bFaixaLogin(v, sistema, admin) + `
 </header>` + avisos(c) + estado
 	vazio := func(tipo, icone, t, texto string, extra ...string) string {
 		return `<div class="vazio"><span class="vazio-icone vazio-icone--` + tipo + `">` + ic(icone) + `</span><h2 class="vazio-titulo">` + t + `</h2><p class="vazio-texto">` + texto + `</p>` + ou(extra, 0, "") + `</div>`
@@ -934,28 +1056,52 @@ func TelaRelatorio(c *Ctx, v *banco.Varredura, quem string, op OpRelatorio) stri
 	regua := `<section class="regua mb-6" aria-label="Resumo por gravidade"><div class="regua-item regua-item--risco"><div class="risco-geral"><span class="risco-rotulo">Risco geral</span><span class="risco-valor risco-valor--` + indef(cl, pior) + `">` + nivel(pior) + indef(Rotulo, pior) + `</span><span class="risco-nota">Definido pela falha mais grave encontrada.</span></div><svg class="distribuicao" viewBox="0 0 1000 8" preserveAspectRatio="none" aria-hidden="true" focusable="false">` + distribuicao + `</svg></div>`
 	for _, k := range grav {
 		if n[k] != 0 {
-			regua += `<a class="regua-item regua-item--` + indef(cl, k) + `" href="#grupo-` + indef(cl, k) + `"><span class="regua-rotulo">` + nivel(k) + indef(Rotulo, k) + `</span><span class="regua-numero">` + strconv.Itoa(n[k]) + `</span></a>`
+			fk := op.Filtro
+			fk.Gravidade = k
+			atual := ""
+			if op.Filtro.Gravidade == k {
+				fk.Gravidade, atual = "", ` regua-item--ativo" aria-current="true`
+			}
+			regua += `<a class="regua-item regua-item--` + indef(cl, k) + atual + `" href="` + Esc(fk.url(v.ID)) + `" title="Mostrar só estas"><span class="regua-rotulo">` + nivel(k) + indef(Rotulo, k) + `</span><span class="regua-numero">` + strconv.Itoa(n[k]) + `</span></a>`
 		} else {
 			regua += `<div class="regua-item regua-item--` + indef(cl, k) + `"><span class="regua-rotulo">` + nivel(k) + indef(Rotulo, k) + `</span><span class="regua-numero">0</span></div>`
 		}
 	}
 	regua += `</section>`
+	f := op.Filtro
+	passa := func(g *Grupo) bool {
+		return (f.Gravidade == "" || g.Info.Sev == f.Gravidade) && (f.Certeza == "" || bCertezaGrupo(g) == f.Certeza) && (!f.Novas || idsAnt != nil && !idsAnt[g.ID])
+	}
 	secoes := ""
 	indice := ""
+	mostradas := 0
 	for _, k := range grav {
-		if n[k] == 0 {
+		nk := 0
+		for i := range ativos {
+			if ativos[i].Info.Sev == k && passa(&ativos[i]) {
+				nk++
+			}
+		}
+		if nk == 0 {
 			continue
 		}
-		secoes += `<section class="grupo-gravidade" aria-labelledby="grupo-` + indef(cl, k) + `"><h3 class="grupo-gravidade-titulo" id="grupo-` + indef(cl, k) + `">` + indef(pluralSev, k) + ` <span class="contagem">` + strconv.Itoa(n[k]) + `</span></h3>`
+		mostradas += nk
+		secoes += `<section class="grupo-gravidade" aria-labelledby="grupo-` + indef(cl, k) + `"><h3 class="grupo-gravidade-titulo" id="grupo-` + indef(cl, k) + `">` + indef(pluralSev, k) + ` <span class="contagem">` + strconv.Itoa(nk) + `</span></h3>`
 		for i := range ativos {
-			if ativos[i].Info.Sev == k {
+			if ativos[i].Info.Sev == k && passa(&ativos[i]) {
 				secoes += bFalhaHTML(&ativos[i], gestao(&ativos[i]))
 			}
 		}
 		secoes += `</section>`
-		indice += `<li><a href="#grupo-` + indef(cl, k) + `"><span>` + indef(pluralSev, k) + `</span><span class="num">` + strconv.Itoa(n[k]) + `</span></a></li>`
+		indice += `<li><a href="#grupo-` + indef(cl, k) + `"><span>` + indef(pluralSev, k) + `</span><span class="num">` + strconv.Itoa(nk) + `</span></a></li>`
 	}
-	secoes += secaoFora
+	if f.ativo() {
+		if mostradas == 0 {
+			secoes = `<div class="vazio vazio--compacto"><p class="vazio-texto">Nenhuma falha com este filtro. <a href="` + Esc(FiltroRelatorio{}.url(v.ID)) + `">Mostrar todas</a></p></div>`
+		}
+	} else {
+		secoes += secaoFora
+	}
 	// Novas e corrigidas em relação à anterior. Só numa varredura concluída a ausência quer dizer "corrigida".
 	novas := 0
 	if idsAnt != nil {
@@ -1049,7 +1195,7 @@ func TelaRelatorio(c *Ctx, v *banco.Varredura, quem string, op OpRelatorio) stri
 	if admin && v.Situacao == "concluída" {
 		compartilhar = bBlocoCompartilhar(c, v, op.Links)
 	}
-	return Layout(tituloTela, cabeca+regua+bBlocoIA(c, v, ativos)+`
+	return Layout(tituloTela, cabeca+regua+bBlocoIA(c, v, ativos)+bFiltros(v, f, ativos, idsAnt, mostradas)+`
 <div class="relatorio-corpo">
   <section aria-labelledby="t-falhas">
     <div class="secao-cabecalho"><h2 class="secao-titulo" id="t-falhas">Falhas abertas`+ateParada+` <span class="contagem">`+strconv.Itoa(total)+`</span></h2><span class="secao-descricao">Agrupadas por tipo, da mais grave para a mais leve. Críticas e altas já vêm abertas.`+legenda+`</span></div>

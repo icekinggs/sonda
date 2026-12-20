@@ -251,10 +251,14 @@ func r1Quem(d *banco.Dados, v *banco.Varredura) string {
 }
 
 // r1Relatorio: responde o relatório (com erro ou link novo em c).
-func (s *Servidor) r1Relatorio(w http.ResponseWriter, status int, c telas.Ctx, v *banco.Varredura) {
+func (s *Servidor) r1Relatorio(w http.ResponseWriter, status int, c telas.Ctx, v *banco.Varredura, filtro ...telas.FiltroRelatorio) {
 	d := s.D
 	d.Mu.RLock()
-	h := telas.TelaRelatorio(&c, v, r1Quem(d, v), r1Extra(d, v))
+	op := r1Extra(d, v)
+	if len(filtro) > 0 {
+		op.Filtro = filtro[0]
+	}
+	h := telas.TelaRelatorio(&c, v, r1Quem(d, v), op)
 	d.Mu.RUnlock()
 	s.Responder(w, status, h)
 }
@@ -290,7 +294,7 @@ func r1DaVarredura(s *Servidor, w http.ResponseWriter, p *Pedido) bool {
 	voltar := func() { s.Ir(w, "/varreduras/"+v.ID) }
 	switch {
 	case acao == "" && f == nil:
-		s.r1Relatorio(w, 200, p.C, v)
+		s.r1Relatorio(w, 200, p.C, v, r1Filtro(p.Req))
 		return true
 
 	case acao == "/compartilhar" && f != nil && admin:
@@ -653,4 +657,25 @@ func (s *Servidor) r1Retestar(w http.ResponseWriter, p *Pedido, v *banco.Varredu
 	}
 	d.Auditar(u.Login, "falha_retestada", v.Sistema+": "+r1Titulo(itens[0], fid)+": "+res, p.IP)
 	s.Ir(w, "/varreduras/"+v.ID+"?ok=retestada#"+r1Ancora(fid))
+}
+
+// r1Filtro: os filtros da lista de falhas que vêm no endereço; valor desconhecido é ignorado.
+func r1Filtro(r *http.Request) telas.FiltroRelatorio {
+	var f telas.FiltroRelatorio
+	if r == nil {
+		return f
+	}
+	q := r.URL.Query()
+	for _, g := range regras.Atual().Gravidades {
+		if q.Get("gravidade") == g {
+			f.Gravidade = g
+		}
+	}
+	for _, c := range regras.OrdemCertezas {
+		if q.Get("certeza") == c {
+			f.Certeza = c
+		}
+	}
+	f.Novas = q.Get("novas") == "1"
+	return f
 }
