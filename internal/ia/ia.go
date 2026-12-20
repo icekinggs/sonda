@@ -292,6 +292,22 @@ const (
 	TextoResumo   = "resumo"
 )
 
+// Analisar: uma análise pronta ou uma pergunta livre sobre a varredura. tarefa vem depois do contexto comum
+// (instrucoes.analise); dados vira JSON depois de mascarado. A tarefa também passa por Mascarar.
+func Analisar(ctx context.Context, cfg Config, tarefa string, dados any, hosts []string) (string, string, error) {
+	sv := servico()
+	b, err := json.Marshal(dados)
+	if err != nil {
+		return "", "", err
+	}
+	instrucoes := sv.Instrucoes.Analise + "\n\nTarefa:\n" + Mascarar(Cortar(tarefa, 4000), hosts)
+	txt, modelo, err := pedir(ctx, cfg, instrucoes, Mascarar(string(b), hosts), nil, 0)
+	if err != nil {
+		return "", "", err
+	}
+	return Cortar(txt, 20000), modelo, nil
+}
+
 // Escrever: a explicação de uma falha ou o resumo da varredura. dados vira JSON depois de mascarado.
 func Escrever(ctx context.Context, cfg Config, tipo string, dados any, hosts []string) (string, string, error) {
 	sv := servico()

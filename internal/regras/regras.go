@@ -482,6 +482,14 @@ type ModeloIA struct {
 	Reserva bool   `json:"reserva"`
 }
 
+// AnaliseProntaIA: um pedido pronto à IA sobre a varredura (botão no relatório; pode rodar em toda varredura).
+type AnaliseProntaIA struct {
+	ID         string `json:"id"`
+	Titulo     string `json:"titulo"`
+	Descricao  string `json:"descricao"`
+	Instrucoes string `json:"instrucoes"`
+}
+
 // ProvedorIA: um serviço de IA que o administrador pode escolher. Protocolo "anthropic" (biblioteca oficial)
 // ou "openai" (padrão /chat/completions). URL vazia: anthropic usa enderecos.anthropic; livre exige a URL na tela.
 type ProvedorIA struct {
@@ -503,15 +511,17 @@ const (
 
 // ServicoIA: o bloco "ia" do servicos.json.
 type ServicoIA struct {
-	Provedores     []ProvedorIA `json:"provedores"`
-	Modelos        []ModeloIA   `json:"modelos"`
-	Padrao         string       `json:"padrao"`
-	MaxTriagem     int          `json:"maxTriagem"`
-	MaxLocais      int          `json:"maxLocais"`
-	MaxEvidencia   int          `json:"maxEvidencia"`
-	TokensResposta int64        `json:"tokensResposta"`
-	Esforco        string       `json:"esforco"`
+	Provedores     []ProvedorIA      `json:"provedores"`
+	Modelos        []ModeloIA        `json:"modelos"`
+	Padrao         string            `json:"padrao"`
+	MaxTriagem     int               `json:"maxTriagem"`
+	MaxLocais      int               `json:"maxLocais"`
+	MaxEvidencia   int               `json:"maxEvidencia"`
+	TokensResposta int64             `json:"tokensResposta"`
+	Esforco        string            `json:"esforco"`
+	Analises       []AnaliseProntaIA `json:"analises"`
 	Instrucoes     struct {
+		Analise  string `json:"analise"` // contexto comum das análises prontas e da pergunta livre
 		Triagem  string `json:"triagem"`
 		Explicar string `json:"explicar"`
 		Resumo   string `json:"resumo"`

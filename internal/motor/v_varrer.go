@@ -493,5 +493,41 @@ func (v *varredura) resultado() Resultado {
 	if v.op.Login2 != nil {
 		r.Sessao2 = v.sessao2
 	}
+	r.Superficie = v.superficie()
 	return r
+}
+
+// maxSuperficie: quantas entradas do mapa do sistema a varredura guarda.
+const maxSuperficie = 200
+
+// superficie: os pontos testados como "MÉTODO /caminho (nomes dos parâmetros)", sem host, sem valores, sem repetir.
+// Chamar com v.mu travado.
+func (v *varredura) superficie() []string {
+	var l []string
+	visto := map[string]bool{}
+	for _, p := range v.pontos {
+		u, err := url.Parse(p.URL)
+		if err != nil {
+			continue
+		}
+		caminho := u.EscapedPath()
+		if caminho == "" {
+			caminho = "/"
+		}
+		x := p.Metodo + " " + caminho
+		if nomes := p.Params.nomes(); len(nomes) > 0 {
+			x += " (" + strings.Join(nomes, ", ") + ")"
+		}
+		if p.JSON {
+			x += " [JSON]"
+		}
+		if !visto[x] {
+			visto[x] = true
+			l = append(l, x)
+			if len(l) >= maxSuperficie {
+				break
+			}
+		}
+	}
+	return l
 }

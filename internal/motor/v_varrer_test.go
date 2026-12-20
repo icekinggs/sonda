@@ -119,6 +119,20 @@ func TestVVarreduraCompleta(t *testing.T) {
 	if r.Precisao == nil || r.Precisao.Enviados < 50 || vUm(a, "testes_bloqueados") != nil {
 		t.Errorf("precisão: %+v", r.Precisao)
 	}
+	// Mapa do sistema para a IA: método, caminho e nomes dos parâmetros, sem host, sem valores, sem repetir.
+	if len(r.Superficie) == 0 || len(r.Superficie) > maxSuperficie {
+		t.Errorf("superfície: %d entradas", len(r.Superficie))
+	}
+	vistoS := map[string]bool{}
+	for _, x := range r.Superficie {
+		if strings.Contains(x, "://") || strings.Contains(x, "?") || strings.Contains(x, "=") || vistoS[x] || !strings.Contains(x, " /") {
+			t.Errorf("entrada da superfície fora do formato: %q", x)
+		}
+		vistoS[x] = true
+	}
+	if _, ok := r.Campos()["superficie"]; !ok {
+		t.Error("superficie fora dos campos da varredura")
+	}
 
 	// Componentes com falha conhecida (CVE) e sem suporte
 	if php := vUm(a, "componente:php"); php == nil || php.Info == nil || php.Info.Sev != "crítica" {

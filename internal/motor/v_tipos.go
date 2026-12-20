@@ -92,6 +92,7 @@ type Resultado struct {
 	API        *Sessao // só se procurou/leu especificação
 	Navegador  *Sessao // só se abriu o navegador
 	Precisao   *banco.Precisao
+	Superficie []string // "MÉTODO /caminho (parâmetros)": o mapa do sistema, sem valores (para a IA)
 	temLogin2  bool
 }
 
@@ -122,6 +123,9 @@ func (r Resultado) Campos() map[string]any {
 	}
 	if r.Precisao != nil {
 		m["precisao"] = r.Precisao
+	}
+	if len(r.Superficie) > 0 {
+		m["superficie"] = r.Superficie
 	}
 	return m
 }

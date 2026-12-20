@@ -1,6 +1,7 @@
 package telas
 
 import (
+	"strconv"
 	"strings"
 
 	"github.com/icekinggs/sonda/internal/banco"
@@ -90,6 +91,7 @@ func TelaIA(c Ctx, cfg *banco.ConfigIA) string {
     <label class="caixa-selecao"><input type="checkbox" name="triagem" value="1"` + dChecked(dMarcadoForm(&c, "triagem", cfg.Triagem || !ligada)) + `><span class="caixa-selecao-texto">Revisar com IA em cada varredura</span><span class="campo-dica">Última etapa da varredura, antes do relatório sair. A IA confere as falhas Provável e Indício (as Confirmadas já têm prova) e diz se a evidência sustenta a falha.</span></label>
     <label class="caixa-selecao"><input type="checkbox" name="filtrar" value="1"` + dChecked(dMarcadoForm(&c, "filtrar", cfg.Filtrar || !ligada)) + `><span class="caixa-selecao-texto">Tirar do relatório o que a IA julgar alarme falso</span><span class="campo-dica">A falha vai para Desconsideradas, com o motivo, e sai da contagem, do risco geral, dos avisos e dos chamados. Qualquer pessoa da equipe desfaz com Manter no relatório. Falha Confirmada nunca é tirada.</span></label>
   </fieldset>
+  ` + dAutomaticas(&c, cfg) + `
   <div class="formulario-acoes"><button class="botao botao--primario" type="submit">Salvar</button><button class="botao botao--secundario" type="submit" name="testar" value="1">` + ic("check") + `Salvar e testar</button>` + desligar + `</div>
 </form>
 <aside class="prosa pequeno">
@@ -105,8 +107,80 @@ func TelaIA(c Ctx, cfg *banco.ConfigIA) string {
   <h2 class="lado-titulo mt-4">Custo</h2>
   <p>O provedor cobra por uso, na conta da chave. Uma explicação ou um resumo custa centavos; a revisão automática é um pedido por varredura.</p>
 </aside>
-</div>`
+</div>` + dProprias(&c, ligada, cfg)
 	return Layout("Inteligência artificial", corpo, &c, "ia", "")
+}
+
+// AnaliseDef: uma análise que a IA sabe fazer (pronta, do servicos.json, ou própria, criada pelo administrador).
+type AnaliseDef struct {
+	ID, Titulo, Descricao, Instrucoes string
+	Propria                           bool
+}
+
+// AnalisesIA: as análises prontas e as próprias, nessa ordem.
+func AnalisesIA() []AnaliseDef {
+	var l []AnaliseDef
+	for _, a := range regras.ServicosExternos().IA.Analises {
+		l = append(l, AnaliseDef{ID: a.ID, Titulo: a.Titulo, Descricao: a.Descricao, Instrucoes: a.Instrucoes})
+	}
+	if D != nil && D.Preferencias.IA != nil {
+		for _, a := range D.Preferencias.IA.Proprias {
+			l = append(l, AnaliseDef{ID: a.ID, Titulo: a.Titulo, Descricao: "Análise criada pela equipe.", Instrucoes: a.Instrucoes, Propria: true})
+		}
+	}
+	return l
+}
+
+// AnaliseIADe: a análise com esse id.
+func AnaliseIADe(id string) (AnaliseDef, bool) {
+	for _, a := range AnalisesIA() {
+		if a.ID == id {
+			return a, true
+		}
+	}
+	return AnaliseDef{}, false
+}
+
+func contem(l []string, x string) bool {
+	for _, y := range l {
+		if y == x {
+			return true
+		}
+	}
+	return false
+}
+
+// dAutomaticas: as análises que rodam em toda varredura (caixas "auto" do formulário principal).
+func dAutomaticas(c *Ctx, cfg *banco.ConfigIA) string {
+	marcadas := cfg.Automaticas
+	if c.Form != nil {
+		marcadas = strings.Split(c.Form["auto"], ",")
+	}
+	var b strings.Builder
+	for _, a := range AnalisesIA() {
+		b.WriteString(`<label class="caixa-selecao"><input type="checkbox" name="auto" value="` + Esc(a.ID) + `"` + dChecked(contem(marcadas, a.ID)) + `><span class="caixa-selecao-texto">` + Esc(a.Titulo) + `</span><span class="campo-dica">` + Esc(a.Descricao) + `</span></label>`)
+	}
+	return `<fieldset class="formulario-grupo"><legend class="formulario-grupo-titulo">Análises em toda varredura</legend><p class="campo-dica">Marcadas rodam sozinhas no fim de cada varredura e já aparecem prontas no relatório. As outras ficam como botão no relatório. Cada uma é um pedido à IA.</p>` + b.String() + `</fieldset>`
+}
+
+// dProprias: as análises criadas pela equipe (criar e apagar). Só com a IA ligada.
+func dProprias(c *Ctx, ligada bool, cfg *banco.ConfigIA) string {
+	if !ligada {
+		return ""
+	}
+	lista := ""
+	for _, a := range cfg.Proprias {
+		lista += `<li class="propria-ia"><div><strong>` + Esc(a.Titulo) + `</strong><p class="texto-2 pequeno">` + Esc(dCortar(a.Instrucoes, 220)) + `</p></div><form method="post" action="/ia">` + campoCsrf(c) + `<input type="hidden" name="acao" value="propria-remover"><input type="hidden" name="id" value="` + Esc(a.ID) + `"><button class="botao botao--fantasma botao--pequeno" type="submit">` + ic("x") + `Apagar</button></form></li>`
+	}
+	if lista != "" {
+		lista = `<ul class="proprias-ia">` + lista + `</ul>`
+	}
+	return `<section class="painel painel-corpo mt-6" aria-labelledby="t-proprias"><h2 class="secao-titulo" id="t-proprias">Análises próprias</h2><p class="secao-descricao mb-4">Escreva o que a IA deve fazer com os dados da varredura (falhas, tecnologias e mapa do sistema). A análise vira um botão no relatório e pode rodar em toda varredura.</p>` + lista + `
+<form class="formulario" method="post" action="/ia">` + campoCsrf(c) + `<input type="hidden" name="acao" value="propria-nova">
+  ` + campo("ia-propria-titulo", "Nome", `<input class="entrada" id="ia-propria-titulo" name="titulo" maxlength="80" required placeholder="Ex.: Checklist para a auditoria interna">`) + `
+  ` + campo("ia-propria-texto", "O que a IA deve fazer", `<textarea class="entrada" name="instrucoes" rows="4" maxlength="3000" required placeholder="Ex.: Monte um checklist do que precisa ser apresentado à auditoria interna sobre estas falhas, com o responsável sugerido para cada item."></textarea>`, opCampo{Dica: "Peça análise e orientação. A Sonda já avisa a IA que o uso é defensivo e esconde endereços e segredos."}) + `
+  <div class="formulario-acoes"><button class="botao botao--secundario" type="submit">` + ic("ia") + `Criar análise</button></div>
+</form></section>`
 }
 
 // nomeModeloIA: o nome do modelo para mostrar ("" vira o padrão).
@@ -274,8 +348,57 @@ func bBlocoIA(c *Ctx, v *banco.Varredura, grupos []Grupo) string {
 	if a != nil && a.Erro != "" {
 		erro = `<span class="campo-dica">Última tentativa automática: ` + Esc(a.Erro) + `</span>`
 	}
+	analises := bAnalisesIA(c, v)
 	if botoes == "" && erro == "" {
-		return resumo
+		return resumo + analises
 	}
-	return resumo + `<div class="acoes acoes-ia nao-imprimir mb-6">` + botoes + erro + `</div>`
+	return resumo + `<div class="acoes acoes-ia nao-imprimir mb-6">` + botoes + erro + `</div>` + analises
+}
+
+// bAnalisesIA: as análises e perguntas feitas, os botões das que faltam e a pergunta livre.
+func bAnalisesIA(c *Ctx, v *banco.Varredura) string {
+	a := iaDe(v)
+	feitas := ""
+	if a != nil {
+		for _, d := range AnalisesIA() {
+			if t := a.Analises[d.ID]; t != nil {
+				feitas += bTextoIADetalhe("analise-"+d.ID, Esc(d.Titulo), t)
+			}
+		}
+		for i := range a.Perguntas {
+			q := &a.Perguntas[i]
+			feitas += bTextoIADetalhe("pergunta-"+strconv.Itoa(i+1), `Pergunta: `+Esc(q.Pergunta), &banco.TextoIA{Texto: q.Texto, Modelo: q.Modelo, Em: q.Em, Por: q.Por})
+		}
+	}
+	pode := IALigada() && v.Enxugada == "" && v.Situacao != "rodando" && c != nil && c.U != nil
+	acoes := ""
+	if pode {
+		for _, d := range AnalisesIA() {
+			if a != nil && a.Analises[d.ID] != nil {
+				continue
+			}
+			acoes += `<form method="post" action="/varreduras/` + v.ID + `/ia-analise">` + campoCsrf(c) + `<input type="hidden" name="analise" value="` + Esc(d.ID) + `"><button class="botao botao--secundario botao--pequeno" type="submit" title="` + Esc(d.Descricao) + `">` + ic("ia") + Esc(d.Titulo) + `</button></form>`
+		}
+		if acoes != "" {
+			acoes = `<div class="acoes acoes-ia nao-imprimir">` + acoes + `</div>`
+		}
+		acoes += `<form class="pergunta-ia nao-imprimir" method="post" action="/varreduras/` + v.ID + `/ia-pergunta">` + campoCsrf(c) + `<label class="campo-rotulo" for="ia-pergunta">Pergunte à IA sobre esta varredura</label><div class="pergunta-ia-linha"><textarea class="entrada" id="ia-pergunta" name="pergunta" rows="2" maxlength="1000" required placeholder="Ex.: Quais destas falhas alguém de fora conseguiria usar primeiro? O que muda se colocarmos o sistema atrás de VPN?"></textarea><button class="botao botao--primario" type="submit">Perguntar</button></div><span class="campo-dica">A IA responde com base nesta varredura. Leva até um minuto.</span></form>`
+	}
+	if feitas == "" && acoes == "" {
+		return ""
+	}
+	return `<section class="painel analises-ia mb-6" aria-labelledby="t-analises-ia"><div class="secao-cabecalho"><h2 class="secao-titulo" id="t-analises-ia">` + ic("ia") + `Análises com IA</h2><span class="secao-descricao">Prontas ou feitas pela equipe, sobre as falhas, as tecnologias e o mapa do sistema. Confira antes de agir.</span></div>` + feitas + acoes + `</section>`
+}
+
+func bTextoIADetalhe(ancora, titulo string, t *banco.TextoIA) string {
+	return `<details class="analise-ia" id="` + Esc(ancora) + `" open><summary><span class="analise-ia-titulo">` + titulo + `</span><span class="texto-3 minimo">` + Esc(nomeModeloIA(t.Modelo)) + `, ` + dataCompleta(t.Em) + `</span></summary><div class="ia-texto prosa">` + TextoIAHTML(t.Texto) + `</div></details>`
+}
+
+// dCortar: no máximo n letras, com reticências.
+func dCortar(t string, n int) string {
+	r := []rune(t)
+	if len(r) <= n {
+		return t
+	}
+	return string(r[:n]) + "…"
 }

@@ -555,11 +555,21 @@ func bTemCerteza(grupos []Grupo) bool {
 
 // bResumoIAImpressao: o resumo para a diretoria escrito pela IA, se houver (versão para imprimir).
 func bResumoIAImpressao(v *banco.Varredura) string {
-	if v.IA == nil || v.IA.Resumo == nil {
+	if v.IA == nil {
 		return ""
 	}
+	analises := ""
+	for _, d := range AnalisesIA() {
+		if t := v.IA.Analises[d.ID]; t != nil {
+			analises += `<h2 class="doc-secao-titulo">` + Esc(d.Titulo) + `</h2><div class="doc-ia">` + TextoIAHTML(t.Texto) + `</div><p class="doc-nota">Análise escrita com inteligência artificial (` + Esc(nomeModeloIA(t.Modelo)) + `) em ` + dataCompleta(t.Em) + `.</p>
+`
+		}
+	}
+	if v.IA.Resumo == nil {
+		return analises
+	}
 	r := v.IA.Resumo
-	return `<h2 class="doc-secao-titulo">Para a diretoria</h2><div class="doc-ia">` + TextoIAHTML(r.Texto) + `</div><p class="doc-nota">Texto escrito com inteligência artificial (` + Esc(nomeModeloIA(r.Modelo)) + `) em ` + dataCompleta(r.Em) + `, a partir das falhas acima.</p>
+	return analises + `<h2 class="doc-secao-titulo">Para a diretoria</h2><div class="doc-ia">` + TextoIAHTML(r.Texto) + `</div><p class="doc-nota">Texto escrito com inteligência artificial (` + Esc(nomeModeloIA(r.Modelo)) + `) em ` + dataCompleta(r.Em) + `, a partir das falhas acima.</p>
 `
 }
 

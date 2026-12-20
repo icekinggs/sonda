@@ -162,8 +162,28 @@ type AnaliseIA struct {
 	Triagem     map[string]*OpiniaoIA `json:"triagem,omitempty"`
 	Explicacoes map[string]*TextoIA   `json:"explicacoes,omitempty"`
 	Resumo      *TextoIA              `json:"resumo,omitempty"`
-	Erro        string                `json:"erro,omitempty"` // a última tentativa automática que falhou
+	Analises    map[string]*TextoIA   `json:"analises,omitempty"`  // análises prontas e próprias, por id
+	Perguntas   []PerguntaIA          `json:"perguntas,omitempty"` // perguntas livres, na ordem
+	Erro        string                `json:"erro,omitempty"`      // a última tentativa automática que falhou
 	Resto       Resto                 `json:"-"`
+}
+
+// PerguntaIA: uma pergunta livre sobre a varredura e a resposta da IA.
+type PerguntaIA struct {
+	Pergunta string `json:"pergunta"`
+	Texto    string `json:"texto"`
+	Modelo   string `json:"modelo"`
+	Em       string `json:"em"`
+	Por      string `json:"por,omitempty"`
+	Resto    Resto  `json:"-"`
+}
+
+// AnaliseIAPropria: uma análise criada pelo administrador (mesmo formato das prontas do servicos.json).
+type AnaliseIAPropria struct {
+	ID         string `json:"id"`
+	Titulo     string `json:"titulo"`
+	Instrucoes string `json:"instrucoes"`
+	Resto      Resto  `json:"-"`
 }
 
 // ConfigIA: a inteligência artificial (preferencias.ia). Chave cifrada no cofre.
@@ -175,9 +195,12 @@ type ConfigIA struct {
 	Modelos  []string `json:"modelos,omitempty"` // os que o provedor listou no último teste (sugestões do campo)
 	Triagem  bool     `json:"triagem,omitempty"` // revisão pela IA no fim de cada varredura
 	Filtrar  bool     `json:"filtrar,omitempty"` // tirar das contas o que a revisão julgar alarme falso
-	Por      string   `json:"por,omitempty"`
-	Em       string   `json:"em,omitempty"`
-	Resto    Resto    `json:"-"`
+	// Automaticas: ids das análises (prontas ou próprias) que rodam no fim de toda varredura.
+	Automaticas []string           `json:"automaticas,omitempty"`
+	Proprias    []AnaliseIAPropria `json:"proprias,omitempty"`
+	Por         string             `json:"por,omitempty"`
+	Em          string             `json:"em,omitempty"`
+	Resto       Resto              `json:"-"`
 }
 
 // Precisao: o que a varredura fez para não errar (testes de ataque enviados, barrados e alarmes descartados).
@@ -215,6 +238,7 @@ type Varredura struct {
 	Retestes   map[string]json.RawMessage `json:"retestes,omitempty"`
 	Enxugada   string                     `json:"enxugada,omitempty"` // ISO de quando o prazo de guarda apagou os detalhes
 	Precisao   *Precisao                  `json:"precisao,omitempty"`
+	Superficie []string                   `json:"superficie,omitempty"` // mapa do sistema (método, caminho, nomes dos parâmetros)
 	IA         *AnaliseIA                 `json:"ia,omitempty"`
 	Resto      Resto                      `json:"-"`
 }
@@ -515,6 +539,22 @@ func (x *ConfigIA) UnmarshalJSON(b []byte) error {
 }
 func (x ConfigIA) MarshalJSON() ([]byte, error) {
 	type a ConfigIA
+	return gravarComResto(a(x), x.Resto)
+}
+func (x *PerguntaIA) UnmarshalJSON(b []byte) error {
+	type a PerguntaIA
+	return lerComRestoEm[a](b, (*a)(x))
+}
+func (x PerguntaIA) MarshalJSON() ([]byte, error) {
+	type a PerguntaIA
+	return gravarComResto(a(x), x.Resto)
+}
+func (x *AnaliseIAPropria) UnmarshalJSON(b []byte) error {
+	type a AnaliseIAPropria
+	return lerComRestoEm[a](b, (*a)(x))
+}
+func (x AnaliseIAPropria) MarshalJSON() ([]byte, error) {
+	type a AnaliseIAPropria
 	return gravarComResto(a(x), x.Resto)
 }
 func (x *Precisao) UnmarshalJSON(b []byte) error {

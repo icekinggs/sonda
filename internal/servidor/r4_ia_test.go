@@ -4,6 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"net/http/httptest"
+	"net/url"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -169,6 +171,57 @@ func TestR4IA(t *testing.T) {
 	}
 	r3Tem(t, a.auditoria(), "ia_mantida|Portal: ", "auditoria de manter")
 
+	// Análises: própria criada na tela, automática na varredura, botão no relatório e pergunta livre.
+	r3Tem(t, a.pedir("/ia", map[string]string{"acao": "propria-nova", "titulo": "Auditoria", "instrucoes": "curta"}).html, "de 20 a 3000 letras", "própria curta")
+	r3Tem(t, a.pedir("/ia", map[string]string{"acao": "propria-nova", "titulo": "Auditoria interna", "instrucoes": "Monte o checklist para a auditoria interna com responsável por item."}).html, "Análise criada: Auditoria interna", "própria criada")
+	propria := a.s.D.Preferencias.IA.Proprias[0].ID
+	req := map[string]string{"provedor": "anthropic", "modelo": "claude-opus-5-5", "triagem": "1", "filtrar": "1"}
+	r = a.pedirMulti("/ia", req, map[string][]string{"auto": {"plano", propria, "inventada"}})
+	r3Tem(t, r.html, "Inteligência artificial salva", "salvar automáticas")
+	if got := strings.Join(a.s.D.Preferencias.IA.Automaticas, ","); got != "plano,"+propria || len(a.s.D.Preferencias.IA.Proprias) != 1 {
+		t.Fatalf("automáticas: %q", got)
+	}
+	resposta.Store("Corrija primeiro o SQL.\n- Esta semana: SQL")
+	v3 := &banco.Varredura{ID: banco.NovoID(), Sistema: sis.Nome, SistemaID: sis.ID, Alvo: "https://loja.empresa.com.br/", Inicio: "2026-12-02T10:00:00.000Z", Situacao: "rodando",
+		Superficie: []string{"POST /login (usuario, senha)", "GET /pedido/7 (id)"},
+		Achados:    []banco.Achado{{ID: "arquivo_sensivel", URL: "https://loja.empresa.com.br/.env", Evidencia: "APP_KEY=x", Certeza: "confirmada"}}}
+	a.s.D.Varreduras[v3.ID] = v3
+	r4RevisaoNaVarredura(context.Background(), a.s, v3)
+	if v3.IA == nil || v3.IA.Analises["plano"] == nil || v3.IA.Analises[propria] == nil {
+		t.Fatalf("análises automáticas: %+v", v3.IA)
+	}
+	b, _ = json.Marshal(pedidos.lista()[len(pedidos.lista())-1])
+	if !strings.Contains(string(b), "POST /login (usuario, senha)") || !strings.Contains(string(b), "checklist para a auditoria") || strings.Contains(string(b), "loja.empresa") {
+		t.Fatalf("pedido da análise: %s", b)
+	}
+	v3.Situacao = "concluída"
+	rel = a.pedir("/varreduras/"+v3.ID, nil).html
+	r3Tem(t, rel, "Análises com IA", "bloco de análises")
+	r3Tem(t, rel, `id="analise-plano"`, "análise automática no relatório")
+	r3Tem(t, rel, `name="analise" value="lgpd"`, "botão da análise que falta")
+	r3Tem(t, rel, `/ia-pergunta`, "pergunta livre")
+	resposta.Store("Riscos para dados pessoais: o .env.")
+	if r = a.pedir("/varreduras/"+v3.ID+"/ia-analise", map[string]string{"analise": "lgpd"}); r.status != 303 || !strings.Contains(r.local, "#analise-lgpd") {
+		t.Fatalf("análise pelo botão: %d %s", r.status, r.local)
+	}
+	r3Tem(t, a.pedir("/varreduras/"+v3.ID+"/ia-pergunta", map[string]string{"pergunta": "oi"}).html, "de 5 a 1000 letras", "pergunta curta")
+	resposta.Store("Primeiro o arquivo .env.")
+	if r = a.pedir("/varreduras/"+v3.ID+"/ia-pergunta", map[string]string{"pergunta": "O que alguém de fora usaria primeiro? Meu e-mail é ana@empresa.com.br"}); r.status != 303 || !strings.Contains(r.local, "#pergunta-1") {
+		t.Fatalf("pergunta: %d %s", r.status, r.html)
+	}
+	b, _ = json.Marshal(pedidos.lista()[len(pedidos.lista())-1])
+	if strings.Contains(string(b), "ana@empresa") {
+		t.Fatal("pergunta enviada sem mascarar")
+	}
+	rel = a.pedir("/varreduras/"+v3.ID, nil).html
+	r3Tem(t, rel, "Pergunta: O que alguém de fora usaria primeiro?", "pergunta no relatório")
+	r3Tem(t, rel, "Primeiro o arquivo .env.", "resposta no relatório")
+	r3Tem(t, a.pedir("/varreduras/"+v3.ID+"/imprimir", nil).html, "Riscos para dados pessoais", "análise na impressão")
+	r3Tem(t, a.pedir("/ia", map[string]string{"acao": "propria-remover", "id": propria}).html, "Análise apagada", "apagar própria")
+	if len(a.s.D.Preferencias.IA.Proprias) != 0 || strings.Join(a.s.D.Preferencias.IA.Automaticas, ",") != "plano" {
+		t.Fatal("apagar própria não limpou as automáticas")
+	}
+
 	// Outro provedor (compatível com OpenAI): a chave salva da Anthropic não serve; o teste lista os modelos.
 	r3Tem(t, a.pedir("/ia", map[string]string{"provedor": "outro", "endereco": api.URL + "/v1"}).html, "informe a chave de novo", "trocou de provedor")
 	r = a.pedir("/ia", map[string]string{"provedor": "outro", "endereco": api.URL + "/v1", "chave": "sk-ant-boa", "testar": "1"})
@@ -195,4 +248,19 @@ func TestR4IA(t *testing.T) {
 	if strings.Contains(rel, "/ia-explicar") || !strings.Contains(rel, "Resumo vindo de outro provedor.") {
 		t.Fatal("desligada: sem botões, com o texto antigo")
 	}
+}
+
+// pedirMulti: POST com campos de vários valores (caixas marcadas).
+func (a *r3Amb) pedirMulti(caminho string, campos map[string]string, multi map[string][]string) r3Resp {
+	a.t.Helper()
+	v := url.Values{"csrf": {a.csrf}}
+	for k, x := range campos {
+		v.Set(k, x)
+	}
+	for k, l := range multi {
+		v[k] = l
+	}
+	req := httptest.NewRequest("POST", caminho, strings.NewReader(v.Encode()))
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	return a.enviar(req)
 }

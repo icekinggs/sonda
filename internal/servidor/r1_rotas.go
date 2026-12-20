@@ -63,7 +63,7 @@ var motorReteste func(ctx context.Context, op OpcoesReteste) (ResultadoReteste, 
 
 var (
 	r1ReEvolucao   = regexp.MustCompile(`^/evolucao/([0-9a-f-]{36})$`)
-	r1ReVarredura  = regexp.MustCompile(`^/varreduras/([0-9a-f-]{36})(\.json|/imprimir|/cancelar|/excluir|/tratar|/retestar|/chamado|/conformidade|/compartilhar|/compartilhar/revogar|/ia-explicar|/ia-resumo|/ia-triagem|/ia-manter)?$`)
+	r1ReVarredura  = regexp.MustCompile(`^/varreduras/([0-9a-f-]{36})(\.json|/imprimir|/cancelar|/excluir|/tratar|/retestar|/chamado|/conformidade|/compartilhar|/compartilhar/revogar|/ia-explicar|/ia-resumo|/ia-triagem|/ia-manter|/ia-analise|/ia-pergunta)?$`)
 	r1ReUUID       = regexp.MustCompile(`^[0-9a-f-]{36}$`)
 	r1ReHostLivre  = regexp.MustCompile(`(?i)^[a-z0-9.-]{1,253}(:\d{1,5})?$`)
 	r1ReHostBase   = regexp.MustCompile(`^[A-Za-z0-9.:\[\]-]{1,260}$`)

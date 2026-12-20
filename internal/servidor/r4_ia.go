@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -159,24 +160,18 @@ func (s *Servidor) r4Triagem(ctx context.Context, cfg ia.Config, v *banco.Varred
 // varredura conclui do mesmo jeito e o erro aparece no relatório.
 func r4RevisaoNaVarredura(ctxVarredura context.Context, s *Servidor, v *banco.Varredura) {
 	cfg, auto, ok := s.r4Cfg()
-	if !ok || !auto || !r4Ocupar(v.ID) {
+	d := s.D
+	d.Mu.RLock()
+	var automaticas []string
+	if ok {
+		automaticas = append(automaticas, d.Preferencias.IA.Automaticas...)
+	}
+	d.Mu.RUnlock()
+	if !ok || (!auto && len(automaticas) == 0) || !r4Ocupar(v.ID) {
 		return
 	}
 	defer r4Liberar(v.ID)
-	d := s.D
-	d.Mu.Lock()
-	n := len(r4Duvidosas(v))
-	if n > 0 {
-		v.Fase = "Revisão pela IA"
-	}
-	d.Mu.Unlock()
-	if n == 0 {
-		return
-	}
-	d.SalvarVarredura(v)
-	ctx, fim := context.WithTimeout(ctxVarredura, 5*time.Minute)
-	defer fim()
-	if _, err := s.r4Triagem(ctx, cfg, v, "sonda", ""); err != nil {
+	falhou := func(err error) {
 		d.Mu.Lock()
 		if v.IA == nil {
 			v.IA = &banco.AnaliseIA{}
@@ -184,6 +179,91 @@ func r4RevisaoNaVarredura(ctxVarredura context.Context, s *Servidor, v *banco.Va
 		v.IA.Erro = err.Error()
 		d.Mu.Unlock()
 	}
+	if auto {
+		d.Mu.Lock()
+		n := len(r4Duvidosas(v))
+		if n > 0 {
+			v.Fase = "Revisão pela IA"
+		}
+		d.Mu.Unlock()
+		if n > 0 {
+			d.SalvarVarredura(v)
+			ctx, fim := context.WithTimeout(ctxVarredura, 5*time.Minute)
+			_, err := s.r4Triagem(ctx, cfg, v, "sonda", "")
+			fim()
+			if err != nil {
+				falhou(err)
+			}
+		}
+	}
+	for _, id := range automaticas {
+		def, existe := telas.AnaliseIADe(id)
+		if !existe || ctxVarredura.Err() != nil {
+			continue
+		}
+		d.Mu.Lock()
+		v.Fase = "IA: " + def.Titulo
+		d.Mu.Unlock()
+		d.SalvarVarredura(v)
+		ctx, fim := context.WithTimeout(ctxVarredura, 4*time.Minute)
+		err := s.r4Analise(ctx, cfg, v, def, "sonda", "")
+		fim()
+		if err != nil {
+			falhou(err)
+		}
+	}
+}
+
+// r4Analise: roda uma análise (pronta ou própria) e grava na varredura.
+func (s *Servidor) r4Analise(ctx context.Context, cfg ia.Config, v *banco.Varredura, def telas.AnaliseDef, quem, ip string) error {
+	d := s.D
+	d.Mu.RLock()
+	dados, hosts, nome := r4DadosAnalise(v), r4Hosts(d, v), v.Sistema
+	d.Mu.RUnlock()
+	texto, modelo, err := ia.Analisar(ctx, cfg, def.Instrucoes, dados, hosts)
+	if err != nil {
+		d.Auditar(quem, "ia_falhou", nome+": "+def.Titulo+": "+err.Error(), ip)
+		return err
+	}
+	d.Mu.Lock()
+	if v.IA == nil {
+		v.IA = &banco.AnaliseIA{}
+	}
+	if v.IA.Analises == nil {
+		v.IA.Analises = map[string]*banco.TextoIA{}
+	}
+	v.IA.Analises[def.ID] = &banco.TextoIA{Texto: texto, Modelo: modelo, Em: banco.AgoraISO(), Por: quem}
+	d.Mu.Unlock()
+	d.SalvarVarredura(v)
+	d.Auditar(quem, "ia_usada", nome+": "+def.Titulo+" ("+modelo+")", ip)
+	return nil
+}
+
+// maxPerguntas: quantas perguntas livres cada varredura guarda (as mais antigas saem).
+const maxPerguntas = 30
+
+// r4DadosAnalise: o que as análises e a pergunta livre recebem (mascarado depois, em ia.Analisar).
+// Chamar com d.Mu travado.
+func r4DadosAnalise(v *banco.Varredura) map[string]any {
+	grupos := telas.GruposAbertos(v)
+	var falhas []map[string]any
+	for i := range grupos {
+		g := &grupos[i]
+		f := r4Falha(g)
+		x := map[string]any{"titulo": g.Info.Titulo, "gravidade": g.Info.Sev, "risco": g.Info.Risco, "locais": len(g.Itens), "exemplos": primeiros(f.Locais, 3)}
+		if c := telas.CertezaDoGrupo(g); c != "" {
+			x["certeza"] = c
+		}
+		if v.IA != nil && v.IA.Triagem[g.ID] != nil {
+			x["revisaoIA"] = v.IA.Triagem[g.ID].Veredito
+		}
+		falhas = append(falhas, x)
+		if len(falhas) >= 40 {
+			break
+		}
+	}
+	return map[string]any{"perfilDaVarredura": v.Perfil, "comLogin": v.Logado, "paginas": v.Paginas, "abertasPorGravidade": telas.ContagemAbertas(v),
+		"falhas": falhas, "tecnologias": r4Tecnologias(telas.Agrupar(v.Achados)), "mapaDoSistema": v.Superficie}
 }
 
 // r4AcaoIA: os botões do relatório (/ia-explicar, /ia-resumo, /ia-triagem). Responde na hora (leva até um minuto).
@@ -219,6 +299,47 @@ func (s *Servidor) r4AcaoIA(w http.ResponseWriter, p *Pedido, v *banco.Varredura
 	defer fim()
 
 	switch acao {
+	case "/ia-analise":
+		def, existe := telas.AnaliseIADe(p.F.Get("analise"))
+		if !existe {
+			s.Ir(w, "/varreduras/"+v.ID)
+			return
+		}
+		if err := s.r4Analise(ctx, cfg, v, def, u.Login, p.IP); err != nil {
+			erro(502, def.Titulo+": a IA não respondeu: "+err.Error()+".")
+			return
+		}
+		s.Ir(w, "/varreduras/"+v.ID+"?ok=ia#analise-"+def.ID)
+
+	case "/ia-pergunta":
+		q := strings.TrimSpace(strings.ReplaceAll(p.F.Get("pergunta"), "\r", ""))
+		if tamanhoJS(q) < 5 || tamanhoJS(q) > 1000 {
+			erro(400, "Escreva uma pergunta de 5 a 1000 letras.")
+			return
+		}
+		d.Mu.RLock()
+		dados, hosts, nome := r4DadosAnalise(v), r4Hosts(d, v), v.Sistema
+		d.Mu.RUnlock()
+		texto, modelo, err := ia.Analisar(ctx, cfg, "Responda à pergunta da equipe sobre esta varredura. Se os dados não bastarem para responder, diga o que falta.\n\nPergunta: "+q, dados, hosts)
+		if err != nil {
+			d.Auditar(u.Login, "ia_falhou", nome+": pergunta: "+err.Error(), p.IP)
+			erro(502, "A resposta não veio: "+err.Error()+".")
+			return
+		}
+		d.Mu.Lock()
+		if v.IA == nil {
+			v.IA = &banco.AnaliseIA{}
+		}
+		v.IA.Perguntas = append(v.IA.Perguntas, banco.PerguntaIA{Pergunta: q, Texto: texto, Modelo: modelo, Em: banco.AgoraISO(), Por: u.Login})
+		if len(v.IA.Perguntas) > maxPerguntas {
+			v.IA.Perguntas = v.IA.Perguntas[len(v.IA.Perguntas)-maxPerguntas:]
+		}
+		n := len(v.IA.Perguntas)
+		d.Mu.Unlock()
+		d.SalvarVarredura(v)
+		d.Auditar(u.Login, "ia_usada", nome+": pergunta livre ("+modelo+")", p.IP)
+		s.Ir(w, "/varreduras/"+v.ID+"?ok=ia#pergunta-"+strconv.Itoa(n))
+
 	case "/ia-triagem":
 		if _, err := s.r4Triagem(ctx, cfg, v, u.Login, p.IP); err != nil {
 			erro(502, "A segunda opinião não veio: "+err.Error()+".")
@@ -401,8 +522,64 @@ func rotaIA(s *Servidor, w http.ResponseWriter, p *Pedido) bool {
 		tela(p.C, 200)
 		return true
 	}
-	form := map[string]string{"provedor": umaLinha(f.Get("provedor"), 40), "endereco": strings.TrimSpace(umaLinha(f.Get("endereco"), 300)), "modelo": strings.TrimSpace(umaLinha(f.Get("modelo"), 120)), "triagem": umaLinha(f.Get("triagem"), 2), "filtrar": umaLinha(f.Get("filtrar"), 2)}
+	var automaticas []string
+	for _, id := range f.Campos["auto"] {
+		if _, existe := telas.AnaliseIADe(id); existe && !contemTexto(automaticas, id) {
+			automaticas = append(automaticas, id)
+		}
+	}
+	form := map[string]string{"auto": strings.Join(automaticas, ","), "provedor": umaLinha(f.Get("provedor"), 40), "endereco": strings.TrimSpace(umaLinha(f.Get("endereco"), 300)), "modelo": strings.TrimSpace(umaLinha(f.Get("modelo"), 120)), "triagem": umaLinha(f.Get("triagem"), 2), "filtrar": umaLinha(f.Get("filtrar"), 2)}
 	erro := func(m string) bool { tela(r3Ctx(p, "", m, form), 400); return true }
+	switch f.Get("acao") {
+	case "propria-nova", "propria-remover":
+		d.Mu.Lock()
+		x := d.Preferencias.IA
+		msg, det := "", ""
+		if x == nil {
+			d.Mu.Unlock()
+			return erro("Ligue a IA antes de criar análises.")
+		}
+		if f.Get("acao") == "propria-nova" {
+			titulo := strings.TrimSpace(umaLinha(f.Get("titulo"), 80))
+			instr := strings.TrimSpace(strings.ReplaceAll(f.Get("instrucoes"), "\r", ""))
+			switch {
+			case tamanhoJS(titulo) < 3:
+				d.Mu.Unlock()
+				return erro("Dê um nome à análise (3 letras ou mais).")
+			case tamanhoJS(instr) < 20 || tamanhoJS(instr) > 3000:
+				d.Mu.Unlock()
+				return erro("Descreva o que a IA deve fazer (de 20 a 3000 letras).")
+			case len(x.Proprias) >= 20:
+				d.Mu.Unlock()
+				return erro("Limite de 20 análises próprias. Apague alguma antes.")
+			}
+			x.Proprias = append(x.Proprias, banco.AnaliseIAPropria{ID: "p-" + banco.NovoID()[:8], Titulo: titulo, Instrucoes: instr})
+			msg, det = "Análise criada: "+titulo+". Ela já aparece como botão nos relatórios.", "Análise própria criada: "+titulo
+		} else {
+			id := f.Get("id")
+			for i, a := range x.Proprias {
+				if a.ID == id {
+					x.Proprias = append(x.Proprias[:i], x.Proprias[i+1:]...)
+					msg, det = "Análise apagada: "+a.Titulo+".", "Análise própria apagada: "+a.Titulo
+					break
+				}
+			}
+			var auto []string
+			for _, a := range x.Automaticas {
+				if a != id {
+					auto = append(auto, a)
+				}
+			}
+			x.Automaticas = auto
+		}
+		d.Mu.Unlock()
+		if det != "" {
+			d.SalvarPreferencias()
+			d.Auditar(p.U.Login, "ia_configurada", det, p.IP)
+		}
+		tela(r3Ctx(p, msg, "", nil), 200)
+		return true
+	}
 	if f.Get("desligar") == "1" {
 		d.Mu.Lock()
 		tinha := d.Preferencias.IA != nil
@@ -468,7 +645,8 @@ func rotaIA(s *Servidor, w http.ResponseWriter, p *Pedido) bool {
 	if mesmo {
 		modelos = ant.Modelos
 	}
-	cfg := &banco.ConfigIA{Provedor: prov.ID, Endereco: endereco, Chave: chave, Modelo: modelo, Modelos: modelos, Triagem: form["triagem"] == "1" || form["filtrar"] == "1", Filtrar: form["filtrar"] == "1", Por: p.U.Login, Em: banco.AgoraISO()}
+	proprias := ant.Proprias
+	cfg := &banco.ConfigIA{Provedor: prov.ID, Endereco: endereco, Chave: chave, Modelo: modelo, Modelos: modelos, Triagem: form["triagem"] == "1" || form["filtrar"] == "1", Filtrar: form["filtrar"] == "1", Automaticas: automaticas, Proprias: proprias, Por: p.U.Login, Em: banco.AgoraISO()}
 	d.Mu.Lock()
 	d.Preferencias.IA = cfg
 	d.Mu.Unlock()
@@ -488,6 +666,9 @@ func rotaIA(s *Servidor, w http.ResponseWriter, p *Pedido) bool {
 		det += "; revisa cada varredura e tira alarmes falsos"
 	} else if cfg.Triagem {
 		det += "; revisa cada varredura"
+	}
+	if len(automaticas) > 0 {
+		det += "; análises em toda varredura: " + strings.Join(automaticas, ", ")
 	}
 	if nova != "" {
 		det += "; chave nova"
@@ -524,4 +705,13 @@ func rotaIA(s *Servidor, w http.ResponseWriter, p *Pedido) bool {
 	}
 	tela(r3Ctx(p, "Inteligência artificial salva.", "", nil), 200)
 	return true
+}
+
+func contemTexto(l []string, x string) bool {
+	for _, y := range l {
+		if y == x {
+			return true
+		}
+	}
+	return false
 }
